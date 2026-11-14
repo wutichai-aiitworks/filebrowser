@@ -5,3 +5,11 @@ frontend/node_modules
 frontend/dist
 filebrowser.db
 docs/index.md
+# fork: CI / local deploy state never enters the build context
+.git
+.ci-status
+.scannerwork
+coverage.out
+docker/.env
+docker/data
+docker/backups

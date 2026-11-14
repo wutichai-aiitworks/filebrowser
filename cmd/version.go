@@ -16,6 +16,8 @@ var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version number",
 	Run: func(_ *cobra.Command, _ []string) {
-		fmt.Println("File Browser v" + version.Version + "/" + version.CommitSHA)
+		// Version is already the display form (<tag> or <branch>_<sha>; see
+		// scripts/version.sh), so print it verbatim rather than prefixing "v".
+		fmt.Println("File Browser " + version.Version + " (" + version.CommitSHA + ")")
 	},
 }

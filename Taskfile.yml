@@ -16,7 +16,7 @@ tasks:
       GIT_COMMIT:
         sh: git log -n 1 --format=%h
       VERSION:
-        sh: git describe --tags --abbrev=0 --match=v* | cut -c 2-
+        sh: sh scripts/version.sh
 
   build:
     desc: Build both frontend and backend

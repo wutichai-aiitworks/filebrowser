@@ -1,0 +1,1249 @@
+/*
+ * Enterprise theme layer.
+ *
+ * Imported last from styles.css so it refines the upstream component styles
+ * without renaming any class the Vue templates rely on. Operator branding
+ * (custom.css) still loads after this and wins.
+ */
+
+/* ───────────────────────── Base ───────────────────────── */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--ds-font);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-feature-settings:
+    "cv11" 1,
+    "ss01" 1;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+::selection {
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink);
+}
+
+/* Upstream strips every outline; restore a visible ring for keyboard users. */
+:focus-visible,
+*:focus-visible {
+  outline: 2px solid var(--ds-brand-ring);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--ds-border-strong);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--ds-ink);
+  letter-spacing: -0.02em;
+}
+
+.link {
+  color: var(--ds-brand);
+  text-decoration: underline;
+  text-decoration-color: var(--ds-border-strong);
+  text-underline-offset: 3px;
+}
+
+.material-icons {
+  font-size: 1.35rem;
+}
+
+#loading .spinner > div,
+main .spinner > div {
+  background: var(--ds-accent);
+}
+
+.progress div {
+  background: linear-gradient(90deg, var(--ds-accent), var(--ds-brand));
+}
+
+/* ───────────────────────── Header ───────────────────────── */
+
+header {
+  background: color-mix(in srgb, var(--ds-surface) 86%, transparent);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  border-bottom: 1px solid var(--ds-border);
+  box-shadow: none;
+  padding: 0.5em 0.75em 0.5em 1.25em;
+  gap: 0.25em;
+}
+
+header img {
+  height: 2em;
+  margin-right: 1.25em;
+}
+
+header title {
+  font-weight: 600;
+  font-size: 1.05em;
+  color: var(--ds-ink);
+  letter-spacing: -0.015em;
+}
+
+.action {
+  color: var(--ds-muted);
+  border-radius: var(--ds-radius-sm);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    color 0.15s var(--ds-ease);
+}
+
+.action i {
+  border-radius: var(--ds-radius-sm);
+}
+
+.action:hover {
+  background-color: var(--ds-brand-soft);
+  color: var(--ds-ink);
+}
+
+.action .counter {
+  background: var(--ds-accent);
+  color: #fff;
+  border: 2px solid var(--ds-surface);
+  font-weight: 600;
+  line-height: 1.45em;
+}
+
+/* Search */
+#search {
+  max-width: 28em;
+  height: 2.5em;
+}
+
+#search #input {
+  background: var(--ds-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    border-color 0.15s var(--ds-ease),
+    box-shadow 0.15s var(--ds-ease);
+}
+
+#search #input:hover {
+  border-color: var(--ds-border);
+}
+
+#search #input:focus-within {
+  background: var(--ds-surface);
+  border-color: var(--ds-border-strong);
+  box-shadow: 0 0 0 4px var(--ds-brand-soft);
+}
+
+#search #input i {
+  color: var(--ds-subtle);
+}
+
+#search #input input,
+#search #input input::placeholder {
+  color: var(--ds-muted);
+  font-size: 0.93em;
+}
+
+#search.active {
+  height: 100%;
+}
+
+#search.active #input {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ds-border);
+  box-shadow: none;
+}
+
+#search.active #result {
+  background: var(--ds-canvas);
+}
+
+#search .boxes {
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-sm);
+  padding: 0.75em;
+}
+
+#search .boxes h3 {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ds-muted);
+}
+
+#search .boxes > div > div {
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  border-radius: var(--ds-radius);
+  border: 1px solid var(--ds-border);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    border-color 0.15s var(--ds-ease);
+}
+
+#search .boxes > div > div:hover {
+  background: var(--ds-brand-soft);
+  border-color: var(--ds-border-strong);
+}
+
+#search .boxes i {
+  color: var(--ds-brand) !important;
+  font-size: 2.5em;
+}
+
+#search.active #result ul li a {
+  padding: 0.5em 0.75em;
+  border-radius: var(--ds-radius-sm);
+}
+
+#search.active #result ul li a:hover {
+  background: var(--ds-brand-soft);
+}
+
+/* ───────────────────────── Sidebar ───────────────────────── */
+
+nav {
+  /* Column layout so the footer (storage + version) sits at the bottom. */
+  display: flex;
+  flex-direction: column;
+  padding: 1em 0.75em 0;
+  background: transparent;
+}
+
+nav .action {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: 100%;
+  margin: 1px 0;
+  padding: 0.45em 0.7em;
+  border-radius: var(--ds-radius-sm);
+  font-size: 0.93em;
+  font-weight: 500;
+  color: var(--ds-text);
+}
+
+nav .action i {
+  padding: 0;
+  font-size: 1.2rem;
+  color: var(--ds-muted);
+  transition: color 0.15s var(--ds-ease);
+}
+
+nav .action:hover i {
+  color: var(--ds-brand);
+}
+
+nav .action span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+nav > div {
+  border-top: 0;
+}
+
+nav > div:not(.sidebar-footer) {
+  position: relative;
+  margin-top: 0.6em;
+  padding-top: 0.6em;
+}
+
+nav > div:not(.sidebar-footer)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0.7em;
+  right: 0.7em;
+  height: 1px;
+  background: var(--ds-border);
+}
+
+/* Account row */
+nav .action.account {
+  margin-bottom: 0.4em;
+  padding: 0.6em 0.7em;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-shadow-xs);
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+nav .action.account i {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--ds-brand);
+  color: var(--ds-on-brand);
+  font-size: 1.1rem;
+}
+
+nav .action.account:hover i {
+  color: var(--ds-on-brand);
+}
+
+nav #logout:hover,
+nav #logout:hover i {
+  color: var(--ds-danger);
+}
+
+nav #logout:hover {
+  background: var(--ds-danger-soft);
+}
+
+.credits {
+  font-size: 0.72em;
+  color: var(--ds-subtle);
+  margin: 2em 0.9em;
+  letter-spacing: 0;
+}
+
+.credits a:hover {
+  color: var(--ds-text);
+}
+
+/* Disk usage meter (ProgressBar sets colours inline) */
+.vue-simple-progress {
+  background: var(--ds-surface-3) !important;
+  border-radius: 99px !important;
+  overflow: hidden;
+}
+
+.vue-simple-progress-bar {
+  background: var(--ds-accent) !important;
+  border-radius: 99px !important;
+}
+
+/* ───────────────────────── Main / breadcrumbs ───────────────────────── */
+
+main {
+  margin-right: 1.5em;
+}
+
+.breadcrumbs {
+  background: color-mix(in srgb, var(--ds-canvas) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ds-border);
+  font-size: 0.9em;
+  gap: 0.1em;
+}
+
+.breadcrumbs a {
+  color: var(--ds-muted);
+  padding: 0.25em 0.45em !important;
+  border-radius: var(--ds-radius-sm);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    color 0.15s var(--ds-ease);
+}
+
+.breadcrumbs > span:last-child > a {
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.breadcrumbs a:hover {
+  background: var(--ds-brand-soft);
+  color: var(--ds-ink);
+}
+
+.breadcrumbs .chevron i {
+  font-size: 1.1rem;
+  color: var(--ds-subtle);
+}
+
+.breadcrumbs a i {
+  font-size: 1.2rem;
+  vertical-align: middle;
+}
+
+/* ───────────────────────── Buttons ───────────────────────── */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 2.5rem;
+  padding: 0.55em 1.15em;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-brand);
+  color: var(--ds-on-brand);
+  font-size: 0.93em;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow:
+    var(--ds-shadow-xs),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    box-shadow 0.15s var(--ds-ease),
+    transform 0.1s var(--ds-ease);
+}
+
+.button:hover {
+  background-color: var(--ds-brand-hover);
+}
+
+.button:active:not([disabled]) {
+  transform: translateY(1px);
+}
+
+.button--block {
+  display: flex;
+  width: 100%;
+  margin: 0 0 0.6em;
+}
+
+input.button--block {
+  display: block;
+}
+
+.button--red {
+  background: var(--ds-danger);
+}
+
+.button--red:hover {
+  background: var(--ds-danger-hover);
+}
+
+.button--blue {
+  background: var(--ds-brand);
+}
+
+.button--flat {
+  background: transparent;
+  color: var(--ds-text);
+  border-color: var(--ds-border-strong);
+  box-shadow: none;
+  text-transform: none;
+}
+
+.button--flat:hover {
+  background: var(--ds-surface-2);
+}
+
+.button--flat.button--red {
+  color: var(--ds-danger);
+  border-color: color-mix(in srgb, var(--ds-danger) 35%, transparent);
+}
+
+.button--flat.button--red:hover {
+  background: var(--ds-danger-soft);
+}
+
+.button--flat.button--grey {
+  color: var(--ds-muted);
+}
+
+.button[disabled] {
+  opacity: 0.45;
+}
+
+#modal-background .button:focus {
+  outline: 2px solid var(--ds-brand-ring);
+  outline-offset: 2px;
+}
+
+/* ───────────────────────── Inputs ───────────────────────── */
+
+.input,
+.card select,
+.card input[type="text"],
+.card input[type="password"],
+.card input[type="number"],
+.card input[type="email"] {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-sm);
+  padding: 0.6em 0.85em;
+  /* rem, not em: some widgets (vue-number-input) set font-size: 0 on their
+     wrapper, and an em size would then render the value invisible. */
+  font-size: 0.875rem;
+  box-shadow: var(--ds-shadow-xs);
+  transition:
+    border-color 0.15s var(--ds-ease),
+    box-shadow 0.15s var(--ds-ease);
+}
+
+.input::placeholder {
+  color: var(--ds-subtle);
+}
+
+.input:hover {
+  border-color: color-mix(in srgb, var(--ds-ink) 28%, transparent);
+}
+
+.input:focus,
+.card select:focus,
+.card input:focus {
+  border-color: var(--ds-brand);
+  box-shadow: 0 0 0 4px var(--ds-brand-soft);
+  outline: 0;
+}
+
+.input--block {
+  margin-bottom: 0.75em;
+}
+
+.input--textarea {
+  font-family: var(--ds-font-mono);
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.input--red {
+  border-color: var(--ds-danger) !important;
+}
+
+.input--green {
+  border-color: var(--ds-success) !important;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ds-brand);
+}
+
+/* ───────────────────────── Cards & dialogs ───────────────────────── */
+
+.card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-sm);
+}
+
+.card .card-title {
+  padding: 1.4em 1.5em 0.6em;
+  align-items: center;
+}
+
+.card .card-title h2 {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.card > div {
+  padding: 0.9em 1.5em;
+}
+
+.card > div:first-child {
+  padding-top: 1.4em;
+}
+
+.card > div:last-child {
+  padding-bottom: 1.4em;
+}
+
+.card h3 {
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ds-muted);
+  font-weight: 600;
+}
+
+.card .card-action {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+.card .card-action.full {
+  justify-content: stretch;
+}
+
+.card .card-action.full .action {
+  border-radius: var(--ds-radius);
+  border-color: var(--ds-border);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+}
+
+.card .card-action.full .action:hover {
+  border-color: var(--ds-border-strong);
+  background: var(--ds-brand-soft);
+}
+
+.card .card-action.full .action i {
+  font-size: 2.6em;
+  color: var(--ds-brand);
+}
+
+.card .card-action.full .action .title {
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.card-content table {
+  margin: 0 -1.5em;
+  width: calc(100% + 3em);
+}
+
+.card .collapsible {
+  width: calc(100% + 3em);
+  margin: 0 -1.5em;
+}
+
+.card .collapsible > label {
+  padding: 1em 1.5em;
+}
+
+.card .collapsible .collapse {
+  padding: 0 1.5em;
+}
+
+.card.floating {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-lg);
+  border-color: var(--ds-border-strong);
+  animation: ds-dialog-in 0.18s var(--ds-ease);
+}
+
+@keyframes ds-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.upload-files .card.floating {
+  animation: none;
+  margin: 0 1em 1em 0;
+}
+
+.overlay {
+  background-color: color-mix(in srgb, #0b0e14 42%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+header .overlay {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.file-list li {
+  border-radius: var(--ds-radius-sm);
+  padding: 0.35em 0.5em;
+}
+
+.file-list li[aria-selected="true"] {
+  background: var(--ds-brand) !important;
+}
+
+.file-list li:hover {
+  background: var(--ds-surface-2);
+}
+
+/* Context menu */
+.context-menu {
+  padding: 0.35em;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow-md);
+}
+
+.context-menu .action {
+  border-radius: var(--ds-radius-sm);
+  padding: 0.1em 0.3em;
+  font-size: 0.93em;
+  gap: 0.25em;
+}
+
+.context-menu .action i {
+  font-size: 1.15rem;
+}
+
+/* Upload panel */
+.upload-files .file .file-progress {
+  background: var(--ds-surface-3);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.upload-files .file .file-progress div {
+  background: var(--ds-accent);
+}
+
+/* ───────────────────────── Tables ───────────────────────── */
+
+table tr {
+  border-bottom: 1px solid var(--ds-border);
+}
+
+table th {
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ds-muted);
+}
+
+table th,
+table td {
+  padding: 0.75em 0;
+}
+
+table td {
+  font-size: 0.93em;
+}
+
+table tbody tr:hover,
+table tr:not(:first-child):hover {
+  background: var(--ds-surface-2);
+}
+
+li code,
+p code {
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  font-family: var(--ds-font-mono);
+  font-size: 0.88em;
+}
+
+/* ───────────────────────── Settings tabs ───────────────────────── */
+
+.dashboard {
+  margin: 1.5em 0;
+}
+
+.dashboard #nav .wrapper {
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.dashboard #nav ul {
+  color: var(--ds-muted);
+  font-size: 0.88em;
+  margin-bottom: -1px;
+  gap: 0.25em;
+}
+
+.dashboard #nav ul li {
+  padding: 0.9em 1.1em;
+  border-bottom-width: 2px;
+}
+
+.dashboard #nav ul li:hover {
+  background: transparent;
+  color: var(--ds-ink);
+}
+
+.dashboard #nav ul li.active {
+  border-color: var(--ds-accent);
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.dashboard #nav ul li.active::before {
+  display: none;
+}
+
+.dashboard p label {
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--ds-text);
+  margin-bottom: 0.35em;
+}
+
+/* ───────────────────────── File listing ───────────────────────── */
+
+#listing h2 {
+  margin: 1.25em 0 0.25em 0.5em;
+  font-size: 0.72em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ds-muted);
+}
+
+#listing .item {
+  color: var(--ds-text);
+  transition:
+    background-color 0.15s var(--ds-ease),
+    border-color 0.15s var(--ds-ease),
+    box-shadow 0.15s var(--ds-ease),
+    transform 0.15s var(--ds-ease);
+}
+
+#listing .item .name {
+  font-weight: 500;
+  color: var(--ds-ink);
+}
+
+#listing .item .size,
+#listing .item .modified {
+  font-size: 0.85em;
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#listing .item[aria-selected="true"] {
+  background: var(--ds-brand-soft) !important;
+  color: var(--ds-ink) !important;
+  box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+
+#listing .item[aria-selected="true"] .name {
+  color: var(--ds-ink);
+}
+
+.file-icons [aria-selected="true"] i {
+  color: var(--ds-brand);
+}
+
+:root.dark .file-icons [aria-selected="true"] i {
+  color: var(--ds-accent);
+}
+
+/* Mosaic (grid) */
+#listing.mosaic .item {
+  margin: 0.4em;
+  width: calc(33% - 0.8em);
+  padding: 0.75em;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#listing.mosaic .item:hover {
+  border-color: var(--ds-border-strong);
+  box-shadow: var(--ds-shadow-md) !important;
+  transform: translateY(-1px);
+}
+
+#listing.mosaic .item[aria-selected="true"] {
+  box-shadow: 0 0 0 2px var(--ds-accent) !important;
+  border-color: transparent;
+}
+
+#listing.mosaic .item i {
+  font-size: 3em;
+}
+
+#listing.mosaic .item img {
+  border-radius: var(--ds-radius-sm);
+}
+
+#listing.mosaic.gallery .item {
+  padding: 0.4em;
+  overflow: hidden;
+}
+
+#listing.mosaic.gallery .item i {
+  font-size: 6em;
+}
+
+#listing.mosaic.gallery .item div:last-of-type {
+  bottom: 0.4em;
+  width: calc(100% - 0.8em);
+  border-radius: 0 0 var(--ds-radius-sm) var(--ds-radius-sm);
+}
+
+/* List (table) — the card is drawn on the rows, not on #listing, because
+   #listing keeps a viewport min-height as the click-to-deselect/drop area. */
+#listing.list {
+  margin-top: 1em;
+}
+
+#listing.list .item {
+  background: var(--ds-surface);
+  border: 0;
+  border-left: 1px solid var(--ds-border);
+  border-right: 1px solid var(--ds-border);
+  border-bottom: 1px solid var(--ds-border);
+  padding: 0.7em 1em;
+}
+
+/* Last row of the last group that has rows (folders-only or files) */
+#listing.list > div:has(> .item):not(:has(~ div > .item)) > .item:last-child {
+  border-radius: 0 0 var(--ds-radius-lg) var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+#listing.list .item:not(.header):hover {
+  background: var(--ds-surface-2);
+}
+
+#listing.list .item div:first-of-type i {
+  font-size: 1.6em;
+}
+
+#listing.list .item div:first-of-type img {
+  border-radius: 4px;
+}
+
+#listing.list .item.header {
+  background: var(--ds-surface-2);
+  padding: 0.6em 1em;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0;
+}
+
+#listing.list .item.header p {
+  font-size: 0.72em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ds-muted);
+}
+
+#listing.list .item.header .active {
+  color: var(--ds-ink);
+}
+
+#listing.list .header i {
+  font-size: 1.1em;
+}
+
+/* Bulk-selection bar */
+#listing #multiple-selection {
+  left: 50%;
+  width: min(36em, calc(100% - 2em));
+  transform: translateX(-50%);
+  bottom: -5em;
+  border-radius: var(--ds-radius);
+  background: var(--ds-ink);
+  box-shadow: var(--ds-shadow-lg);
+  align-items: center;
+}
+
+#listing #multiple-selection.active {
+  bottom: 1em;
+}
+
+#listing #multiple-selection p,
+#listing #multiple-selection i {
+  color: var(--ds-canvas);
+}
+
+#listing #multiple-selection .action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:root.dark #listing #multiple-selection {
+  background: var(--ds-surface-3);
+}
+
+:root.dark #listing #multiple-selection p,
+:root.dark #listing #multiple-selection i {
+  color: var(--ds-ink);
+}
+
+/* Empty / error states */
+.message {
+  font-size: 1.15em;
+  font-weight: 500;
+  color: var(--ds-muted);
+  margin: 4em auto;
+}
+
+.message i {
+  font-size: 3.5em;
+  color: var(--ds-subtle);
+  margin-bottom: 0.4em;
+}
+
+/* ───────────────────────── Previewer & editor ───────────────────────── */
+
+#previewer {
+  background-color: rgba(8, 10, 14, 0.97);
+}
+
+#previewer > button {
+  background-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#previewer > button:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+#editor-container {
+  background: var(--ds-canvas);
+}
+
+/* ───────────────────────── Shell ───────────────────────── */
+
+.shell__content {
+  font-family: var(--ds-font-mono);
+  font-size: 0.88rem;
+}
+
+.shell__prompt i {
+  color: var(--ds-accent);
+}
+
+/* ───────────────────────── Toasts ───────────────────────── */
+
+.Vue-Toastification__toast {
+  font-family: var(--ds-font);
+  border-radius: var(--ds-radius);
+  box-shadow: var(--ds-shadow-lg);
+  min-height: 56px;
+  padding: 14px 18px;
+}
+
+.Vue-Toastification__toast--default,
+.Vue-Toastification__toast--info {
+  background: var(--ds-ink);
+  color: var(--ds-canvas);
+}
+
+.Vue-Toastification__toast--success {
+  background: var(--ds-success);
+}
+
+.Vue-Toastification__toast--error {
+  background: var(--ds-danger);
+}
+
+.Vue-Toastification__toast-body {
+  font-size: 0.93em;
+  line-height: 1.45;
+}
+
+/* ───────────────────────── Mobile ───────────────────────── */
+
+@media (max-width: 736px) {
+  #listing.list .item.header {
+    border-radius: var(--ds-radius) var(--ds-radius) 0 0;
+  }
+
+  header {
+    padding: 0.5em 0.5em 0.5em 0.75em;
+  }
+
+  main {
+    margin: 0 0.75em;
+    width: calc(100% - 1.5em);
+  }
+
+  nav {
+    background: var(--ds-surface);
+    padding-top: 1.25em;
+    box-shadow: var(--ds-shadow-lg);
+    border-right: 1px solid var(--ds-border);
+  }
+
+  #dropdown {
+    border-radius: var(--ds-radius);
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border-strong);
+    box-shadow: var(--ds-shadow-lg);
+    padding: 0.35em;
+    overflow: hidden;
+  }
+
+  #dropdown .action {
+    border-radius: var(--ds-radius-sm);
+  }
+
+  #file-selection {
+    border-radius: var(--ds-radius);
+    background: var(--ds-surface);
+    border: 1px solid var(--ds-border-strong);
+    box-shadow: var(--ds-shadow-lg);
+  }
+
+  #listing.mosaic .item {
+    width: calc(50% - 0.8em);
+  }
+}
+
+@media (max-width: 450px) {
+  #listing.mosaic:not(.gallery) .item {
+    width: calc(100% - 0.8em);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ───────────────────────── Spacing polish (site-wide audit) ───────────────────────── */
+
+/* Tables inside cards bleed to the card edge; align their first/last columns
+   with the card's 1.5em content inset so they line up with the title. */
+.card-content table tr > *:first-child {
+  /* rem (= the card's 1.5em at 15px), so th (smaller font) and td align too */
+  padding-left: 1.4rem;
+}
+
+.card-content table tr > *:last-child {
+  padding-right: 1.4rem;
+}
+
+/* Buttons grouped in a nested container (Copy / Move dialogs) need the same
+   gap the top-level card-action gives its direct children. */
+.card .card-action > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+/* Sidebar footer: pinned to the bottom, centred, no separator. */
+nav > .sidebar-footer {
+  margin-top: auto;
+  padding: 1em 0.7em 1.1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75em;
+  text-align: center;
+  font-size: 0.78em;
+  color: var(--ds-subtle);
+}
+
+/* Breathing room between the menu and the footer when the menu is long. */
+nav > #help {
+  margin-bottom: 1.25em;
+}
+
+.sidebar-usage {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+
+.sidebar-version {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ds-font-mono);
+  font-size: 1.15em;
+  font-weight: 500;
+  color: var(--ds-muted);
+  letter-spacing: 0;
+}
+
+/* Number inputs (vue-number-input) */
+.vue-number-input {
+  border-radius: var(--ds-radius-sm);
+}
+
+.vue-number-input > input,
+.vue-number-input__input {
+  height: 2.5rem !important;
+  border: 1px solid var(--ds-border-strong) !important;
+  border-radius: var(--ds-radius-sm) !important;
+  background: var(--ds-surface) !important;
+  color: var(--ds-ink) !important;
+  font-size: 0.875rem !important;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--ds-shadow-xs);
+}
+
+.vue-number-input--small > input {
+  height: 2.25rem !important;
+}
+
+.vue-number-input > input:focus {
+  border-color: var(--ds-brand) !important;
+  box-shadow: 0 0 0 4px var(--ds-brand-soft) !important;
+}
+
+.vue-number-input__button {
+  top: 1px !important;
+  bottom: 1px !important;
+  background: var(--ds-surface) !important;
+  border-color: var(--ds-border) !important;
+}
+
+.vue-number-input__button--minus {
+  border-radius: var(--ds-radius-sm) 0 0 var(--ds-radius-sm) !important;
+}
+
+.vue-number-input__button--plus {
+  border-radius: 0 var(--ds-radius-sm) var(--ds-radius-sm) 0 !important;
+}
+
+.vue-number-input__button:hover {
+  background: var(--ds-surface-2) !important;
+}
+
+.vue-number-input__button::before,
+.vue-number-input__button::after {
+  background: var(--ds-muted) !important;
+}
+
+/* Share dialog: number + unit as one control */
+.card#share .input-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem !important;
+}
+
+.card#share .input-group .vue-number-input {
+  flex: 1;
+}
+
+.card#share .input-group .vue-number-input > input {
+  box-shadow: none;
+  border: 0 !important;
+}
+
+.card#share .input-group select {
+  height: 2.25rem;
+  padding: 0 0.6rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-2);
+  font-size: 0.875rem;
+  cursor: pointer;
+}

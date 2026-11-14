@@ -1,58 +1,137 @@
+/*
+ * Design tokens.
+ *
+ * The --ds-* tokens are the design system. The legacy names below them
+ * (--blue, --surfacePrimary, …) are kept as aliases so every existing
+ * stylesheet and any operator-supplied branding custom.css keep working.
+ */
 :root {
-  --blue: #2196f3;
-  --dark-blue: #1e88e5;
-  --red: #f44336;
-  --dark-red: #d32f2f;
-  --moon-grey: #f2f2f2;
+  color-scheme: light;
 
-  --icon-red: #da4453;
-  --icon-orange: #f47750;
-  --icon-yellow: #fdbc4b;
-  --icon-green: #2ecc71;
-  --icon-blue: #1d99f3;
-  --icon-violet: #9b59b6;
+  /* Typography */
+  --ds-font:
+    "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Helvetica Neue", Arial, sans-serif;
+  --ds-font-mono:
+    ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --input-red: rgb(252, 208, 205);
-  --input-green: rgb(201, 242, 218);
+  /* Palette — warm ivory canvas, ink-navy brand, champagne accent */
+  --ds-canvas: #f6f5f1;
+  --ds-surface: #ffffff;
+  --ds-surface-2: #f1efe9;
+  --ds-surface-3: #e8e5dd;
+  --ds-ink: #161a23;
+  --ds-text: #2a2f3a;
+  --ds-muted: #6a6f7b;
+  --ds-subtle: #9a9ea8;
+  --ds-border: rgba(22, 26, 35, 0.08);
+  --ds-border-strong: rgba(22, 26, 35, 0.16);
+
+  --ds-brand: #1e2a44;
+  --ds-brand-hover: #131c30;
+  --ds-brand-soft: rgba(30, 42, 68, 0.06);
+  --ds-brand-ring: rgba(30, 42, 68, 0.18);
+  --ds-on-brand: #ffffff;
+
+  --ds-accent: #a8844c;
+  --ds-accent-soft: rgba(168, 132, 76, 0.12);
+
+  --ds-danger: #b4232a;
+  --ds-danger-hover: #951b21;
+  --ds-danger-soft: rgba(180, 35, 42, 0.08);
+  --ds-warning: #9a6a12;
+  --ds-warning-soft: rgba(196, 140, 30, 0.1);
+  --ds-success: #1f7a4d;
+
+  /* Shape & depth */
+  --ds-radius-sm: 6px;
+  --ds-radius: 10px;
+  --ds-radius-lg: 16px;
+  --ds-shadow-xs: 0 1px 2px rgba(22, 26, 35, 0.04);
+  --ds-shadow-sm:
+    0 1px 2px rgba(22, 26, 35, 0.04), 0 2px 6px rgba(22, 26, 35, 0.04);
+  --ds-shadow-md:
+    0 2px 4px rgba(22, 26, 35, 0.04), 0 8px 24px rgba(22, 26, 35, 0.08);
+  --ds-shadow-lg:
+    0 4px 8px rgba(22, 26, 35, 0.04), 0 24px 64px rgba(22, 26, 35, 0.14);
+  --ds-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Legacy aliases */
+  --blue: var(--ds-brand);
+  --dark-blue: var(--ds-brand-hover);
+  --red: var(--ds-danger);
+  --dark-red: var(--ds-danger-hover);
+  --moon-grey: var(--ds-surface-2);
+
+  --icon-red: #c2474f;
+  --icon-orange: #c8784a;
+  --icon-yellow: #c9a227;
+  --icon-green: #3c9a6b;
+  --icon-blue: #3d5a8c;
+  --icon-violet: #7a5c9e;
+
+  --input-red: #f8e1e1;
+  --input-green: #dcefe4;
 
   --item-selected: white;
+  --action: var(--ds-muted);
 
-  --action: rgb(84, 110, 122);
-
-  --background: rgb(250, 250, 250);
-  --surfacePrimary: rgb(255, 255, 255);
-  --surfaceSecondary: rgb(230, 230, 230);
-  --divider: rgba(0, 0, 0, 0.05);
-  --iconPrimary: var(--icon-blue);
-  --iconSecondary: rgb(255, 255, 255);
-  --iconTertiary: rgb(204, 204, 204);
-  --textPrimary: rgb(111, 111, 111);
-  --textSecondary: rgb(51, 51, 51);
-  --hover: rgba(0, 0, 0, 0.1);
-  --borderPrimary: rgba(0, 0, 0, 0.1);
-  --borderSecondary: rgba(0, 0, 0, 0.2);
+  --background: var(--ds-canvas);
+  --surfacePrimary: var(--ds-surface);
+  --surfaceSecondary: var(--ds-surface-2);
+  --divider: var(--ds-border);
+  --iconPrimary: var(--ds-brand);
+  --iconSecondary: #ffffff;
+  --iconTertiary: var(--ds-subtle);
+  --textPrimary: var(--ds-muted);
+  --textSecondary: var(--ds-text);
+  --hover: var(--ds-brand-soft);
+  --borderPrimary: var(--ds-border);
+  --borderSecondary: var(--ds-border-strong);
   --dividerPrimary: rgba(255, 255, 255, 0.4);
   --dividerSecondary: rgba(255, 255, 255, 0.9);
 }
 
 :root.dark {
-  --input-red: rgb(115, 48, 45);
-  --input-green: rgb(20, 122, 65);
+  color-scheme: dark;
 
-  --action: rgb(255, 255, 255);
+  --ds-canvas: #0d1015;
+  --ds-surface: #14181f;
+  --ds-surface-2: #1b2029;
+  --ds-surface-3: #252b36;
+  --ds-ink: #f3f1ec;
+  --ds-text: #e4e2dc;
+  --ds-muted: #9ca1ad;
+  --ds-subtle: #6c7280;
+  --ds-border: rgba(255, 255, 255, 0.07);
+  --ds-border-strong: rgba(255, 255, 255, 0.14);
 
-  --background: rgb(20, 29, 36);
-  --surfacePrimary: rgb(32, 41, 47);
-  --surfaceSecondary: rgb(58, 65, 71);
-  --textPrimary: rgba(255, 255, 255, 0.6);
-  --textSecondary: rgba(255, 255, 255, 0.87);
-  --divider: rgba(255, 255, 255, 0.12);
-  --iconPrimary: rgb(255, 255, 255);
-  --iconSecondary: rgb(255, 255, 255);
-  --iconTertiary: rgb(255, 255, 255);
-  --hover: rgba(255, 255, 255, 0.1);
-  --borderPrimary: rgba(255, 255, 255, 0.05);
-  --borderSecondary: rgba(255, 255, 255, 0.15);
-  --dividerPrimary: rgba(30, 30, 30, 0.4);
-  --dividerSecondary: rgba(30, 30, 30, 0.6);
+  --ds-brand: #4a5e8c;
+  --ds-brand-hover: #5a6f9f;
+  --ds-brand-soft: rgba(140, 165, 220, 0.1);
+  --ds-brand-ring: rgba(140, 165, 220, 0.3);
+
+  --ds-accent: #c9a96e;
+  --ds-accent-soft: rgba(201, 169, 110, 0.14);
+
+  --ds-danger: #d4555b;
+  --ds-danger-hover: #e06a70;
+  --ds-danger-soft: rgba(212, 85, 91, 0.14);
+  --ds-warning: #d9a84a;
+  --ds-warning-soft: rgba(217, 168, 74, 0.12);
+
+  --ds-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ds-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.2);
+  --ds-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --ds-shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.3), 0 24px 64px rgba(0, 0, 0, 0.5);
+
+  --input-red: rgba(212, 85, 91, 0.18);
+  --input-green: rgba(60, 154, 107, 0.2);
+
+  --action: var(--ds-muted);
+  --iconPrimary: var(--ds-text);
+  --iconSecondary: #ffffff;
+  --iconTertiary: var(--ds-subtle);
+  --dividerPrimary: rgba(0, 0, 0, 0.4);
+  --dividerSecondary: rgba(20, 24, 31, 0.92);
 }

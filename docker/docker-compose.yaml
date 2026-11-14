@@ -1,0 +1,59 @@
+# filebrowser local / single-host stack — built from ../Dockerfile.multistage.
+#   cd docker && cp .env.example .env && ./deploy.sh
+# Production uses ../docker-compose.yml (published image) via .woodpecker/deploy.yml.
+#
+# NOTE: docker/alpine, docker/common and docker/s6 are upstream image assets baked in
+# by the Dockerfiles — do not move them.
+name: filebrowser
+
+networks:
+  server_zone:
+    name: server_zone
+    external: true
+
+services:
+  filebrowser:
+    image: filebrowser:local
+    build:
+      context: ..
+      dockerfile: Dockerfile.multistage
+      args:
+        VERSION: ${FB_VERSION:-local}
+        COMMIT_SHA: ${FB_COMMIT_SHA:-local}
+    container_name: filebrowser
+    user: "1000:1000"
+    environment:
+      FB_DISABLE_EXEC: "true"
+      FB_LOG: stdout
+      FB_BASE_URL: ${FB_BASE_URL:-}
+      FB_TOKEN_EXPIRATION_TIME: ${FB_TOKEN_EXPIRATION_TIME:-1h}
+      # Remote SFTP push/pull (docs/features/remote-transfer.md). Off unless enabled in .env.
+      FB_REMOTES_ENABLE: ${FB_REMOTES_ENABLE:-false}
+      FB_REMOTES_ALLOW: ${FB_REMOTES_ALLOW:-}
+      FB_REMOTES_SECRET_KEY_FILE: ${FB_REMOTES_SECRET_KEY_FILE:-/config/remotes.key}
+    volumes:
+      - ${FB_SRV_PATH:-./data/srv}:/srv
+      - ${DOCKER_VOLUMES_ROOT:-./data}/filebrowser/config:/config
+      - ${DOCKER_VOLUMES_ROOT:-./data}/filebrowser/database:/database
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${FB_BIND:-127.0.0.1}:${FB_PORT:-8090}:80"
+    networks: 
+      - server_zone
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: ${FB_MEM_LIMIT:-512m}
+          pids: 256
+    restart: unless-stopped

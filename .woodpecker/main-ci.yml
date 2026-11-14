@@ -1,0 +1,140 @@
+# One pipeline: test (frontend -> backend) -> sonar -> build/push (multi-arch) -> notify.
+# Mirrors supertokens-gateway/.woodpecker/main-ci.yml. Image: $REGISTRY_NAMESPACE/filebrowser
+when:
+  - event: [push, manual]
+  - event: tag
+    tag: v*
+
+steps:
+  # Writes .ci-status/test as "running"; backend step flips it to success.
+  # A frontend failure leaves "running" -> reported as failed by notify-discord.sh.
+  test-frontend:
+    image: node:24-bookworm
+    commands:
+      - |
+        set -e
+        mkdir -p .ci-status
+        chmod 777 .ci-status
+        echo running > .ci-status/test
+        corepack enable
+        cd frontend
+        pnpm install --frozen-lockfile
+        pnpm run lint
+        pnpm run typecheck
+        pnpm run test
+
+  test:
+    image: golang:1.26-bookworm
+    depends_on: [test-frontend]
+    commands:
+      - |
+        set -e
+        echo running > .ci-status/test
+        go version
+        go vet ./...
+        # -race needs cgo (gcc ships in the bookworm image). Coverage feeds the sonar step.
+        go test -race -coverprofile=coverage.out -covermode=atomic ./...
+        # Dependency + stdlib CVEs. Report-only until Phase 0 of
+        # docs/security/fork-remediation-plan.md lands; then drop `|| true`.
+        go run golang.org/x/vuln/cmd/govulncheck@latest ./... || true
+        echo success > .ci-status/test
+
+  sonar:
+    image: sonarsource/sonar-scanner-cli:11
+    depends_on: [test]
+    environment:
+      SONAR_HOST_URL: https://sonarqube.b-quik-connect.com
+      SONAR_TOKEN:
+        from_secret: SONAR_TOKEN
+    commands:
+      - |
+        set -e
+        echo running > .ci-status/sonar
+        echo "SonarQube at $${SONAR_HOST_URL}"
+        sonar-scanner -Dsonar.qualitygate.wait=true
+        echo success > .ci-status/sonar
+
+  build-and-push:
+    image: docker:27-cli
+    depends_on: [sonar]
+    environment:
+      DOCKERHUB_USERNAME:
+        from_secret: DOCKERHUB_USERNAME
+      DOCKERHUB_TOKEN:
+        from_secret: DOCKERHUB_TOKEN
+      REGISTRY_NAMESPACE:
+        from_secret: REGISTRY_NAMESPACE
+    commands:
+      - |
+        set -e
+        echo running > .ci-status/build
+        echo running > .ci-status/publish
+
+        IMAGE_NAME="$${REGISTRY_NAMESPACE}/filebrowser"
+        SHORT_SHA="$$(echo "$${CI_COMMIT_SHA}" | cut -c1-7)"
+        BRANCH="$${CI_COMMIT_BRANCH:-}"
+        BRANCH_SLUG="$$(echo "$${BRANCH}" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9_.-]#-#g' | sed 's#-\\{2,\\}#-#g' | sed 's#^-##; s#-$##')"
+        if [ -n "$${CI_COMMIT_TAG:-}" ]; then
+          VERSION="$${CI_COMMIT_TAG}"
+        elif [ "$${BRANCH}" = "main" ] || [ -z "$${BRANCH_SLUG}" ]; then
+          VERSION="sha-$${SHORT_SHA}"
+        else
+          VERSION="$${BRANCH_SLUG}-$${SHORT_SHA}"
+        fi
+
+        # Version shown in the UI: <tag> on a tag, otherwise <branch>_<short commit>.
+        # (The image tag above keeps its registry-safe format for deploy.yml.)
+        APP_VERSION="$$(sh scripts/version.sh)"
+
+        echo "Commit: $${CI_COMMIT_SHA}"
+        echo "Short: $${SHORT_SHA}"
+        echo "IMAGE_NAME=$${IMAGE_NAME}"
+        echo "VERSION=$${VERSION}"
+        echo "APP_VERSION=$${APP_VERSION}"
+
+        echo "$${DOCKERHUB_TOKEN}" | docker login -u "$${DOCKERHUB_USERNAME}" --password-stdin
+
+        docker buildx create --use --name multiarch || docker buildx use multiarch
+        docker buildx inspect --bootstrap
+
+        docker buildx build \
+          --platform linux/amd64,linux/arm64 \
+          -f Dockerfile.multistage \
+          --build-arg VERSION="$${APP_VERSION}" \
+          --build-arg COMMIT_SHA="$${SHORT_SHA}" \
+          -t "$${IMAGE_NAME}:latest" \
+          -t "$${IMAGE_NAME}:$${VERSION}" \
+          --push \
+          .
+
+        echo success > .ci-status/build
+        echo success > .ci-status/publish
+
+  notify-discord:
+    image: curlimages/curl:8.7.1
+    depends_on: [test, sonar, build-and-push]
+    when:
+      status: [success, failure]
+    environment:
+      DISCORD_WEBHOOK:
+        from_secret: DISCORD_WEBHOOK
+      REGISTRY_NAMESPACE:
+        from_secret: REGISTRY_NAMESPACE
+    commands:
+      - |
+        set -e
+        export NOTIFY_SCOPE=pipeline
+        export IMAGE_NAME="$${REGISTRY_NAMESPACE}/filebrowser"
+        SHORT_SHA="$$(echo "$${CI_COMMIT_SHA}" | cut -c1-7)"
+        BRANCH="$${CI_COMMIT_BRANCH:-}"
+        BRANCH_SLUG="$$(echo "$${BRANCH}" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9_.-]#-#g' | sed 's#-\\{2,\\}#-#g' | sed 's#^-##; s#-$##')"
+        if [ -n "$${CI_COMMIT_TAG:-}" ]; then
+          export VERSION="$${CI_COMMIT_TAG}"
+        elif [ "$${BRANCH}" = "main" ] || [ -z "$${BRANCH_SLUG}" ]; then
+          export VERSION="sha-$${SHORT_SHA}"
+        else
+          export VERSION="$${BRANCH_SLUG}-$${SHORT_SHA}"
+        fi
+        export TAGS_MD='`latest`, `'"$${VERSION}"'`'
+        export PLATFORMS_MD='`linux/amd64`, `linux/arm64`'
+        sh scripts/ci/notify-discord.sh

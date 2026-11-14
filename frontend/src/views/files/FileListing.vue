@@ -72,6 +72,18 @@
           :label="t('buttons.upload')"
           @action="uploadFunc"
         />
+        <action
+          v-if="headerButtons.remoteSend"
+          icon="cloud_upload"
+          :label="t('remotes.sendToServer')"
+          show="remote-send"
+        />
+        <action
+          v-if="headerButtons.remotePull"
+          icon="cloud_download"
+          :label="t('remotes.pullFromServer')"
+          show="remote-pull"
+        />
         <action icon="info" :label="t('buttons.info')" show="info" />
         <action
           icon="check_circle"
@@ -340,6 +352,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRemotesStatus } from "@/utils/remotes";
 import { useAuthStore } from "@/stores/auth";
 import { useClipboardStore } from "@/stores/clipboard";
 import { useFileStore } from "@/stores/file";
@@ -487,8 +500,17 @@ const headerButtons = computed(() => {
       authStore.user?.perm.download,
     move: fileStore.selectedCount > 0 && authStore.user?.perm.rename,
     copy: fileStore.selectedCount > 0 && authStore.user?.perm.create,
+    remoteSend:
+      remotesEnabled.value &&
+      fileStore.selectedCount > 0 &&
+      authStore.user?.perm.admin,
+    remotePull: remotesEnabled.value && authStore.user?.perm.admin,
   };
 });
+
+const { status: remotesStatus, load: loadRemotesStatus } = useRemotesStatus();
+const remotesEnabled = computed(() => !!remotesStatus.value?.enabled);
+if (authStore.user?.perm.admin) loadRemotesStatus();
 
 const isMobile = computed(() => {
   return width.value <= 736;

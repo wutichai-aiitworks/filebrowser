@@ -2,7 +2,7 @@
   <div v-show="active" @click="closeHovers" class="overlay"></div>
   <nav :class="{ active }">
     <template v-if="isLoggedIn">
-      <button @click="toAccountSettings" class="action">
+      <button @click="toAccountSettings" class="action account">
         <i class="material-icons">person</i>
         <span>{{ user.username }}</span>
       </button>
@@ -85,32 +85,27 @@
       </router-link>
     </template>
 
-    <div
-      class="credits"
-      v-if="isFiles && !disableUsedPercentage"
-      style="width: 90%; margin: 2em 2.5em 3em 2.5em"
+    <button
+      class="action"
+      id="help"
+      @click="help"
+      :aria-label="$t('sidebar.help')"
+      :title="$t('sidebar.help')"
     >
-      <progress-bar :val="usage.usedPercentage" size="small"></progress-bar>
-      <br />
-      {{ $t("sidebar.diskUsed", { used: usage.used, total: usage.total }) }}
-    </div>
+      <i class="material-icons">help_outline</i>
+      <span>{{ $t("sidebar.help") }}</span>
+    </button>
 
-    <p class="credits">
-      <span>
-        <span v-if="disableExternal">File Browser</span>
-        <a
-          v-else
-          rel="noopener noreferrer"
-          target="_blank"
-          href="https://github.com/filebrowser/filebrowser"
-          >File Browser</a
-        >
-        <span> {{ " " }} {{ version }}</span>
-      </span>
-      <span>
-        <a @click="help">{{ $t("sidebar.help") }}</a>
-      </span>
-    </p>
+    <!-- Pinned to the bottom of the sidebar: storage, then version -->
+    <div class="sidebar-footer">
+      <div class="sidebar-usage" v-if="isFiles && !disableUsedPercentage">
+        <progress-bar :val="usage.usedPercentage" size="small"></progress-bar>
+        <span>{{
+          $t("sidebar.diskUsed", { used: usage.used, total: usage.total })
+        }}</span>
+      </div>
+      <p class="sidebar-version" :title="version">{{ version }}</p>
+    </div>
   </nav>
 </template>
 
@@ -126,7 +121,6 @@ import {
   version,
   signup,
   hideLoginButton,
-  disableExternal,
   disableUsedPercentage,
   noAuth,
   logoutPage,
@@ -158,7 +152,6 @@ export default {
     signup: () => signup,
     hideLoginButton: () => hideLoginButton,
     version: () => version,
-    disableExternal: () => disableExternal,
     disableUsedPercentage: () => disableUsedPercentage,
     canLogout: () => !noAuth && (loginPage || logoutPage !== "/login"),
   },

@@ -17,6 +17,8 @@
 @import "./epubReader.css";
 @import "./mdPreview.css";
 @import "./context-menu.css";
+@import "./theme.css";
+@import "./remotes.css";
 
 /* For testing only
  :focus {

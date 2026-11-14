@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/filebrowser/filebrowser/v2/diskusage"
 	fberrors "github.com/filebrowser/filebrowser/v2/errors"
 	"github.com/filebrowser/filebrowser/v2/files"
 	"github.com/filebrowser/filebrowser/v2/fileutils"
-	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/spf13/afero"
 )
 
@@ -531,7 +531,9 @@ var diskUsage = withUser(func(w http.ResponseWriter, r *http.Request, d *data) (
 		})
 	}
 
-	usage, err := disk.UsageWithContext(r.Context(), fPath)
+	// diskusage, not gopsutil: gopsutil scales by f_bsize and inflates sizes
+	// on network/FUSE mounts, e.g. 256x on Docker Desktop (see diskusage).
+	usage, err := diskusage.Of(r.Context(), fPath)
 	if err != nil {
 		return errToStatus(err), err
 	}

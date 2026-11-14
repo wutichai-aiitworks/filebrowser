@@ -10,6 +10,9 @@ import Settings from "@/views/Settings.vue";
 import GlobalSettings from "@/views/settings/Global.vue";
 import ProfileSettings from "@/views/settings/Profile.vue";
 import Shares from "@/views/settings/Shares.vue";
+import Remotes from "@/views/settings/Remotes.vue";
+import SshKeys from "@/views/settings/SshKeys.vue";
+import Connectivity from "@/views/settings/Connectivity.vue";
 import Errors from "@/views/Errors.vue";
 import { useAuthStore } from "@/stores/auth";
 import { baseURL, name } from "@/utils/constants";
@@ -26,6 +29,9 @@ const titles = {
   Shares: "settings.shareManagement",
   GlobalSettings: "settings.globalSettings",
   Users: "settings.users",
+  Remotes: "remotes.title",
+  SshKeys: "sshKeys.title",
+  Connectivity: "connectivity.title",
   User: "settings.user",
   Forbidden: "errors.forbidden",
   NotFound: "errors.notFound",
@@ -100,6 +106,30 @@ const routes = [
             path: "users",
             name: "Users",
             component: Users,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "remotes",
+            name: "Remotes",
+            component: Remotes,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "ssh-keys",
+            name: "SshKeys",
+            component: SshKeys,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "connectivity",
+            name: "Connectivity",
+            component: Connectivity,
             meta: {
               requiresAdmin: true,
             },

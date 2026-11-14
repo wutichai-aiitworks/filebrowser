@@ -1,17 +1,22 @@
 <template>
   <div class="card floating">
     <div class="card-title">
-      <h2>{{ $t("prompts.currentPassword") }}</h2>
+      <h2>
+        {{ currentPrompt?.props?.title ?? $t("prompts.currentPassword") }}
+      </h2>
     </div>
 
     <div class="card-content">
       <p>
-        {{ $t("prompts.currentPasswordMessage") }}
+        {{
+          currentPrompt?.props?.message ?? $t("prompts.currentPasswordMessage")
+        }}
       </p>
       <input
         id="focus-prompt"
         class="input input--block"
         type="password"
+        autocomplete="current-password"
         @keyup.enter="submit"
         v-model="password"
       />

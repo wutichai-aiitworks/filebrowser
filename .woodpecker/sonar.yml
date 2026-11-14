@@ -1,0 +1,50 @@
+# SonarQube scan only (with Go coverage). Useful for pull requests or ad-hoc manual runs.
+# Push/tag builds run through `.woodpecker/main-ci.yml`.
+when:
+  - event: [pull_request, manual]
+
+steps:
+  coverage:
+    image: golang:1.26-bookworm
+    commands:
+      - |
+        set -e
+        mkdir -p .ci-status
+        chmod 777 .ci-status
+        go test -coverprofile=coverage.out -covermode=atomic ./...
+
+  sonar:
+    image: sonarsource/sonar-scanner-cli:11
+    depends_on: [coverage]
+    environment:
+      SONAR_HOST_URL: https://sonarqube.b-quik-connect.com
+      SONAR_TOKEN:
+        from_secret: SONAR_TOKEN
+    commands:
+      - |
+        set -e
+        echo running > .ci-status/sonar
+        echo "SonarQube at $${SONAR_HOST_URL}"
+        sonar-scanner -Dsonar.qualitygate.wait=true
+        echo success > .ci-status/sonar
+
+  notify-discord:
+    image: curlimages/curl:8.7.1
+    depends_on: [sonar]
+    when:
+      - event: [push, manual]
+        status: [success, failure]
+    environment:
+      DISCORD_WEBHOOK:
+        from_secret: DISCORD_WEBHOOK
+      REGISTRY_NAMESPACE:
+        from_secret: REGISTRY_NAMESPACE
+    commands:
+      - |
+        set -e
+        export NOTIFY_SCOPE=sonar
+        export IMAGE_NAME="$${REGISTRY_NAMESPACE}/filebrowser"
+        export VERSION="not-published"
+        export TAGS_MD='`not published`'
+        export PLATFORMS_MD='`n/a`'
+        sh scripts/ci/notify-discord.sh

@@ -30,25 +30,22 @@
               {{ t("settings.userManagement") }}
             </li></router-link
           >
-        </ul>
-      </div>
-    </div>
-
-    <div class="card" v-if="user?.perm.admin">
-      <div class="card-title">
-        <h2>{{ t("settings.sunsetTitle") }}</h2>
-      </div>
-
-      <div class="card-content">
-        <p>{{ t("settings.sunsetBody") }}</p>
-        <p>
-          <a
-            href="https://github.com/filebrowser/filebrowser#security"
-            target="_blank"
-            rel="noopener noreferrer"
-            >{{ t("settings.sunsetLink") }}</a
+          <router-link to="/settings/remotes" v-if="user?.perm.admin"
+            ><li :class="{ active: $route.path === '/settings/remotes' }">
+              {{ t("remotes.title") }}
+            </li></router-link
           >
-        </p>
+          <router-link to="/settings/ssh-keys" v-if="user?.perm.admin"
+            ><li :class="{ active: $route.path === '/settings/ssh-keys' }">
+              {{ t("sshKeys.title") }}
+            </li></router-link
+          >
+          <router-link to="/settings/connectivity" v-if="user?.perm.admin"
+            ><li :class="{ active: $route.path === '/settings/connectivity' }">
+              {{ t("connectivity.title") }}
+            </li></router-link
+          >
+        </ul>
       </div>
     </div>
 

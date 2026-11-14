@@ -1,0 +1,82 @@
+# Self-contained multi-arch build used by Woodpecker (.woodpecker/main-ci.yml).
+# The upstream `Dockerfile` / `Dockerfile.s6` expect a goreleaser-prebuilt binary
+# and are kept untouched so upstream diffs stay small.
+#
+# Both builder stages run on $BUILDPLATFORM: Go cross-compiles via GOOS/GOARCH and
+# the Vite bundle is architecture-independent, so nothing is emulated under QEMU.
+#
+#   docker buildx build --platform linux/amd64,linux/arm64 \
+#     -f Dockerfile.multistage --build-arg VERSION=v2.63.23-fork.1 -t filebrowser:local .
+
+ARG GO_VERSION=1.26
+ARG NODE_VERSION=24
+
+## 1. Frontend (embedded into the binary via go:embed frontend/dist/*)
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS frontend
+WORKDIR /src/frontend
+RUN corepack enable
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm run build
+
+## 2. Backend (static, CGO off — same as upstream goreleaser)
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS backend
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT_SHA=unknown
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+COPY --from=frontend /src/frontend/dist ./frontend/dist
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    # `filebrowser version` prints "v<Version>"; strip the tag's leading v like goreleaser does.
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath \
+      -ldflags="-s -w \
+        -X github.com/filebrowser/filebrowser/v2/version.Version=${VERSION} \
+        -X github.com/filebrowser/filebrowser/v2/version.CommitSHA=${COMMIT_SHA}" \
+      -o /out/filebrowser .
+
+## 3. Runtime dependencies (identical to upstream Dockerfile)
+FROM alpine:3.23 AS fetcher
+RUN apk update && \
+    apk --no-cache add ca-certificates mailcap tini-static && \
+    wget -O /JSON.sh https://raw.githubusercontent.com/dominictarr/JSON.sh/0d5e5c77365f63809bf6e77ef44a1f34b0e05840/JSON.sh
+
+## 4. Runtime (identical to upstream Dockerfile, binary from stage 2)
+FROM busybox:1.37.0-musl
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="filebrowser" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.description="Maintained fork of filebrowser/filebrowser (upstream archived 2026-09-01)"
+
+ENV UID=1000
+ENV GID=1000
+RUN addgroup -g $GID user && \
+    adduser -D -u $UID -G user user
+
+COPY --chown=user:user --from=backend /out/filebrowser /bin/filebrowser
+COPY --chown=user:user docker/common/ /
+COPY --chown=user:user docker/alpine/ /
+COPY --chown=user:user --from=fetcher /sbin/tini-static /bin/tini
+COPY --from=fetcher /JSON.sh /JSON.sh
+COPY --from=fetcher /etc/ca-certificates.conf /etc/ca-certificates.conf
+COPY --from=fetcher /etc/ca-certificates /etc/ca-certificates
+COPY --from=fetcher /etc/mime.types /etc/mime.types
+COPY --from=fetcher /etc/ssl /etc/ssl
+
+RUN mkdir -p /config /database /srv && \
+    chown -R user:user /config /database /srv && \
+    chmod +x /healthcheck.sh /init.sh
+
+HEALTHCHECK --start-period=2s --interval=5s --timeout=3s CMD /healthcheck.sh
+
+USER user
+VOLUME /srv /config /database
+EXPOSE 80
+ENTRYPOINT [ "tini", "--", "/init.sh" ]
