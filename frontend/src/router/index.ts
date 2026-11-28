@@ -12,6 +12,7 @@ import ProfileSettings from "@/views/settings/Profile.vue";
 import Shares from "@/views/settings/Shares.vue";
 import Remotes from "@/views/settings/Remotes.vue";
 import SshKeys from "@/views/settings/SshKeys.vue";
+import Agents from "@/views/settings/Agents.vue";
 import Connectivity from "@/views/settings/Connectivity.vue";
 import Errors from "@/views/Errors.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -31,6 +32,7 @@ const titles = {
   Users: "settings.users",
   Remotes: "remotes.title",
   SshKeys: "sshKeys.title",
+  Agents: "agents.title",
   Connectivity: "connectivity.title",
   User: "settings.user",
   Forbidden: "errors.forbidden",
@@ -122,6 +124,14 @@ const routes = [
             path: "ssh-keys",
             name: "SshKeys",
             component: SshKeys,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "agents",
+            name: "Agents",
+            component: Agents,
             meta: {
               requiresAdmin: true,
             },

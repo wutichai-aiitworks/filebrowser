@@ -20,6 +20,7 @@ import (
 	"github.com/filebrowser/filebrowser/v2/remote"
 	"github.com/filebrowser/filebrowser/v2/remote/remotetest"
 	"github.com/filebrowser/filebrowser/v2/settings"
+	"github.com/filebrowser/filebrowser/v2/storage"
 	"github.com/filebrowser/filebrowser/v2/storage/bolt"
 	"github.com/filebrowser/filebrowser/v2/users"
 )
@@ -32,6 +33,7 @@ type remotesFixture struct {
 	root   string
 	admin  string // token
 	user   string // non-admin token
+	st     *storage.Storage
 }
 
 func newRemotesFixture(t *testing.T, cfg *remote.Config) *remotesFixture {
@@ -75,6 +77,7 @@ func newRemotesFixture(t *testing.T, cfg *remote.Config) *remotesFixture {
 		t: t, router: r, root: root,
 		admin: signToken(t, adminPerm, key),
 		user:  signTokenFor(t, 2, "bob", userPerm, key),
+		st:    st,
 	}
 }
 

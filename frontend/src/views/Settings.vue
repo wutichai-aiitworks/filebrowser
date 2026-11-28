@@ -40,6 +40,11 @@
               {{ t("sshKeys.title") }}
             </li></router-link
           >
+          <router-link to="/settings/agents" v-if="user?.perm.admin"
+            ><li :class="{ active: $route.path === '/settings/agents' }">
+              {{ t("agents.title") }}
+            </li></router-link
+          >
           <router-link to="/settings/connectivity" v-if="user?.perm.admin"
             ><li :class="{ active: $route.path === '/settings/connectivity' }">
               {{ t("connectivity.title") }}
