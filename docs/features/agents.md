@@ -1,0 +1,303 @@
+# Agents (filebrowser control plane ↔ filebrowser-agent)
+
+Status: **P0 + P1 implemented in `hyper/filebrowser-agent`**, all Rust: the agent, and the control-plane hub `fbhub` that runs next to filebrowser (protocol, pinning, reverse RPC, Hello, Heartbeat with liveness, local control API, enrollment with pending → approve → revoke). filebrowser side implemented in this fork: the `agents` Go client of `fbhub.v1.Hub`, the admin API `/api/agents/*` and **Settings → Agents**. P2+ (file access) designed · Owner: platform · Last updated 2026-11-28
+Architecture: [deployment diagram](../architect/filebrowser-agent-deployment.html) · [API and core activity flows](../architect/filebrowser-agent-flows.html).
+Agent repo: `hyper/filebrowser-agent` (Rust workspace: `core`, `agent`, `hub`). filebrowser talks to `fbhub` over a Unix socket (`proto/hub/v1/hub.proto`).
+
+filebrowser becomes a **control plane (CP)**. A small `filebrowser-agent`
+binary runs on each target server and exposes that server's files to the CP.
+To the rest of filebrowser an agent is a third remote kind (`KindAgent`),
+alongside `sftp` and `gdrive`, so the remote file manager, push/pull jobs,
+health monitor and connectivity graph all work unchanged.
+
+Design goal: **a full compromise of the CP (DB, process, admin session) must
+not give an attacker more than each agent's locally configured file scope.**
+It must never give shell access, and it must never reach outside that scope.
+
+---
+
+## 1. Decisions
+
+Confirmed by the owner on 2026-11-26:
+- **Network:** VPN / WireGuard only. No Cloudflare path for agents.
+- **Root default:** `mode: ro`.
+- **Delete:** not available in v1. It returns with P5 passkey step-up.
+
+A3 was revised during P0: yamux was dropped (see below). **A11 (2026-11-26, owner): everything in the agent repo is Rust**, the CP side included. Because filebrowser is Go and can't link Rust, the CP side became the `fbhub` sidecar process (A12). A9 (macOS tier) is still open.
+
+| # | Decision | Proposal | Why |
+|---|---|---|---|
+| A1 | Connection direction | **Agent dials out** to the CP. Agents never listen. | Targets have no inbound port, so there is nothing to scan and nothing to exploit. This also works behind NAT. Only the CP needs one exposed port. |
+| A2 | Transport | **TLS 1.3 only, mutual, with SPKI pinning both ways**: self-signed ed25519 certs and no CA. | It matches the existing SSH "scan & pin" model. There is no CA key to steal or misuse. Revocation is immediate (delete the pin) because the CP is the only peer. |
+| A3 | RPC | **Reverse gRPC directly over the single TLS connection.** The agent runs the HTTP/2 *server* on the connection it dialled, and the CP is the HTTP/2 *client*. There is no yamux. | HTTP/2 already multiplexes streams and does flow control. In HTTP/2 only the client opens streams, and gRPC disables server push, so the protocol itself makes agent→CP calls impossible. It also means one less dependency. |
+| A4 | Capability surface | **Exactly the `remote.Tree` operations. No exec, shell, process or network ops, ever.** | A compromised CP still can't run commands. Anything that needs exec (git, services) stays out of the agent. |
+| A5 | Authority | **The agent's local policy file is the final authority.** The CP can't widen it remotely. | This is the main defence against a CP compromise. A root-owned file on each target decides roots, read/write and delete. |
+| A6 | Path jail | `cap-std` capability directories (kernel `openat2 RESOLVE_BENEATH` on Linux) **plus** Landlock (`landlock` crate) **plus** systemd `ReadWritePaths`. | Three independent layers, each enforced by the kernel. No path-string jail is the last line. |
+| A7 | Updates | **No remote self-update.** Packages are signed (minisign/cosign) and installed by the OS. The CP only *reports* version drift. | Remote update would turn a CP compromise into code execution on every server. |
+| A8 | Who | Admin only (`withAdmin`) with `currentPassword` re-auth on every mutating fleet action. This is the same model as remotes and git. | Consistent with [remote-transfer.md](remote-transfer.md). |
+| A9 | Platforms | Linux first (full hardening). macOS (e.g. goldmine) is a **reduced tier**: launchd and a dedicated user, but no Landlock or systemd sandbox. | Be explicit about where the guarantees are weaker. |
+| A10 | Gating | Off by default: `FB_AGENTS_ENABLE=true`. Unset means no routes and no listener. | Same pattern as `FB_REMOTES_*` and `FB_GIT_*`. |
+| A11 | Languages | **All Rust** (tokio, rustls/aws-lc-rs, tonic, hyper): the agent, `fbhub`, and the shared `fbagent-core` crate (identity + TLS policy for both ends). | Memory safety and no GC on every target and on the CP's network edge. Both ends share one implementation of pins and TLS policy, so they can't drift apart. |
+| A12 | CP integration | **`fbhub` sidecar next to filebrowser.** It owns the agent listener and the CP key (`/var/lib/fbhub/hub.key`, user `fbhub`). filebrowser calls it over a local Unix socket (`fbhub.v1.Hub`). The kernel checks the caller's uid (`SO_PEERCRED`), the socket directory is closed to "other", and the socket mode is 0660. | Avoids cgo/FFI (`unsafe`, cross-compiling Rust inside the Go build). The TLS-facing code runs in its own unprivileged process. The CP private key isn't readable by the filebrowser process: a filebrowser compromise gets the control API, not the key. |
+
+---
+
+## 2. Architecture
+
+```
+  Browser ──HTTPS──▶ filebrowser (UI/API :8080)
+                         │  remote.Tree (KindAgent)
+                         ▼
+                         │  fbhub.v1.Hub over /run/fbhub/control.sock (uid-checked)
+                         ▼
+                    fbhub (Rust, user fbhub) ── listener hub.toml `listen` (10.8.0.1:8443)
+                         ▲  mTLS 1.3 + SPKI pin, reverse gRPC (fbhub = HTTP/2 client)
+          outbound only  │
+   ┌─────────────────────┼──────────────────────┐
+   │ app01               │ dbserver             │ mycar ...
+   │ filebrowser-agent   │ filebrowser-agent    │
+   │  user fbagent       │                      │
+   │  policy.toml (root) │                      │
+   │  cap-std ⊂ Landlock ⊂ systemd sandbox      │
+   └────────────────────────────────────────────┘
+```
+
+- **fbhub (CP side).** This is a separate Rust process from the agent repo (`crates/hub`). It runs the dedicated TLS listener and keeps a registry of `agentID → Session` (one gRPC client per agent connection). It closes a session whose heartbeat ends or stays silent for 3 intervals. Its listener settings (`listen`, `allow`, `max_handshakes`) live in root-owned `/etc/fbhub/hub.toml`.
+- **filebrowser side (implemented).** Package `agents/` holds the gRPC client generated from a byte-identical copy of `proto/hub/v1/hub.proto` (`agents/proto`, `go generate ./agents`). `http/agents.go` serves the admin API below, and `frontend/src/views/settings/Agents.vue` is the **Settings → Agents** page. P2 adds `AgentTree`, which implements `remote.Tree` by calling fbhub with the target's agent ID. P2 adds per-agent file RPCs to `fbhub.v1.Hub`, and fbhub forwards each one to exactly that agent's session. `Config.Open` gains `if t.Kind == KindAgent { return agents.Open(t) }`. filebrowser itself needs only `FB_AGENTS_ENABLE` and `FB_AGENTS_SOCKET`.
+- **Separate port.** The agent listener never shares the UI port, middleware or cookies. It speaks only mTLS and has no HTTP routes.
+- **Network path (decided).** Agents reach the CP **only over VPN / WireGuard**. fbhub's `listen` is the WireGuard interface address (e.g. `10.8.0.1:8443`); `0.0.0.0`/`::` are refused at config load. `allow` is the WireGuard peer subnet (`/0` refused), and connections from anywhere else are closed before TLS. WireGuard adds a second, independent layer of mutual authentication and encryption (Noise IK) beneath the pinned TLS.
+
+---
+
+## 3. Identity and enrollment
+
+Each side's identity is an **ed25519 key generated on that host. Private keys never leave it.** The agent ID is `base32(sha256(SPKI))[:26]`, so identity and key can't drift apart.
+
+### 3.1 Enrollment (mutual, out-of-band verified)
+
+1. An admin creates an agent in the UI with a name, an expected hostname and `currentPassword`. The CP returns a **one-time enrollment string**, shown once:
+   `fbe1.<tokenID>.<secret>.<cpPin>@<cp-host>:8443`
+   - `secret`: 256-bit random. The CP stores only `sha256(secret)`. It has a **15-minute TTL** and is **single use**, and it is burned on the first attempt whether that attempt succeeds or not.
+   - `cpPin`: the SHA-256 of the CP's SPKI. The agent pins the CP **before** it sends anything, so a MITM during enrollment gets nothing.
+2. On the target, as root: `filebrowser-agent enroll '<string>'`. The agent loads or generates its key (file mode 0600; chown fbagent afterwards), connects with ALPN `fbagent-enroll/1` and verifies `cpPin` in the handshake. **The agent still never calls the hub:** after `Hello`, fbhub calls `Agent.Enroll` and the agent answers with the token (once per connection). fbhub answers with `Agent.EnrollResult`, and the agent writes `agent.toml` only when accepted. An enrollment connection never yields a session.
+   - **Closed window by default.** The TLS gate admits an *unknown* key only while at least one token is outstanding. With none outstanding, strangers are refused in the handshake exactly as in P0. Known keys (pending or revoked) never use the window.
+3. The CP checks the token (source IP inside fbhub `allow` before TLS; then the token is burned and persisted **before** any other check; TTL; constant-time hash compare; optional expected hostname; key not already known) and records the agent as **`pending`** with its SPKI fingerprint. The registry is `/var/lib/fbhub/state.json` (fbhub-owned, 0600, atomic writes, public pins and token hashes only).
+4. **Human confirmation.** The agent prints its fingerprint on the target's terminal. The admin compares it in the UI and clicks **Approve** (with `currentPassword` again). Only then is the agent `active`. This mirrors SSH `scan → pin`. A leaked enrollment token alone therefore can't add a rogue agent unnoticed.
+
+### 3.2 Steady state
+
+- Every connection is a TLS 1.3 handshake where **both sides check the peer SPKI against their pin** in `VerifyPeerCertificate`. Cert chains and expiry are ignored, because pins are the trust.
+- Cipher suites are Go's TLS 1.3 defaults. There is no renegotiation, and no session tickets, so every connection does a full handshake and gets forward secrecy each time.
+- **Key rotation** runs every 30 days and on demand. The peer generates a new key and sends `Rotate{newSPKI}` over the current authenticated channel, signed by the *old* key. The other side stores the new pin and keeps the old one for 10 minutes only. CP key rotation pushes the new CP pin to all connected agents first. Agents that are offline need re-enrollment, which is acceptable and visible in the UI.
+- **Revocation.** An admin deletes the agent and the CP drops the pin. Its live session is closed at once, and the agent is told `Revoked`. The agent then deletes its key and stops reconnecting.
+
+**Property:** the CP database holds only *public* pins and no secrets for agents. A stolen Bolt DB can't be used to impersonate the CP to agents or an agent to the CP. That is an improvement over stored SSH keys.
+
+---
+
+## 4. Agent-side policy (the real security boundary)
+
+`/etc/filebrowser-agent/agent.toml` is owned by `root:root`, mode 0644. The agent runs as `fbagent`, so it **can't modify** this file, and nothing in the protocol can change it.
+
+```toml
+key = "/var/lib/filebrowser-agent/agent.key"
+
+[hub]
+pin = "sha256:…"               # written by enroll; root-only edit after
+address = "10.8.0.1:8443"      # WireGuard address of the CP
+
+[[roots]]                      # exported trees; CP sees them as /<name>/…
+name = "logs"
+path = "/var/log/app"          # mode omitted → "ro" (the default)
+
+[[roots]]
+name = "www"
+path = "/srv/www"
+mode = "rw"                    # "ro" (default) | "rw"; rw must be explicit
+chmod = false
+max_file_bytes = 2147483648
+# v1: no delete. Remove/RemoveDir/RemoveAll do not exist in the v1
+# protocol at all, so no setting can enable them.
+
+[limits]
+max_streams = 8                # concurrent RPCs
+max_bandwidth_bps = 52428800   # 50 MB/s shared
+rpc_timeout_secs = 120
+
+[deny]                         # extra glob blocks, applied after roots
+globs = ["**/.ssh/**", "**/*.pem", "**/.env*"]
+```
+
+TOML replaced YAML because `serde_yaml` is unmaintained, while `toml` is
+maintained and supports `deny_unknown_fields`. Unknown keys are errors, so
+a typo can't silently disable a restriction. P0 parses the `key` and `[hub]`
+sections; `roots`, `limits` and `deny` arrive with P2.
+
+- The agent reports its effective policy (roots, modes, limits) to the CP, which **displays** it. The CP enforces the same limits again on its side, but it can never extend them.
+- A refused op returns `PERMISSION_DENIED` with the policy rule that refused it, and it is audited on **both** sides.
+- If a root's `path` resolves to `/`, `/etc`, `/root`, `/home`, or one of the agent's own directories, the agent refuses to start unless `allowDangerousRoot: true` is set.
+
+---
+
+## 5. Protocol
+
+### 5.1 Service (agent serves, CP calls)
+
+```proto
+service Agent {
+  rpc Hello(HelloRequest) returns (HelloResponse);                    // P0 ✔ version, os, clock (+ policy in P2)
+  rpc Heartbeat(HeartbeatRequest) returns (stream HeartbeatEvent);    // P0 ✔ CP-called liveness stream
+  rpc Stat(PathReq) returns (FileInfo);             // P2, + Lstat, RealPath
+  rpc ReadDir(PathReq) returns (stream FileInfo);   // P2, paginated, capped 100k
+  rpc Open(OpenReq) returns (stream Chunk);         // P2, 256 KiB chunks
+  rpc Put(stream PutMsg) returns (PutResp);         // P3, header{path,limit,replace,mtime,sha256} + chunks
+  rpc CreateExcl / MkdirAll / Rename / Chmod        // P3; no Remove* in v1
+  rpc Enroll / EnrollResult / Revoke               // P1 ✔ (hub calls, agent answers)
+  rpc Rotate                                        // P4
+}
+// fbhub serves nothing to agents, and the agent binary has no gRPC client
+// code. Liveness (Heartbeat) and revocation are calls fbhub makes and the
+// agent answers. The agent can NEVER invoke anything on the CP; the P0 test
+// agent_cannot_call_hub proves it.
+```
+
+The method set matches `remote.Tree` one to one, minus the delete methods in v1, so `AgentTree` is a thin adapter. `FS.Delete` on an agent target returns "not supported" until P5. The existing semantics carry over: `Lstat` never follows links, `Put` is atomic (temp file + `renameat2(RENAME_NOREPLACE)` when `replace=false`), and `RealPath` resolves every component.
+
+### 5.2 Rules on both ends
+
+| Rule | Detail |
+|---|---|
+| Message caps | gRPC `MaxRecvMsgSize` is 1 MiB, and chunks are at most 256 KiB. Directory listings stream and are capped. Paths are at most 4096 bytes and names at most 255 bytes. |
+| Path grammar | A path must be valid UTF-8, contain no NUL, start with `/<rootName>/` and survive `path.Clean` unchanged. Anything else is rejected before it touches the filesystem. |
+| Integrity | `Put` carries a whole-file SHA-256 in its header. The agent verifies it before the rename. `Open` ends with a trailer that the CP verifies. |
+| Deadlines | Every RPC has a deadline. Idle streams time out. Heartbeats run every 15 s, and the session is dropped after 3 are missed. |
+| Request IDs | The CP sends a `x-fb-req` ULID, the admin username and the job ID as metadata. Both sides' audit logs carry them, so a single request can be traced end to end. |
+| **CP distrusts agent output** | A compromised agent must not be able to attack the CP. Returned names are re-validated (no `/`, no `..`, length caps). Sizes and counts are capped. Responses are never interpreted as paths on the CP side without going through the existing local scoped FS. |
+
+Replay protection comes from TLS: each connection does a fresh full handshake, and there is no 0-RTT.
+
+---
+
+## 6. Agent hardening (Linux)
+
+**Process**
+- Rust, `#![forbid(unsafe_code)]`, release profile with `panic = "abort"` (never continue in an unknown state; systemd restarts it) and overflow checks. rustls is built **without TLS 1.2**, and `cargo-deny` bans `ring`, OpenSSL and native-tls. Static musl build, `cargo-cyclonedx` SBOM, `cargo-deny` advisories. Releases are signed and verified by the package install script.
+- Runs as the dedicated `fbagent` user with no shell (`/usr/sbin/nologin`) and no sudo.
+- Read access is granted with group membership or ACLs on the exported roots only, never by running as root.
+
+**Filesystem jail, three layers**
+1. A `cap_std::fs::Dir` per root, opened at start. Every op is relative to that capability, and on Linux the kernel refuses `..` and symlink escapes (`openat2` with `RESOLVE_BENEATH`). This fixes the userland TOCTOU class that `remote/fs.go` defends against today.
+2. **Landlock** ruleset applied at start (kernel ≥ 5.13): read-only or read-write only beneath the roots, read-only on its own config, nothing else. The agent refuses to run in `strict` mode if Landlock is unavailable.
+3. **systemd unit** (shipped):
+
+```ini
+[Service]
+User=fbagent
+Group=fbagent
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes          # override with ReadOnlyPaths if a root is under /home
+ReadWritePaths=/srv/www  # generated from policy rw roots
+ReadOnlyPaths=/var/log/app /etc/filebrowser-agent
+StateDirectory=filebrowser-agent   # key + local audit log
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @module @raw-io @reboot @swap @cpu-emulation @debug @obsolete
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=<CP address>/32       # egress only to the CP
+UMask=0077
+LimitNOFILE=4096
+MemoryMax=256M
+TasksMax=64
+```
+
+Target: `systemd-analyze security filebrowser-agent` scores **≤ 1.5 ("OK")**, and CI asserts it on a test VM.
+
+**Network**
+- The agent opens no listening sockets. The only egress is to the CP (`IPAddressAllow`). Reconnects use jittered exponential backoff (1 s → 5 min).
+- A local admin socket (`/run/filebrowser-agent/ctl.sock`, root-only) provides `status`, `fingerprint` and `reload-policy`, and is reachable only from the host.
+
+**macOS tier (A9)**: launchd daemon, dedicated `_fbagent` user, `cap-std` jail, and pf egress rule documented. The UI marks the agent **"reduced isolation"**.
+
+---
+
+## 7. CP-side controls
+
+| Control | Implementation |
+|---|---|
+| Off by default | `FB_AGENTS_ENABLE=true`. Without it no listener runs and no routes are registered. |
+| Listener | Owned by fbhub (`hub.toml` `listen`, a VPN address), separate from the UI process and port. The `allow` source CIDR filter runs before TLS, and concurrent handshakes are capped (`max_handshakes`, P0). A per-IP handshake rate limit (10/min) follows in P4. |
+| CP key | Owned by fbhub (`/var/lib/fbhub/hub.key`, ed25519 PEM, 0600, user `fbhub`). filebrowser never reads it and it is **never** in the Bolt DB. |
+| filebrowser config | `FB_AGENTS_ENABLE=true`, `FB_AGENTS_SOCKET` (default `/run/fbhub/control.sock`, must be a clean absolute path). Misconfiguration logs `agents disabled: …` and leaves only `/api/agents/status`. filebrowser's uid must be in fbhub's `control.allow_uids`, and filebrowser must be in the socket directory's group (`fbhub-ctl`). In Docker, bind-mount `/run/fbhub` and run filebrowser with that uid/gid. |
+| Admin API | All routes are admin-only (`withAdmin`), JSON bodies are capped at 16 KiB with unknown fields refused, and responses are `Cache-Control: no-store`. `GET /api/agents/status` (always registered), `GET /api/agents`, `POST /api/agents/tokens`, `DELETE /api/agents/tokens/{token}`, `POST /api/agents/{id}/approve`, `POST /api/agents/{id}/revoke`, `POST /api/agents/{id}/disconnect`. IDs are route-validated (`[a-z2-7]{26}` / `{16}`). Hub errors map to 400 / 404 / 409 / 429 / 502 with fbhub's operator-safe message. |
+| Fingerprint comparison | `GET /api/agents` **withholds a pending agent's pin**. The admin pastes the fingerprint printed on the target (`filebrowser-agent enroll` / `status`), and fbhub compares it in constant time, so the out-of-band check can't be skipped by copying from the page. |
+| Data model | `remote.Target{Kind: "agent", AgentID, Pin, PrevPin, PrevPinUntil, State(pending/active/revoked), ExpectedHost, Policy (last reported, read-only), Version, LastSeen}`. Enrollment tokens are stored as hash plus expiry. |
+| Re-auth | Issue token, approve and revoke require `currentPassword` (password auth only), checked before fbhub is called. Cancel-token and disconnect don't: they reduce exposure or are recoverable. Rotate-CP-key (P4) will too. |
+| Mutating ops | Writes through an agent follow existing remote FS rules, and transfers stay copy-only. **Delete is not available on agents in v1.** The UI hides it for agent targets and the API returns 405. |
+| Session limits | Per-agent concurrent RPC cap (min of CP setting and agent policy). Global bandwidth cap. Transfers reuse `FB_REMOTES_MAX_CONCURRENT`. |
+| Audit | filebrowser logs `agents: admin=<user> <action> …` for issue, cancel, approve (and refused approvals), revoke and disconnect; fbhub logs enrollment, approve and revoke at `warn`. P2 adds `agent-op` lines (admin, agent, op, path, bytes, result, req ID) for OpenObserve. |
+| Health / graph | Agents feed the existing monitor (`ok`, `slow`, `down`, `pending`, `revoked`, plus a new `outdated` state). A connection that is live means no polling is needed: heartbeat RTT becomes latency. |
+
+---
+
+## 8. Threat model
+
+| Threat | Result with this design |
+|---|---|
+| Stolen admin session / XSS on CP | Attacker gets file ops **within agent policy only**. Re-auth blocks fleet changes (approve/revoke). No exec. Audit on both ends. |
+| Full CP host compromise (DB + process + key) | Attacker can do any op the agent policies allow, and nothing outside them. Can't widen policies, run commands, update agents, or reach paths outside roots (kernel-enforced). This is the residual risk that `mode: ro` / `delete: false` defaults exist to cap. |
+| Bolt DB copy exfiltrated | Contains public pins only. Nothing usable. |
+| filebrowser process compromised (not root) | Gets the fbhub control API, i.e. the same file ops within agent policy. It can't read the CP key (owned by `fbhub`, mode 0600), can't change `hub.toml`, and can't impersonate the hub to agents. |
+| Local user on the CP host | Can't reach the control socket: the directory is closed to "other", and fbhub drops any uid not in `allow_uids` (kernel peer credentials) before reading a byte. |
+| Network MITM (incl. during enrollment) | Fails, because both pins are verified before data flows and the CP pin is inside the enrollment string. |
+| Leaked enrollment string | 15 min TTL, single use, IP allowlist. Even if used, the agent stays `pending` until an admin approves after comparing fingerprints. |
+| Compromised target host / agent | Can lie about its own files (it owns them anyway). Can't call the CP (no agent→CP RPCs). Malformed responses are capped and validated. Revoke drops it. |
+| Path traversal / symlink race on agent | `cap-std` + Landlock + systemd `ReadWritePaths`. Three kernel-level layers. |
+| Malicious update pushed from CP | Impossible by design (A7). |
+| DoS of CP listener | Pre-TLS CIDR filter, handshake rate limit, max sessions = enrolled agents. |
+
+**Residual risks (accept or mitigate later):**
+- A CP compromise still exposes everything agents allow. Possible Phase 5 mitigation: **passkey step-up for destructive ops**, where the browser's WebAuthn signs `{agentID, op, path, nonce}` and the agent verifies it against admin public keys listed in its local policy. A compromised CP then can't delete or overwrite without a human touch.
+- On macOS (A9) the jail is `cap-std` only (no Landlock or systemd sandbox).
+
+---
+
+## 9. Phases
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **P0** Protocol skeleton ✔ 2026-11-26 | proto, reverse gRPC over one TLS conn, mTLS + pin both ways, pre-TLS source filter, handshake cap, Hello ID check, heartbeat with liveness, CLI `keygen`/`fingerprint`/`run` on both binaries, `fbhub` control API (`Status`/`ListAgents`/`Disconnect`) + CLI `status`/`agents`/`disconnect` | Done, all Rust. 53 tests, 94.7% lines. Two forged-possession tests (one per end) were confirmed to fail without the check. 2 e2e tests run the real `fbhub` and `filebrowser-agent` binaries as processes. clippy `-D warnings`, cargo-deny clean, Sonar gate OK. Covers wrong pin on each side, a cert without its key on each side, unenrolled agent, source not allowed, missing/ECDSA cert, missing/wrong ALPN, spoofed ID / bad protocol / empty Hello, agent→hub call, refused/silent heartbeat, reconnect, disconnect, control uid/dir/path refusals, SIGINT/SIGTERM. TLS 1.2 isn't compiled in on either end. |
+| **P1** Enrollment ✔ 2026-11-27 | token issue/burn, pending → approve, revoke, CLI `enroll`/`fingerprint`/`status`; control API `IssueToken`/`CancelToken`/`ListEnrollments`/`Approve`/`Revoke`; persistent registry replaces the static pin list; agent deletes its key and exits 3 on revoke | Done (commit 78ed153). 79 tests, 94.3% lines, Sonar gate OK. Expired, reused, forged, wrong-host and wrong-source tokens refused; closed window refuses strangers in TLS; spoofed Hello never spends a token; revoke kills the live session (binary e2e). Mutation-checked: removing the secret compare or opening the window fails tests. |
+| **UI** filebrowser client + Settings → Agents ✔ 2026-11-28 | Go client (`agents/`), admin API (`http/agents.go`), Agents page (add/issue with one-time command and countdown, outstanding tokens, pending approval by pasted fingerprint, live status with heartbeat, disconnect, revoke, revoked history) | Go: config, client (in-process fake hub over a real Unix socket, every RPC and error code), handlers (admin-only, re-auth, input, pin withholding — mutation-checked), and `TestRealFbhub` against the real Rust binaries (`FBHUB_BIN`/`FBAGENT_BIN`). Frontend helper tests (vitest). Playwright walkthrough against real filebrowser + fbhub + agent: issue → enroll → wrong pin refused → approve → online → revoke (agent exit 3, key deleted); no overflow at 390 px. Local Sonar gate OK on the change (91.9% Go coverage, 0 bugs/vulns). |
+| **P2** Read-only Tree | `Stat/Lstat/RealPath/ReadDir/Open`, `cap-std`, policy loader, deny globs | Escape test suite (`..`, absolute, symlink swap race, NUL, non-UTF-8, long names) fails closed. Fuzz `path` validator |
+| **P3** Write Tree | `Put` (sha256, atomic, RENAME_NOREPLACE), mkdir, rename, opt-in delete/chmod | Existing `remote` FS + transfer tests run against an in-process agent as a third backend |
+| **P4** Hardening | Landlock, systemd unit, `systemd-analyze` gate, signed packages, key rotation | `systemd-analyze security` ≤ 1.5 in CI VM; rotation test incl. offline agent |
+| **P5** Optional | Passkey step-up for destructive ops, macOS package | — |
+
+CI: agent repo `scripts/check.sh` (fmt, clippy `-D warnings`, llvm-cov tests incl. binary e2e,
+cargo-deny, SonarQube); fork: `go test -race`, `govulncheck`, SonarQube for the
+fbhub client. This follows the Woodpecker layout already used by the fork.
+
+---
+
+## 10. Open questions for the owner
+
+1. ~~Exposure path~~. Decided: VPN / WireGuard only.
+2. ~~Root default~~. Decided: `ro`.
+3. ~~Delete in v1~~. Decided: no. Deferred to P5 with passkey step-up.
+4. Is the macOS reduced tier acceptable for goldmine, or should goldmine keep using SFTP? (open)

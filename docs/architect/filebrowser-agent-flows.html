@@ -1,0 +1,1262 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>filebrowser-agent Flows</title><style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#16202c;--mute:#5b6675;--line:#d9dee5;--accent:#0f766e;
+--lane0:#f8fafc;--lane1:#eef2f6;--edge:#5b6675;--start:#dbeafe;--startb:#3b82f6;--act:#ffffff;--actb:#94a3b8;
+--dec:#fef3c7;--decb:#d97706;--io:#ede9fe;--iob:#7c3aed;--end:#dcfce7;--endb:#16a34a;--fail:#fee2e2;--failb:#dc2626;
+--cont:#f1f5f9;--code:#eef2f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1117;--panel:#151b23;--ink:#e6edf3;--mute:#9aa6b2;--line:#2d3640;
+--accent:#2dd4bf;--lane0:#11171e;--lane1:#161d25;--edge:#8b98a5;--start:#172554;--startb:#60a5fa;--act:#1b232c;--actb:#4b5867;
+--dec:#3a2a08;--decb:#f59e0b;--io:#2a1f47;--iob:#a78bfa;--end:#0f2e1c;--endb:#22c55e;--fail:#3b1212;--failb:#f87171;--cont:#1b232c;--code:#1b232c}}
+:root[data-theme="dark"]{--bg:#0d1117;--panel:#151b23;--ink:#e6edf3;--mute:#9aa6b2;--line:#2d3640;
+--accent:#2dd4bf;--lane0:#11171e;--lane1:#161d25;--edge:#8b98a5;--start:#172554;--startb:#60a5fa;--act:#1b232c;--actb:#4b5867;
+--dec:#3a2a08;--decb:#f59e0b;--io:#2a1f47;--iob:#a78bfa;--end:#0f2e1c;--endb:#22c55e;--fail:#3b1212;--failb:#f87171;--cont:#1b232c;--code:#1b232c}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;max-width:1360px;margin:0 auto;padding:24px 16px 64px}
+nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;font-size:13px}
+nav a{display:block;color:var(--mute);text-decoration:none;padding:3px 8px;border-radius:6px}nav a:hover{background:var(--panel);color:var(--ink)}
+nav .g{margin:14px 0 4px;font-weight:600;color:var(--ink);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+header h1{margin:0 0 6px;font-size:28px;line-height:1.2}header p{margin:0;color:var(--mute)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:18px 0}
+h2{margin:0 0 10px;font-size:20px}h3{margin:0 0 6px;font-size:17px}
+.trig{color:var(--mute);margin:0 0 12px}.src{font-size:12.5px;color:var(--mute);margin-top:10px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--lane0)}
+svg.flow{display:block;width:100%;height:auto}
+.lane0{fill:var(--lane0)}.lane1{fill:var(--lane1)}.laneh{stroke:var(--line)}
+.lanet{font:600 12.5px -apple-system,Segoe UI,sans-serif;fill:var(--ink)}
+.edge{fill:none;stroke:var(--edge);stroke-width:1.4}.ahd{fill:var(--edge)}.ahf{fill:var(--failb)}
+.faile{stroke:var(--failb);stroke-dasharray:4 3}.conte{stroke-dasharray:4 3}
+.el{font:11px -apple-system,Segoe UI,sans-serif;fill:var(--mute)}.faill{fill:var(--failb)}
+.n{stroke-width:1.4}.n.start{fill:var(--start);stroke:var(--startb)}.n.act{fill:var(--act);stroke:var(--actb)}
+.n.dec{fill:var(--dec);stroke:var(--decb)}.n.io{fill:var(--io);stroke:var(--iob)}.iob{fill:var(--iob)}
+.n.end{fill:var(--end);stroke:var(--endb)}.n.fail{fill:var(--fail);stroke:var(--failb)}.n.cont{fill:var(--cont);stroke:var(--actb);stroke-dasharray:4 3}
+.nt{font:12px -apple-system,Segoe UI,sans-serif;fill:var(--ink)}.ft{font:11px -apple-system,Segoe UI,sans-serif;fill:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:13px;color:var(--mute)}
+.sw{display:inline-block;width:22px;height:13px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1.4px solid}
+.frame{width:100%;height:820px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+ul{margin:6px 0 0 18px;padding:0}li{margin:2px 0}
+.tbar{position:fixed;top:12px;right:16px;z-index:5}.tbar button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}.frame{height:520px}}
+</style></head><body>
+<div class="tbar"><button id="tt" type="button" aria-label="Toggle theme">◐ theme</button></div>
+<div class="wrap"><nav><a href="#overview">Overview</a><a href="#deployment">Deployment diagram</a><a href="#apis">API catalogue</a><a href="#legend">How to read the flows</a><div class="g">Core functions</div><a href="#hub-startup">fbhub startup (fbhub run)</a><a href="#agent-run">Agent run loop (filebrowser-agent run)</a><a href="#connection">Connection gate: TCP to authenticated peer</a><a href="#session-open">Session open (ALPN fbagent/1)</a><a href="#heartbeat">Heartbeat and liveness</a><a href="#registry-save">Registry mutation and persistence</a><a href="#keys-config">Keys and config files</a><div class="g">Control API (fbhub.v1.Hub)</div><a href="#ctl-status">Hub.Status</a><a href="#ctl-list-agents">Hub.ListAgents</a><a href="#ctl-disconnect">Hub.Disconnect</a><a href="#ctl-issue-token">Hub.IssueToken</a><a href="#ctl-cancel-token">Hub.CancelToken</a><a href="#ctl-list-enrollments">Hub.ListEnrollments</a><a href="#ctl-approve">Hub.Approve</a><a href="#ctl-revoke">Hub.Revoke (with Agent.Revoke)</a><div class="g">Agent protocol (fbagent.v1.Agent)</div><a href="#enroll">Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</a><a href="#agent-hello">Agent.Hello</a><a href="#agent-modes">Agent RPCs by connection mode</a><div class="g">filebrowser integration (this fork)</div><a href="#fb-approve">Admin action through filebrowser (Approve shown)</a><a href="#fb-refresh">Agents page refresh</a><div class="g">Reference</div><a href="#states">Agent states</a><a href="#invariants">Security invariants ↔ tests</a></nav><main><header><h1>filebrowser-agent · API &amp; core activity flows</h1>
+<p>fbhub (control-plane hub, Rust) · filebrowser-agent (Rust) · filebrowser (Go control plane) — phase P1, source revision <span class="mono">e1f9afc</span>, 2026-11-27</p></header><section id="overview"><h2>Overview</h2>
+<p>filebrowser reaches files on remote servers without SSH. Each target runs <b>filebrowser-agent</b>, which dials
+<b>fbhub</b> over WireGuard with mutually pinned TLS 1.3, then serves <span class="mono">fbagent.v1.Agent</span> as the HTTP/2
+<i>server</i> on that connection, so only fbhub can open calls. filebrowser (Go) never links Rust code: it talks to fbhub through
+the local, uid-checked control API <span class="mono">fbhub.v1.Hub</span> on a Unix socket.</p>
+<table><tr><th>Unit</th><th>Runs as</th><th>Listens</th><th>Owns</th></tr>
+<tr><td>filebrowser (Go)</td><td>its own user, member of <span class="mono">fbhub-ctl</span></td><td>HTTPS UI</td><td>users, <b>Settings → Agents</b>, admin API <span class="mono">/api/agents/*</span>, <span class="mono">currentPassword</span> re-auth; reaches fbhub with the <span class="mono">agents</span> Go client (<span class="mono">FB_AGENTS_ENABLE</span>, <span class="mono">FB_AGENTS_SOCKET</span>)</td></tr>
+<tr><td>fbhub</td><td><span class="mono">fbhub</span> (systemd hardened)</td><td>WireGuard <span class="mono">10.8.0.1:8443</span> + <span class="mono">/run/fbhub/control.sock</span></td><td><span class="mono">hub.key</span>, <span class="mono">state.json</span> in <span class="mono">/var/lib/fbhub</span> (0700)</td></tr>
+<tr><td>filebrowser-agent</td><td><span class="mono">fbagent</span> (systemd hardened)</td><td>nothing (outbound only)</td><td><span class="mono">agent.key</span> (0600); reads root-owned <span class="mono">agent.toml</span></td></tr>
+</table></section><section id="deployment"><h2>Deployment diagram</h2>
+<p class="trig">Code-backed (every component cites source at the pinned revision). Open it on its own for zoom, focus and source links:
+<a href="filebrowser-agent-deployment.html">filebrowser-agent-deployment.html</a>.</p>
+<iframe class="frame" src="filebrowser-agent-deployment.html" title="filebrowser-agent deployment diagram" loading="lazy"></iframe></section><section id="apis"><h2>API catalogue</h2>
+<h3>fbagent.v1.Agent — served by the agent, called only by fbhub</h3>
+<table><tr><th>RPC</th><th>When</th><th>What</th><th>Phase</th></tr><tr><td class='mono'>Hello</td><td>every new connection</td><td>protocol version, agent ID (checked against the TLS key), version, os, arch, hostname, clock</td><td>P0</td></tr><tr><td class='mono'>Heartbeat</td><td>once per session</td><td>server stream: one event per 1–60 s; silence for 3 intervals closes the session</td><td>P0</td></tr><tr><td class='mono'>Enroll</td><td>enrollment connection only</td><td>returns token id + 32-byte secret, at most once</td><td>P1</td></tr><tr><td class='mono'>EnrollResult</td><td>enrollment connection only</td><td>accepted, recorded agent ID, refusal reason</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>session connection only</td><td>agent deletes its key and exits 3</td><td>P1</td></tr><tr><td class='mono'>Stat · ReadDir · Open</td><td>—</td><td>read-only file operations</td><td>P2 (planned)</td></tr><tr><td class='mono'>Put · MkdirAll · Rename · Chmod</td><td>—</td><td>writes; no delete RPC exists in v1</td><td>P3 (planned)</td></tr></table>
+<h3 style="margin-top:16px">fbhub.v1.Hub — local control API, called by filebrowser and the fbhub CLI</h3>
+<table><tr><th>RPC</th><th>What</th><th>Error codes</th><th>Phase</th></tr><tr><td class='mono'>Status</td><td>hub pin, version, live sessions</td><td>—</td><td>P0</td></tr><tr><td class='mono'>ListAgents</td><td>live sessions with Hello facts and last heartbeat</td><td>—</td><td>P0</td></tr><tr><td class='mono'>Disconnect</td><td>closes a session; an active agent reconnects</td><td>—</td><td>P0</td></tr><tr><td class='mono'>IssueToken</td><td>one-time fbe1 string (shown once)</td><td>INVALID_ARGUMENT, ALREADY_EXISTS, RESOURCE_EXHAUSTED, UNAVAILABLE</td><td>P1</td></tr><tr><td class='mono'>CancelToken</td><td>burns an outstanding token</td><td>—</td><td>P1</td></tr><tr><td class='mono'>ListEnrollments</td><td>all agents (any state) + outstanding tokens, no secrets</td><td>—</td><td>P1</td></tr><tr><td class='mono'>Approve</td><td>pending → active; needs the compared fingerprint</td><td>INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>→ revoked; live agent told, key deleted</td><td>NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr></table>
+<p class="src">Contracts: <span class="mono">proto/agent/v1/agent.proto</span>, <span class="mono">proto/hub/v1/hub.proto</span>. Transport caps on both: 1 MiB messages, 16 KiB headers, 8 concurrent streams.</p></section><section id="legend"><h2>How to read the flows</h2>
+<div class="legend"><span><i class="sw" style="background:var(--start);border-color:var(--startb)"></i>start / trigger</span>
+<span><i class="sw" style="background:var(--act);border-color:var(--actb)"></i>action</span>
+<span><i class="sw" style="background:var(--dec);border-color:var(--decb)"></i>check (yes continues down)</span>
+<span><i class="sw" style="background:var(--io);border-color:var(--iob)"></i>persistent read / write</span>
+<span><i class="sw" style="background:var(--end);border-color:var(--endb)"></i>successful end</span>
+<span><i class="sw" style="background:var(--fail);border-color:var(--failb)"></i>refusal (the "no" outcome)</span></div>
+<p class="trig" style="margin-top:8px">Columns are swim lanes (who does the step). Labels on arrows name the call or event that crosses lanes.
+Every control API flow starts with the same socket gate (peer uid check). Source references point into <span class="mono">hyper/filebrowser-agent</span>; those marked <span class="mono">fork:</span> are in this filebrowser repository.</p></section><section id="hub-startup"><h2>fbhub startup (fbhub run)</h2><p class="trig">systemd starts fbhub. Everything is checked before a single agent or control connection is accepted.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 1519" role="img" aria-label="fbhub startup (fbhub run) activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-hub-startup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-hub-startup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1519"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">systemd</text>
+<rect class="lane1" x="210" y="0" width="200" height="1519"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">fbhub run</text>
+<rect class="lane0" x="410" y="0" width="200" height="1519"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Files</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">exec as user fbhub</text>
+<path class="edge" d="M310.0 199V229" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M310.0 285V315" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="316.0" y="304.0">yes</text>
+<path class="edge" d="M310.0 371V401" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="316.0" y="390.0">yes</text>
+<path class="edge" d="M310.0 502V517.0H510.0V532" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="410.0" y="513.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 570V600" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M510.0 671V701" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="516.0" y="690.0">yes</text>
+<path class="edge" d="M510.0 787V802.0H310.0V817" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="410.0" y="798.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 895V910.0H510.0V925" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M510.0 1011V1041" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="516.0" y="1030.0">yes</text>
+<path class="edge" d="M510.0 1089V1104.0H310.0V1119" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M310.0 1167V1197" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M310.0 1260V1275.0H110.0V1290" marker-end="url(#ah-hub-startup)"/>
+<text class="el" x="210.0" y="1271.0" text-anchor="middle">signal</text>
+<path class="edge" d="M110.0 1328V1343.0H310.0V1358" marker-end="url(#ah-hub-startup)"/>
+<path class="edge" d="M310.0 1421V1436.0H510.0V1451" marker-end="url(#ah-hub-startup)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">ExecStart: fbhub run</tspan><tspan x="110.0" dy="15">--config</tspan><tspan x="110.0" dy="15">/etc/fbhub/hub.toml</tspan></text>
+<rect class="n act" x="221.0" y="151" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="171.5" text-anchor="middle"><tspan x="310.0" dy="0">read_config: regular</tspan><tspan x="310.0" dy="15">file, at most 64 KiB</tspan></text>
+<polygon class="n dec" points="237.0,229 383.0,229 399.0,257.0 383.0,285 237.0,285 221.0,257.0"/>
+<text class="nt" x="310.0" y="253.5" text-anchor="middle"><tspan x="310.0" dy="0">Not writable by group</tspan><tspan x="310.0" dy="15">or other?</tspan></text>
+<path class="edge faile" d="M399.0 257.0H421.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="252.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="237.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="255.0" text-anchor="middle"><tspan x="510.0" dy="0">Refuse to start</tspan><tspan x="510.0" dy="14">(FileError::Perms)</tspan></text>
+<polygon class="n dec" points="237.0,315 383.0,315 399.0,343.0 383.0,371 237.0,371 221.0,343.0"/>
+<text class="nt" x="310.0" y="339.5" text-anchor="middle"><tspan x="310.0" dy="0">TOML parses with no</tspan><tspan x="310.0" dy="15">unknown keys?</tspan></text>
+<path class="edge faile" d="M399.0 343.0H421.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="338.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="323.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="341.0" text-anchor="middle"><tspan x="510.0" dy="0">Refuse: a typo cannot</tspan><tspan x="510.0" dy="14">silently disable a check</tspan></text>
+<polygon class="n dec" points="237.0,401 383.0,401 399.0,451.5 383.0,502 237.0,502 221.0,451.5"/>
+<text class="nt" x="310.0" y="425.5" text-anchor="middle"><tspan x="310.0" dy="0">listen concrete</tspan><tspan x="310.0" dy="15">ip:port, allow non-</tspan><tspan x="310.0" dy="15">empty and not /0,</tspan><tspan x="310.0" dy="15">allow_uids set,</tspan><tspan x="310.0" dy="15">ranges ok?</tspan></text>
+<path class="edge faile" d="M399.0 451.5H421.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="446.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="438.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="456.5" text-anchor="middle"><tspan x="510.0" dy="0">Refuse (ConfigError)</tspan></text>
+<rect class="n io" x="421.0" y="532" width="178" height="38" rx="4"/>
+<rect class="iob" x="421.0" y="532" width="5" height="38"/>
+<text class="nt" x="510.0" y="555.0" text-anchor="middle"><tspan x="510.0" dy="0">Load hub.key (PKCS#8 PEM)</tspan></text>
+<polygon class="n dec" points="437.0,600 583.0,600 599.0,635.5 583.0,671 437.0,671 421.0,635.5"/>
+<text class="nt" x="510.0" y="624.5" text-anchor="middle"><tspan x="510.0" dy="0">Key mode &amp; 077 == 0</tspan><tspan x="510.0" dy="15">and exactly one PEM</tspan><tspan x="510.0" dy="15">block?</tspan></text>
+<path class="edge faile" d="M421.0 635.5H399.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="630.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="622.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="640.5" text-anchor="middle"><tspan x="310.0" dy="0">Refuse (KeyPerms / BadPem)</tspan></text>
+<polygon class="n dec" points="437.0,701 583.0,701 599.0,744.0 583.0,787 437.0,787 421.0,744.0"/>
+<text class="nt" x="510.0" y="725.5" text-anchor="middle"><tspan x="510.0" dy="0">state.json absent, or</tspan><tspan x="510.0" dy="15">0600, at most 8 MiB,</tspan><tspan x="510.0" dy="15">format 1, every ID</tspan><tspan x="510.0" dy="15">matches its pin?</tspan></text>
+<path class="edge faile" d="M421.0 744.0H399.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="739.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="724.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="742.0" text-anchor="middle"><tspan x="310.0" dy="0">Refuse (Registry Perms /</tspan><tspan x="310.0" dy="14">Corrupt)</tspan></text>
+<rect class="n act" x="221.0" y="817" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="837.5" text-anchor="middle"><tspan x="310.0" dy="0">Hub::new: TLS 1.3 server</tspan><tspan x="310.0" dy="15">config, mTLS, both ALPNs,</tspan><tspan x="310.0" dy="15">no tickets or 0-RTT;</tspan><tspan x="310.0" dy="15">handshake semaphore</tspan></text>
+<polygon class="n dec" points="437.0,925 583.0,925 599.0,968.0 583.0,1011 437.0,1011 421.0,968.0"/>
+<text class="nt" x="510.0" y="949.5" text-anchor="middle"><tspan x="510.0" dy="0">Socket dir exists,</tspan><tspan x="510.0" dy="15">mode &amp; 027 == 0; path</tspan><tspan x="510.0" dy="15">absent or a stale</tspan><tspan x="510.0" dy="15">socket?</tspan></text>
+<path class="edge faile" d="M421.0 968.0H399.0" marker-end="url(#ahf-hub-startup)"/>
+<text class="el faill" x="410.0" y="963.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="941.0" width="178" height="54" rx="27.0"/>
+<text class="ft" x="310.0" y="959.0" text-anchor="middle"><tspan x="310.0" dy="0">Refuse (DirPerms /</tspan><tspan x="310.0" dy="14">NotSocket); never deletes</tspan><tspan x="310.0" dy="14">a file</tspan></text>
+<rect class="n io" x="421.0" y="1041" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="1041" width="5" height="48"/>
+<text class="nt" x="510.0" y="1061.5" text-anchor="middle"><tspan x="510.0" dy="0">Bind control.sock, chmod</tspan><tspan x="510.0" dy="15">0660</tspan></text>
+<rect class="n act" x="221.0" y="1119" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="1139.5" text-anchor="middle"><tspan x="310.0" dy="0">Bind TCP on the WireGuard</tspan><tspan x="310.0" dy="15">address</tspan></text>
+<rect class="n act" x="221.0" y="1197" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="1217.5" text-anchor="middle"><tspan x="310.0" dy="0">Serve agents + control</tspan><tspan x="310.0" dy="15">API; record the</tspan><tspan x="310.0" dy="15">advertised address</tspan></text>
+<rect class="n act" x="21.0" y="1290" width="178" height="38" rx="9"/>
+<text class="nt" x="110.0" y="1313.0" text-anchor="middle"><tspan x="110.0" dy="0">SIGTERM or Ctrl-C</tspan></text>
+<rect class="n act" x="221.0" y="1358" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="1378.5" text-anchor="middle"><tspan x="310.0" dy="0">close(): stop accept</tspan><tspan x="310.0" dy="15">loops, close every</tspan><tspan x="310.0" dy="15">session</tspan></text>
+<rect class="n end" x="421.0" y="1451" width="178" height="48" rx="24.0"/>
+<text class="nt" x="510.0" y="1471.5" text-anchor="middle"><tspan x="510.0" dy="0">Remove control.sock; exit</tspan><tspan x="510.0" dy="15">0</tspan></text>
+</svg></div><ul><li>Both sockets are bound before anything is served: a bad control socket must not leave agents connected to a hub filebrowser can&#x27;t reach.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/main.rs:329-367</span> · <span class="mono">crates/hub/src/config.rs:96-140</span> · <span class="mono">crates/core/src/file.rs:23-40</span> · <span class="mono">crates/core/src/identity.rs:164-180</span> · <span class="mono">crates/hub/src/registry.rs:223-253</span> · <span class="mono">crates/hub/src/control.rs:73-100</span></p></section><section id="agent-run"><h2>Agent run loop (filebrowser-agent run)</h2><p class="trig">systemd starts the agent after enrollment and approval. It never listens; it dials out and reconnects with backoff.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 985" role="img" aria-label="Agent run loop (filebrowser-agent run) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-agent-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="985"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">systemd</text>
+<rect class="lane1" x="210" y="0" width="200" height="985"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent run loop</text>
+<rect class="lane0" x="410" y="0" width="200" height="985"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Connection</text>
+<rect class="lane1" x="610" y="0" width="200" height="985"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Files</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H710.0V136" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="410.0" y="117.0" text-anchor="middle">user fbagent</text>
+<path class="edge" d="M710.0 184V214" marker-end="url(#ah-agent-run)"/>
+<path class="edge" d="M710.0 300V330" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="716.0" y="319.0">yes</text>
+<path class="edge" d="M710.0 386V401.0H310.0V416" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="510.0" y="397.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 494V509.0H510.0V524" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="410.0" y="505.0" text-anchor="middle">loop</text>
+<path class="edge" d="M510.0 602V617.0H310.0V632" marker-end="url(#ah-agent-run)"/>
+<path class="edge" d="M310.0 688V718" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="316.0" y="707.0">yes</text>
+<path class="edge" d="M310.0 804V819.0H710.0V834" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="510.0" y="815.0" text-anchor="middle">Stopped::Revoked</text>
+<path class="edge" d="M710.0 872V887.0H110.0V902" marker-end="url(#ah-agent-run)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">ExecStart: filebrowser-</tspan><tspan x="110.0" dy="15">agent run</tspan></text>
+<rect class="n io" x="621.0" y="136" width="178" height="48" rx="4"/>
+<rect class="iob" x="621.0" y="136" width="5" height="48"/>
+<text class="nt" x="710.0" y="156.5" text-anchor="middle"><tspan x="710.0" dy="0">read_config agent.toml</tspan><tspan x="710.0" dy="15">(root:root 0644)</tspan></text>
+<polygon class="n dec" points="637.0,214 783.0,214 799.0,257.0 783.0,300 637.0,300 621.0,257.0"/>
+<text class="nt" x="710.0" y="238.5" text-anchor="middle"><tspan x="710.0" dy="0">Valid TOML,</tspan><tspan x="710.0" dy="15">hub.address</tspan><tspan x="710.0" dy="15">host:port, hub.pin</tspan><tspan x="710.0" dy="15">parses?</tspan></text>
+<path class="edge faile" d="M621.0 257.0H599.0" marker-end="url(#ahf-agent-run)"/>
+<text class="el faill" x="610.0" y="252.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="244.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="262.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 1 (ConfigError)</tspan></text>
+<polygon class="n dec" points="637.0,330 783.0,330 799.0,358.0 783.0,386 637.0,386 621.0,358.0"/>
+<text class="nt" x="710.0" y="354.5" text-anchor="middle"><tspan x="710.0" dy="0">agent.key mode 0600</tspan><tspan x="710.0" dy="15">and valid?</tspan></text>
+<path class="edge faile" d="M621.0 358.0H599.0" marker-end="url(#ahf-agent-run)"/>
+<text class="el faill" x="610.0" y="353.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="345.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="363.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 1 (KeyPerms)</tspan></text>
+<rect class="n act" x="221.0" y="416" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="436.5" text-anchor="middle"><tspan x="310.0" dy="0">Agent::new: TLS client</tspan><tspan x="310.0" dy="15">config pinned to hub.pin,</tspan><tspan x="310.0" dy="15">ALPN fbagent/1, no</tspan><tspan x="310.0" dy="15">SNI/resumption</tspan></text>
+<rect class="n act" x="421.0" y="524" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="544.5" text-anchor="middle"><tspan x="510.0" dy="0">connect_once: dial,</tspan><tspan x="510.0" dy="15">pinned TLS, serve Agent</tspan><tspan x="510.0" dy="15">service (see Connection</tspan><tspan x="510.0" dy="15">flow)</tspan></text>
+<polygon class="n dec" points="237.0,632 383.0,632 399.0,660.0 383.0,688 237.0,688 221.0,660.0"/>
+<text class="nt" x="310.0" y="656.5" text-anchor="middle"><tspan x="310.0" dy="0">Session ended without</tspan><tspan x="310.0" dy="15">SIGTERM?</tspan></text>
+<path class="edge conte" d="M399.0 660.0H421.0" marker-end="url(#ah-agent-run)"/>
+<text class="el contl" x="410.0" y="655.0" text-anchor="middle">no</text>
+<rect class="n cont" x="421.0" y="640.0" width="178" height="40" rx="6"/>
+<text class="ft" x="510.0" y="658.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 0</tspan><tspan x="510.0" dy="14">(Stopped::Cancelled)</tspan></text>
+<polygon class="n dec" points="237.0,718 383.0,718 399.0,761.0 383.0,804 237.0,804 221.0,761.0"/>
+<text class="nt" x="310.0" y="765.0" text-anchor="middle"><tspan x="310.0" dy="0">Ended by hub Revoke?</tspan></text>
+<path class="edge conte" d="M399.0 761.0H421.0" marker-end="url(#ah-agent-run)"/>
+<text class="el contl" x="410.0" y="756.0" text-anchor="middle">no</text>
+<rect class="n cont" x="421.0" y="720.0" width="178" height="82" rx="6"/>
+<text class="ft" x="510.0" y="738.0" text-anchor="middle"><tspan x="510.0" dy="0">Backoff: jitter in [d/2,</tspan><tspan x="510.0" dy="14">d], d = 1 s doubling to</tspan><tspan x="510.0" dy="14">300 s; reset after a</tspan><tspan x="510.0" dy="14">session longer than 300 s;</tspan><tspan x="510.0" dy="14">dial again</tspan></text>
+<rect class="n io" x="621.0" y="834" width="178" height="38" rx="4"/>
+<rect class="iob" x="621.0" y="834" width="5" height="38"/>
+<text class="nt" x="710.0" y="857.0" text-anchor="middle"><tspan x="710.0" dy="0">Delete agent.key</tspan></text>
+<rect class="n end" x="21.0" y="902" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="922.5" text-anchor="middle"><tspan x="110.0" dy="0">Exit 3: RestartPreventExi</tspan><tspan x="110.0" dy="15">tStatus=3 keeps it</tspan><tspan x="110.0" dy="15">stopped</tspan></text>
+</svg></div><ul><li>systemd restarts the agent on failure; the only exit it must not restart is 3 (revoked).</li></ul>
+<p class="src">Source: <span class="mono">crates/agent/src/main.rs:223-264</span> · <span class="mono">crates/agent/src/agent.rs:146-177</span> · <span class="mono">crates/agent/src/agent.rs:279-288</span> · <span class="mono">deploy/filebrowser-agent.service</span></p></section><section id="connection"><h2>Connection gate: TCP to authenticated peer</h2><p class="trig">Every agent connection, session or enrollment, passes the same gate on the hub before anything else happens.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1049" role="img" aria-label="Connection gate: TCP to authenticated peer activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-connection" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-connection" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1049"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Agent</text>
+<rect class="lane1" x="210" y="0" width="200" height="1049"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">fbhub accept loop</text>
+<rect class="lane0" x="410" y="0" width="200" height="1049"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">TLS 1.3 (both verifiers)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1049"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-connection)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">TCP</text>
+<path class="edge" d="M310.0 207V237" marker-end="url(#ah-connection)"/>
+<text class="el" x="316.0" y="226.0">yes</text>
+<path class="edge" d="M310.0 293V308.0H510.0V323" marker-end="url(#ah-connection)"/>
+<text class="el" x="410.0" y="304.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 386V416" marker-end="url(#ah-connection)"/>
+<path class="edge" d="M510.0 502V532" marker-end="url(#ah-connection)"/>
+<text class="el" x="516.0" y="521.0">yes</text>
+<path class="edge" d="M510.0 603V618.0H710.0V633" marker-end="url(#ah-connection)"/>
+<text class="el" x="610.0" y="614.0" text-anchor="middle">Authorizer</text>
+<path class="edge" d="M710.0 719V734.0H510.0V749" marker-end="url(#ah-connection)"/>
+<text class="el" x="610.0" y="730.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 835V850.0H310.0V865" marker-end="url(#ah-connection)"/>
+<text class="el" x="410.0" y="846.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 936V966" marker-end="url(#ah-connection)"/>
+<text class="el" x="316.0" y="955.0">yes</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Dial fbhub over WireGuard</tspan><tspan x="110.0" dy="15">(10 s timeout)</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,171.5 383.0,207 237.0,207 221.0,171.5"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Source IP inside</tspan><tspan x="310.0" dy="15">allow (v4-mapped v6</tspan><tspan x="310.0" dy="15">normalised)?</tspan></text>
+<path class="edge faile" d="M399.0 171.5H421.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="410.0" y="166.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="158.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="176.5" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any TLS byte</tspan></text>
+<polygon class="n dec" points="237.0,237 383.0,237 399.0,265.0 383.0,293 237.0,293 221.0,265.0"/>
+<text class="nt" x="310.0" y="261.5" text-anchor="middle"><tspan x="310.0" dy="0">Free handshake slot</tspan><tspan x="310.0" dy="15">(default 32)?</tspan></text>
+<path class="edge faile" d="M399.0 265.0H421.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="410.0" y="260.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="252.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="270.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop (flood bound)</tspan></text>
+<rect class="n act" x="421.0" y="323" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="343.5" text-anchor="middle"><tspan x="510.0" dy="0">TLS 1.3 handshake, 10 s</tspan><tspan x="510.0" dy="15">timeout; TLS 1.2 is not</tspan><tspan x="510.0" dy="15">compiled in</tspan></text>
+<polygon class="n dec" points="437.0,416 583.0,416 599.0,459.0 583.0,502 437.0,502 421.0,459.0"/>
+<text class="nt" x="510.0" y="440.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent side: hub cert</tspan><tspan x="510.0" dy="15">is one ed25519 key</tspan><tspan x="510.0" dy="15">whose SPKI hash ==</tspan><tspan x="510.0" dy="15">pinned hub pin?</tspan></text>
+<path class="edge faile" d="M599.0 459.0H621.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="610.0" y="454.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="439.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="457.0" text-anchor="middle"><tspan x="710.0" dy="0">Agent aborts: &#x27;does not</tspan><tspan x="710.0" dy="14">match pinned&#x27;</tspan></text>
+<polygon class="n dec" points="437.0,532 583.0,532 599.0,567.5 583.0,603 437.0,603 421.0,567.5"/>
+<text class="nt" x="510.0" y="556.5" text-anchor="middle"><tspan x="510.0" dy="0">Hub side: exactly one</tspan><tspan x="510.0" dy="15">ed25519 client</tspan><tspan x="510.0" dy="15">certificate?</tspan></text>
+<path class="edge faile" d="M599.0 567.5H621.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="610.0" y="562.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="554.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="572.5" text-anchor="middle"><tspan x="710.0" dy="0">Abort handshake</tspan></text>
+<polygon class="n dec" points="637.0,633 783.0,633 799.0,676.0 783.0,719 637.0,719 621.0,676.0"/>
+<text class="nt" x="710.0" y="657.5" text-anchor="middle"><tspan x="710.0" dy="0">admits(pin): active</tspan><tspan x="710.0" dy="15">key, or unknown key</tspan><tspan x="710.0" dy="15">while a token is</tspan><tspan x="710.0" dy="15">outstanding?</tspan></text>
+<path class="edge faile" d="M621.0 676.0H599.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="610.0" y="671.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="649.0" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="667.0" text-anchor="middle"><tspan x="510.0" dy="0">Abort: &#x27;not enrolled&#x27;</tspan><tspan x="510.0" dy="14">(pending, revoked, or</tspan><tspan x="510.0" dy="14">window closed)</tspan></text>
+<polygon class="n dec" points="437.0,749 583.0,749 599.0,792.0 583.0,835 437.0,835 421.0,792.0"/>
+<text class="nt" x="510.0" y="773.5" text-anchor="middle"><tspan x="510.0" dy="0">CertificateVerify</tspan><tspan x="510.0" dy="15">signature valid under</tspan><tspan x="510.0" dy="15">that key</tspan><tspan x="510.0" dy="15">(possession)?</tspan></text>
+<path class="edge faile" d="M599.0 792.0H621.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="610.0" y="787.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="772.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="790.0" text-anchor="middle"><tspan x="710.0" dy="0">Abort: certificate without</tspan><tspan x="710.0" dy="14">its private key</tspan></text>
+<polygon class="n dec" points="237.0,865 383.0,865 399.0,900.5 383.0,936 237.0,936 221.0,900.5"/>
+<text class="nt" x="310.0" y="889.5" text-anchor="middle"><tspan x="310.0" dy="0">ALPN negotiated is</tspan><tspan x="310.0" dy="15">fbagent/1 or fbagent-</tspan><tspan x="310.0" dy="15">enroll/1?</tspan></text>
+<path class="edge faile" d="M399.0 900.5H421.0" marker-end="url(#ahf-connection)"/>
+<text class="el faill" x="410.0" y="895.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="887.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="905.5" text-anchor="middle"><tspan x="510.0" dy="0">Close (HubError::Alpn)</tspan></text>
+<rect class="n end" x="221.0" y="966" width="178" height="63" rx="31.5"/>
+<text class="nt" x="310.0" y="986.5" text-anchor="middle"><tspan x="310.0" dy="0">fbagent/1 → Session open</tspan><tspan x="310.0" dy="15">· fbagent-enroll/1 →</tspan><tspan x="310.0" dy="15">Enrollment</tspan></text>
+</svg></div><ul><li>Both custom verifiers call verify_tls13_signature themselves (Ed25519 only); each side has a test presenting a real certificate without its key.</li><li>No resumption, no tickets, no 0-RTT: every connection is a full handshake with fresh forward secrecy.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:218-300</span> · <span class="mono">crates/core/src/tls.rs:59-210</span> · <span class="mono">crates/hub/src/registry.rs:341-350</span></p></section><section id="session-open"><h2>Session open (ALPN fbagent/1)</h2><p class="trig">After the gate, an active agent becomes a Session the hub can call into. The hub is the HTTP/2 client on the agent&#x27;s own connection.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 902" role="img" aria-label="Session open (ALPN fbagent/1) activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-session-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-session-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="902"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="210" y="0" width="200" height="902"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Registry</text>
+<rect class="lane0" x="410" y="0" width="200" height="902"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Agent (HTTP/2 server)</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M310.0 129V144.0H110.0V159" marker-end="url(#ah-session-open)"/>
+<text class="el" x="210.0" y="140.0" text-anchor="middle">yes</text>
+<path class="edge" d="M110.0 237V252.0H510.0V267" marker-end="url(#ah-session-open)"/>
+<text class="el" x="310.0" y="248.0" text-anchor="middle">gRPC Hello</text>
+<path class="edge" d="M510.0 315V345" marker-end="url(#ah-session-open)"/>
+<path class="edge" d="M510.0 401V416.0H110.0V431" marker-end="url(#ah-session-open)"/>
+<text class="el" x="310.0" y="412.0" text-anchor="middle">HelloResponse</text>
+<path class="edge" d="M110.0 517V547" marker-end="url(#ah-session-open)"/>
+<text class="el" x="116.0" y="536.0">yes</text>
+<path class="edge" d="M110.0 625V640.0H310.0V655" marker-end="url(#ah-session-open)"/>
+<path class="edge" d="M310.0 726V741.0H110.0V756" marker-end="url(#ah-session-open)"/>
+<text class="el" x="210.0" y="737.0" text-anchor="middle">yes</text>
+<path class="edge" d="M110.0 804V834" marker-end="url(#ah-session-open)"/>
+<polygon class="n dec" points="237.0,58 383.0,58 399.0,93.5 383.0,129 237.0,129 221.0,93.5"/>
+<text class="nt" x="310.0" y="82.5" text-anchor="middle"><tspan x="310.0" dy="0">is_active(pin)? (re-</tspan><tspan x="310.0" dy="15">checked after the</tspan><tspan x="310.0" dy="15">handshake)</tspan></text>
+<path class="edge faile" d="M399.0 93.5H421.0" marker-end="url(#ahf-session-open)"/>
+<text class="el faill" x="410.0" y="88.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="80.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="98.5" text-anchor="middle"><tspan x="510.0" dy="0">Close (NotEnrolled)</tspan></text>
+<rect class="n act" x="21.0" y="159" width="178" height="78" rx="9"/>
+<text class="nt" x="110.0" y="179.5" text-anchor="middle"><tspan x="110.0" dy="0">HTTP/2 handshake as</tspan><tspan x="110.0" dy="15">client over the TLS</tspan><tspan x="110.0" dy="15">stream; caps: 1 MiB</tspan><tspan x="110.0" dy="15">messages, 16 KiB headers</tspan></text>
+<rect class="n act" x="421.0" y="267" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="287.5" text-anchor="middle"><tspan x="510.0" dy="0">Hello(protocol_version =</tspan><tspan x="510.0" dy="15">1)</tspan></text>
+<polygon class="n dec" points="437.0,345 583.0,345 599.0,373.0 583.0,401 437.0,401 421.0,373.0"/>
+<text class="nt" x="510.0" y="369.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent speaks protocol</tspan><tspan x="510.0" dy="15">1?</tspan></text>
+<path class="edge faile" d="M421.0 373.0H399.0" marker-end="url(#ahf-session-open)"/>
+<text class="el faill" x="410.0" y="368.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="353.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="371.0" text-anchor="middle"><tspan x="310.0" dy="0">FAILED_PRECONDITION; hub</tspan><tspan x="310.0" dy="14">closes</tspan></text>
+<polygon class="n dec" points="37.0,431 183.0,431 199.0,474.0 183.0,517 37.0,517 21.0,474.0"/>
+<text class="nt" x="110.0" y="455.5" text-anchor="middle"><tspan x="110.0" dy="0">Answer within 10 s,</tspan><tspan x="110.0" dy="15">version 1, agent_id</tspan><tspan x="110.0" dy="15">== ID derived from</tspan><tspan x="110.0" dy="15">TLS key?</tspan></text>
+<path class="edge faile" d="M199.0 474.0H221.0" marker-end="url(#ahf-session-open)"/>
+<text class="el faill" x="210.0" y="469.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="454.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="472.0" text-anchor="middle"><tspan x="310.0" dy="0">Close (Timeout / Protocol</tspan><tspan x="310.0" dy="14">/ Spoofed)</tspan></text>
+<rect class="n act" x="21.0" y="547" width="178" height="78" rx="9"/>
+<text class="nt" x="110.0" y="567.5" text-anchor="middle"><tspan x="110.0" dy="0">register: insert into</tspan><tspan x="110.0" dy="15">live map; an older</tspan><tspan x="110.0" dy="15">session for this ID is</tspan><tspan x="110.0" dy="15">closed</tspan></text>
+<polygon class="n dec" points="237.0,655 383.0,655 399.0,690.5 383.0,726 237.0,726 221.0,690.5"/>
+<text class="nt" x="310.0" y="679.5" text-anchor="middle"><tspan x="310.0" dy="0">Still active after</tspan><tspan x="310.0" dy="15">insert? (races with</tspan><tspan x="310.0" dy="15">Revoke)</tspan></text>
+<path class="edge faile" d="M399.0 690.5H421.0" marker-end="url(#ahf-session-open)"/>
+<text class="el faill" x="410.0" y="685.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="677.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="695.5" text-anchor="middle"><tspan x="510.0" dy="0">Close the new session</tspan></text>
+<rect class="n act" x="21.0" y="756" width="178" height="48" rx="9"/>
+<text class="nt" x="110.0" y="776.5" text-anchor="middle"><tspan x="110.0" dy="0">Spawn heartbeat watcher;</tspan><tspan x="110.0" dy="15">log &#x27;agent connected&#x27;</tspan></text>
+<rect class="n end" x="21.0" y="834" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="854.5" text-anchor="middle"><tspan x="110.0" dy="0">Session live: client()</tspan><tspan x="110.0" dy="15">usable until closed</tspan></text>
+</svg></div><ul><li>Self-reported Hello fields (hostname, os, version) are display only; identity comes from the TLS key.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:272-348</span> · <span class="mono">crates/hub/src/hub.rs:400-445</span> · <span class="mono">crates/hub/src/hub.rs:529-544</span> · <span class="mono">crates/agent/src/service.rs:114-136</span></p></section><section id="heartbeat"><h2>Heartbeat and liveness</h2><p class="trig">fbhub calls Heartbeat once per session and watches the stream. A healthy agent never ends it.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 420 741" role="img" aria-label="Heartbeat and liveness activity diagram" style="width:420px;max-width:100%;min-width:420px;margin:0 auto">
+<defs><marker id="ah-heartbeat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-heartbeat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="741"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">fbhub watcher</text>
+<rect class="lane1" x="210" y="0" width="200" height="741"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="410" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-heartbeat)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">gRPC Heartbeat</text>
+<path class="edge" d="M310.0 199V229" marker-end="url(#ah-heartbeat)"/>
+<path class="edge" d="M310.0 285V315" marker-end="url(#ah-heartbeat)"/>
+<text class="el" x="316.0" y="304.0">yes</text>
+<path class="edge" d="M310.0 378V393.0H110.0V408" marker-end="url(#ah-heartbeat)"/>
+<text class="el" x="210.0" y="389.0" text-anchor="middle">stream</text>
+<path class="edge" d="M110.0 464V494" marker-end="url(#ah-heartbeat)"/>
+<text class="el" x="116.0" y="483.0">yes</text>
+<path class="edge" d="M110.0 550V580" marker-end="url(#ah-heartbeat)"/>
+<text class="el" x="116.0" y="569.0">yes</text>
+<path class="edge" d="M110.0 643V673" marker-end="url(#ah-heartbeat)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">watch_heartbeat(period =</tspan><tspan x="110.0" dy="15">heartbeat_secs, clamped</tspan><tspan x="110.0" dy="15">1–60 s)</tspan></text>
+<rect class="n act" x="221.0" y="151" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="171.5" text-anchor="middle"><tspan x="310.0" dy="0">Heartbeat(interval_ms);</tspan><tspan x="310.0" dy="15">agent clamps to 1–60 s</tspan></text>
+<polygon class="n dec" points="237.0,229 383.0,229 399.0,257.0 383.0,285 237.0,285 221.0,257.0"/>
+<text class="nt" x="310.0" y="253.5" text-anchor="middle"><tspan x="310.0" dy="0">Agent accepts the</tspan><tspan x="310.0" dy="15">call?</tspan></text>
+<path class="edge faile" d="M221.0 257.0H199.0" marker-end="url(#ahf-heartbeat)"/>
+<text class="el faill" x="210.0" y="252.0" text-anchor="middle">no</text>
+<rect class="n fail" x="21.0" y="237.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="110.0" y="255.0" text-anchor="middle"><tspan x="110.0" dy="0">Hub closes the session:</tspan><tspan x="110.0" dy="14">&#x27;heartbeat refused&#x27;</tspan></text>
+<rect class="n act" x="221.0" y="315" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="335.5" text-anchor="middle"><tspan x="310.0" dy="0">Send event at once, then</tspan><tspan x="310.0" dy="15">one per tick: seq, time,</tspan><tspan x="310.0" dy="15">live tasks</tspan></text>
+<polygon class="n dec" points="37.0,408 183.0,408 199.0,436.0 183.0,464 37.0,464 21.0,436.0"/>
+<text class="nt" x="110.0" y="432.5" text-anchor="middle"><tspan x="110.0" dy="0">Next event within 3 ×</tspan><tspan x="110.0" dy="15">period?</tspan></text>
+<path class="edge faile" d="M199.0 436.0H221.0" marker-end="url(#ahf-heartbeat)"/>
+<text class="el faill" x="210.0" y="431.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="423.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="441.0" text-anchor="middle"><tspan x="310.0" dy="0">Close: &#x27;heartbeat silent&#x27;</tspan></text>
+<polygon class="n dec" points="37.0,494 183.0,494 199.0,522.0 183.0,550 37.0,550 21.0,522.0"/>
+<text class="nt" x="110.0" y="518.5" text-anchor="middle"><tspan x="110.0" dy="0">Stream still open, no</tspan><tspan x="110.0" dy="15">error?</tspan></text>
+<path class="edge faile" d="M199.0 522.0H221.0" marker-end="url(#ahf-heartbeat)"/>
+<text class="el faill" x="210.0" y="517.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="502.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="520.0" text-anchor="middle"><tspan x="310.0" dy="0">Close: &#x27;stream ended&#x27; /</tspan><tspan x="310.0" dy="14">&#x27;failed&#x27;</tspan></text>
+<rect class="n act" x="21.0" y="580" width="178" height="63" rx="9"/>
+<text class="nt" x="110.0" y="600.5" text-anchor="middle"><tspan x="110.0" dy="0">Store</tspan><tspan x="110.0" dy="15">last_heartbeat_unix_ms;</tspan><tspan x="110.0" dy="15">wait for next</tspan></text>
+<rect class="n end" x="21.0" y="673" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="693.5" text-anchor="middle"><tspan x="110.0" dy="0">Repeat until the session</tspan><tspan x="110.0" dy="15">closes</tspan></text>
+</svg></div><ul><li>HTTP/2 keepalive (15 s ping, 10 s timeout) on both ends is a second, transport-level liveness check.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:546-575</span> · <span class="mono">crates/agent/src/service.rs:138-168</span></p></section><section id="registry-save"><h2>Registry mutation and persistence</h2><p class="trig">Every change to state.json (issue, cancel, redeem, approve, revoke) goes through one function.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 678" role="img" aria-label="Registry mutation and persistence activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-registry-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-registry-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="678"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Caller</text>
+<rect class="lane1" x="210" y="0" width="200" height="678"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Registry</text>
+<rect class="lane0" x="410" y="0" width="200" height="678"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Files</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-registry-save)"/>
+<path class="edge" d="M310.0 199V229" marker-end="url(#ah-registry-save)"/>
+<path class="edge" d="M310.0 275V290.0H510.0V305" marker-end="url(#ah-registry-save)"/>
+<text class="el" x="410.0" y="286.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 368V398" marker-end="url(#ah-registry-save)"/>
+<path class="edge" d="M510.0 446V476" marker-end="url(#ah-registry-save)"/>
+<path class="edge" d="M510.0 522V537.0H310.0V552" marker-end="url(#ah-registry-save)"/>
+<text class="el" x="410.0" y="533.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 590V605.0H110.0V620" marker-end="url(#ah-registry-save)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">mutate(f): lock the</tspan><tspan x="110.0" dy="15">registry</tspan></text>
+<rect class="n act" x="221.0" y="136" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="156.5" text-anchor="middle"><tspan x="310.0" dy="0">Copy the state; prune</tspan><tspan x="310.0" dy="15">expired tokens (redeem&#x27;s</tspan><tspan x="310.0" dy="15">burn step looks first)</tspan></text>
+<polygon class="n dec" points="237.0,229 383.0,229 399.0,252.0 383.0,275 237.0,275 221.0,252.0"/>
+<text class="nt" x="310.0" y="256.0" text-anchor="middle"><tspan x="310.0" dy="0">f(copy) succeeds?</tspan></text>
+<path class="edge faile" d="M399.0 252.0H421.0" marker-end="url(#ahf-registry-save)"/>
+<text class="el faill" x="410.0" y="247.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="232.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="250.0" text-anchor="middle"><tspan x="510.0" dy="0">Return the error; memory</tspan><tspan x="510.0" dy="14">and disk unchanged</tspan></text>
+<rect class="n io" x="421.0" y="305" width="178" height="63" rx="4"/>
+<rect class="iob" x="421.0" y="305" width="5" height="63"/>
+<text class="nt" x="510.0" y="325.5" text-anchor="middle"><tspan x="510.0" dy="0">Write state.tmp with</tspan><tspan x="510.0" dy="15">create_new, mode 0600;</tspan><tspan x="510.0" dy="15">fsync</tspan></text>
+<rect class="n io" x="421.0" y="398" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="398" width="5" height="48"/>
+<text class="nt" x="510.0" y="418.5" text-anchor="middle"><tspan x="510.0" dy="0">rename over state.json;</tspan><tspan x="510.0" dy="15">fsync the directory</tspan></text>
+<polygon class="n dec" points="437.0,476 583.0,476 599.0,499.0 583.0,522 437.0,522 421.0,499.0"/>
+<text class="nt" x="510.0" y="503.0" text-anchor="middle"><tspan x="510.0" dy="0">All writes succeeded?</tspan></text>
+<path class="edge faile" d="M421.0 499.0H399.0" marker-end="url(#ahf-registry-save)"/>
+<text class="el faill" x="410.0" y="494.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="479.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="497.0" text-anchor="middle"><tspan x="310.0" dy="0">Return Io error; memory</tspan><tspan x="310.0" dy="14">unchanged</tspan></text>
+<rect class="n act" x="221.0" y="552" width="178" height="38" rx="9"/>
+<text class="nt" x="310.0" y="575.0" text-anchor="middle"><tspan x="310.0" dy="0">Commit the copy to memory</tspan></text>
+<rect class="n end" x="21.0" y="620" width="178" height="38" rx="19.0"/>
+<text class="nt" x="110.0" y="643.0" text-anchor="middle"><tspan x="110.0" dy="0">Return result</tspan></text>
+</svg></div><ul><li>Memory never runs ahead of disk: a failed write leaves the old state (test failed_save_leaves_memory_unchanged).</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/registry.rs:261-320</span></p></section><section id="keys-config"><h2>Keys and config files</h2><p class="trig">keygen / fingerprint / status on both binaries, and the checks every daemon applies to its own files.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 708" role="img" aria-label="Keys and config files activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-keys-config" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-keys-config" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="708"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Operator</text>
+<rect class="lane1" x="210" y="0" width="200" height="708"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">CLI</text>
+<rect class="lane0" x="410" y="0" width="200" height="708"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Files</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M110.0 96V111.0H310.0V126" marker-end="url(#ah-keys-config)"/>
+<path class="edge" d="M310.0 174V189.0H510.0V204" marker-end="url(#ah-keys-config)"/>
+<path class="edge" d="M510.0 260V290" marker-end="url(#ah-keys-config)"/>
+<text class="el" x="516.0" y="279.0">yes</text>
+<path class="edge" d="M510.0 338V353.0H310.0V368" marker-end="url(#ah-keys-config)"/>
+<path class="edge" d="M310.0 431V446.0H110.0V461" marker-end="url(#ah-keys-config)"/>
+<path class="edge" d="M110.0 509V524.0H510.0V539" marker-end="url(#ah-keys-config)"/>
+<path class="edge" d="M510.0 610V625.0H310.0V640" marker-end="url(#ah-keys-config)"/>
+<text class="el" x="410.0" y="621.0" text-anchor="middle">yes</text>
+<rect class="n start" x="21.0" y="58" width="178" height="38" rx="19.0"/>
+<text class="nt" x="110.0" y="81.0" text-anchor="middle"><tspan x="110.0" dy="0">keygen --key PATH</tspan></text>
+<rect class="n act" x="221.0" y="126" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="146.5" text-anchor="middle"><tspan x="310.0" dy="0">Generate ed25519 from the</tspan><tspan x="310.0" dy="15">system CSPRNG (aws-lc-rs)</tspan></text>
+<polygon class="n dec" points="437.0,204 583.0,204 599.0,232.0 583.0,260 437.0,260 421.0,232.0"/>
+<text class="nt" x="510.0" y="228.5" text-anchor="middle"><tspan x="510.0" dy="0">Path does not exist</tspan><tspan x="510.0" dy="15">yet? (create_new)</tspan></text>
+<path class="edge faile" d="M421.0 232.0H399.0" marker-end="url(#ahf-keys-config)"/>
+<text class="el faill" x="410.0" y="227.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="212.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="230.0" text-anchor="middle"><tspan x="310.0" dy="0">Refuse: never overwrites a</tspan><tspan x="310.0" dy="14">key</tspan></text>
+<rect class="n io" x="421.0" y="290" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="290" width="5" height="48"/>
+<text class="nt" x="510.0" y="310.5" text-anchor="middle"><tspan x="510.0" dy="0">Write PKCS#8 PEM, mode</tspan><tspan x="510.0" dy="15">0600, fsync</tspan></text>
+<rect class="n act" x="221.0" y="368" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="388.5" text-anchor="middle"><tspan x="310.0" dy="0">Print pin sha256:… and</tspan><tspan x="310.0" dy="15">agent ID</tspan><tspan x="310.0" dy="15">base32(sha256(SPKI))[:26]</tspan></text>
+<rect class="n act" x="21.0" y="461" width="178" height="48" rx="9"/>
+<text class="nt" x="110.0" y="481.5" text-anchor="middle"><tspan x="110.0" dy="0">fingerprint / status</tspan><tspan x="110.0" dy="15">later</tspan></text>
+<polygon class="n dec" points="437.0,539 583.0,539 599.0,574.5 583.0,610 437.0,610 421.0,574.5"/>
+<text class="nt" x="510.0" y="563.5" text-anchor="middle"><tspan x="510.0" dy="0">Key not readable by</tspan><tspan x="510.0" dy="15">group/other, one PEM</tspan><tspan x="510.0" dy="15">block?</tspan></text>
+<path class="edge faile" d="M421.0 574.5H399.0" marker-end="url(#ahf-keys-config)"/>
+<text class="el faill" x="410.0" y="569.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="561.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="579.5" text-anchor="middle"><tspan x="310.0" dy="0">Refuse (KeyPerms / BadPem)</tspan></text>
+<rect class="n end" x="221.0" y="640" width="178" height="48" rx="24.0"/>
+<text class="nt" x="310.0" y="660.5" text-anchor="middle"><tspan x="310.0" dy="0">Print identity (status</tspan><tspan x="310.0" dy="15">adds hub address + pin)</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/core/src/identity.rs:144-180</span> · <span class="mono">crates/agent/src/main.rs:96-137</span> · <span class="mono">crates/hub/src/main.rs:115-175</span></p></section><section id="ctl-status"><h2>Hub.Status</h2><p class="trig">Shows the hub pin agents must be configured with, the version and the live session count.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 461" role="img" aria-label="Hub.Status activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="461"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="461"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="461"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="461"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-status)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-status)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H510.0V315" marker-end="url(#ah-ctl-status)"/>
+<text class="el" x="410.0" y="296.0" text-anchor="middle">Status()</text>
+<path class="edge" d="M510.0 363V378.0H110.0V393" marker-end="url(#ah-ctl-status)"/>
+<text class="el" x="310.0" y="374.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-status)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<rect class="n act" x="421.0" y="315" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="335.5" text-anchor="middle"><tspan x="510.0" dy="0">Read pin, VERSION, live</tspan><tspan x="510.0" dy="15">session count</tspan></text>
+<rect class="n end" x="21.0" y="393" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="413.5" text-anchor="middle"><tspan x="110.0" dy="0">StatusResponse{hub_pin,</tspan><tspan x="110.0" dy="15">version, sessions}</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:224-230</span></p></section><section id="ctl-list-agents"><h2>Hub.ListAgents</h2><p class="trig">Every live, authenticated session (not the registry: see ListEnrollments).</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 569" role="img" aria-label="Hub.ListAgents activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-list-agents" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-list-agents" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="569"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="569"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="569"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="569"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-list-agents)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-list-agents)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H510.0V315" marker-end="url(#ah-ctl-list-agents)"/>
+<text class="el" x="410.0" y="296.0" text-anchor="middle">ListAgents()</text>
+<path class="edge" d="M510.0 363V393" marker-end="url(#ah-ctl-list-agents)"/>
+<path class="edge" d="M510.0 471V486.0H110.0V501" marker-end="url(#ah-ctl-list-agents)"/>
+<text class="el" x="310.0" y="482.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-list-agents)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<rect class="n act" x="421.0" y="315" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="335.5" text-anchor="middle"><tspan x="510.0" dy="0">Snapshot live sessions,</tspan><tspan x="510.0" dy="15">sorted by agent ID</tspan></text>
+<rect class="n act" x="421.0" y="393" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="413.5" text-anchor="middle"><tspan x="510.0" dy="0">Per session: ID, pin,</tspan><tspan x="510.0" dy="15">remote, Hello facts</tspan><tspan x="510.0" dy="15">(display only),</tspan><tspan x="510.0" dy="15">connected, last heartbeat</tspan></text>
+<rect class="n end" x="21.0" y="501" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="521.5" text-anchor="middle"><tspan x="110.0" dy="0">ListAgentsResponse{agents</tspan><tspan x="110.0" dy="15">}</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:232-253</span> · <span class="mono">crates/hub/src/hub.rs:447-457</span></p></section><section id="ctl-disconnect"><h2>Hub.Disconnect</h2><p class="trig">Drops a live session without changing the registry, so an active agent reconnects after its backoff.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 537" role="img" aria-label="Hub.Disconnect activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-disconnect" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-disconnect" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="537"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="537"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="537"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="537"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-disconnect)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-disconnect)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H510.0V315" marker-end="url(#ah-ctl-disconnect)"/>
+<text class="el" x="410.0" y="296.0" text-anchor="middle">Disconnect(id)</text>
+<path class="edge" d="M510.0 371V401" marker-end="url(#ah-ctl-disconnect)"/>
+<text class="el" x="516.0" y="390.0">yes</text>
+<path class="edge" d="M510.0 449V464.0H110.0V479" marker-end="url(#ah-ctl-disconnect)"/>
+<text class="el" x="310.0" y="460.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-disconnect)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<polygon class="n dec" points="437.0,315 583.0,315 599.0,343.0 583.0,371 437.0,371 421.0,343.0"/>
+<text class="nt" x="510.0" y="339.5" text-anchor="middle"><tspan x="510.0" dy="0">Live session for</tspan><tspan x="510.0" dy="15">agent_id?</tspan></text>
+<path class="edge faile" d="M599.0 343.0H621.0" marker-end="url(#ahf-ctl-disconnect)"/>
+<text class="el faill" x="610.0" y="338.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="330.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="348.0" text-anchor="middle"><tspan x="710.0" dy="0">was_connected = false</tspan></text>
+<rect class="n act" x="421.0" y="401" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="421.5" text-anchor="middle"><tspan x="510.0" dy="0">session.close(): cancel</tspan><tspan x="510.0" dy="15">the connection task</tspan></text>
+<rect class="n end" x="21.0" y="479" width="178" height="38" rx="19.0"/>
+<text class="nt" x="110.0" y="502.0" text-anchor="middle"><tspan x="110.0" dy="0">was_connected = true</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:255-263</span> · <span class="mono">crates/hub/src/hub.rs:459-462</span></p></section><section id="ctl-issue-token"><h2>Hub.IssueToken</h2><p class="trig">Creates the one-time enrollment string. It is returned once and never stored; the hub keeps only the secret&#x27;s SHA-256.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1182" role="img" aria-label="Hub.IssueToken activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-issue-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-issue-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1182"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="1182"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="1182"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="1182"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H510.0V315" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="410.0" y="296.0" text-anchor="middle">IssueToken(name, host, ttl)</text>
+<path class="edge" d="M510.0 371V401" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="516.0" y="390.0">yes</text>
+<path class="edge" d="M510.0 472V487.0H710.0V502" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="610.0" y="483.0" text-anchor="middle">yes</text>
+<path class="edge" d="M710.0 588V618" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="716.0" y="607.0">yes</text>
+<path class="edge" d="M710.0 674V704" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="716.0" y="693.0">yes</text>
+<path class="edge" d="M710.0 775V805" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="716.0" y="794.0">yes</text>
+<path class="edge" d="M710.0 868V898" marker-end="url(#ah-ctl-issue-token)"/>
+<path class="edge" d="M710.0 961V976.0H510.0V991" marker-end="url(#ah-ctl-issue-token)"/>
+<path class="edge" d="M510.0 1069V1084.0H110.0V1099" marker-end="url(#ah-ctl-issue-token)"/>
+<text class="el" x="310.0" y="1080.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<polygon class="n dec" points="437.0,315 583.0,315 599.0,343.0 583.0,371 437.0,371 421.0,343.0"/>
+<text class="nt" x="510.0" y="339.5" text-anchor="middle"><tspan x="510.0" dy="0">ttl_secs 0 (= 900) or</tspan><tspan x="510.0" dy="15">1–900?</tspan></text>
+<path class="edge faile" d="M599.0 343.0H621.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="610.0" y="338.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="330.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="348.0" text-anchor="middle"><tspan x="710.0" dy="0">INVALID_ARGUMENT</tspan></text>
+<polygon class="n dec" points="437.0,401 583.0,401 599.0,436.5 583.0,472 437.0,472 421.0,436.5"/>
+<text class="nt" x="510.0" y="425.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent listener</tspan><tspan x="510.0" dy="15">serving (address</tspan><tspan x="510.0" dy="15">known)?</tspan></text>
+<path class="edge faile" d="M599.0 436.5H621.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="610.0" y="431.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="423.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="441.5" text-anchor="middle"><tspan x="710.0" dy="0">UNAVAILABLE</tspan></text>
+<polygon class="n dec" points="637.0,502 783.0,502 799.0,545.0 783.0,588 637.0,588 621.0,545.0"/>
+<text class="nt" x="710.0" y="526.5" text-anchor="middle"><tspan x="710.0" dy="0">name 1–64 of</tspan><tspan x="710.0" dy="15">[A-Za-z0-9._-], host</tspan><tspan x="710.0" dy="15">≤ 253 of</tspan><tspan x="710.0" dy="15">[A-Za-z0-9.-]?</tspan></text>
+<path class="edge faile" d="M621.0 545.0H599.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="610.0" y="540.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="532.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="550.0" text-anchor="middle"><tspan x="510.0" dy="0">INVALID_ARGUMENT</tspan></text>
+<polygon class="n dec" points="637.0,618 783.0,618 799.0,646.0 783.0,674 637.0,674 621.0,646.0"/>
+<text class="nt" x="710.0" y="642.5" text-anchor="middle"><tspan x="710.0" dy="0">Fewer than 32 live</tspan><tspan x="710.0" dy="15">tokens?</tspan></text>
+<path class="edge faile" d="M621.0 646.0H599.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="610.0" y="641.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="633.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="651.0" text-anchor="middle"><tspan x="510.0" dy="0">RESOURCE_EXHAUSTED</tspan></text>
+<polygon class="n dec" points="637.0,704 783.0,704 799.0,739.5 783.0,775 637.0,775 621.0,739.5"/>
+<text class="nt" x="710.0" y="728.5" text-anchor="middle"><tspan x="710.0" dy="0">Name unused by a non-</tspan><tspan x="710.0" dy="15">revoked agent or a</tspan><tspan x="710.0" dy="15">live token?</tspan></text>
+<path class="edge faile" d="M621.0 739.5H599.0" marker-end="url(#ahf-ctl-issue-token)"/>
+<text class="el faill" x="610.0" y="734.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="726.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="744.5" text-anchor="middle"><tspan x="510.0" dy="0">ALREADY_EXISTS</tspan></text>
+<rect class="n act" x="621.0" y="805" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="825.5" text-anchor="middle"><tspan x="710.0" dy="0">id = 10 random bytes</tspan><tspan x="710.0" dy="15">(base32); secret = 32</tspan><tspan x="710.0" dy="15">random bytes (zeroized)</tspan></text>
+<rect class="n io" x="621.0" y="898" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="898" width="5" height="63"/>
+<text class="nt" x="710.0" y="918.5" text-anchor="middle"><tspan x="710.0" dy="0">Store {id,</tspan><tspan x="710.0" dy="15">sha256(secret), name,</tspan><tspan x="710.0" dy="15">host, expiry}; persist</tspan></text>
+<rect class="n act" x="421.0" y="991" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="1011.5" text-anchor="middle"><tspan x="510.0" dy="0">Format</tspan><tspan x="510.0" dy="15">fbe1.&lt;id&gt;.&lt;secret&gt;.&lt;hub</tspan><tspan x="510.0" dy="15">pin&gt;@&lt;listen addr&gt;; log</tspan><tspan x="510.0" dy="15">at warn</tspan></text>
+<rect class="n end" x="21.0" y="1099" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1119.5" text-anchor="middle"><tspan x="110.0" dy="0">IssueTokenResponse{token_</tspan><tspan x="110.0" dy="15">id, enrollment, expires}</tspan><tspan x="110.0" dy="15">(shown once)</tspan></text>
+</svg></div><ul><li>While any token is outstanding, unknown keys may complete the TLS handshake, and nothing more than enroll.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:265-283</span> · <span class="mono">crates/hub/src/hub.rs:473-490</span> · <span class="mono">crates/hub/src/registry.rs:360-402</span></p></section><section id="ctl-cancel-token"><h2>Hub.CancelToken</h2><p class="trig">Burns a token before use, for example when the string was shown to the wrong person.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 491" role="img" aria-label="Hub.CancelToken activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-cancel-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-cancel-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="491"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="491"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="491"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="491"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-cancel-token)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-cancel-token)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H710.0V315" marker-end="url(#ah-ctl-cancel-token)"/>
+<text class="el" x="510.0" y="296.0" text-anchor="middle">CancelToken(id)</text>
+<path class="edge" d="M710.0 378V393.0H110.0V408" marker-end="url(#ah-ctl-cancel-token)"/>
+<text class="el" x="410.0" y="389.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-cancel-token)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<rect class="n act" x="621.0" y="315" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="335.5" text-anchor="middle"><tspan x="710.0" dy="0">Prune expired; remove</tspan><tspan x="710.0" dy="15">token with this id;</tspan><tspan x="710.0" dy="15">persist</tspan></text>
+<rect class="n end" x="21.0" y="408" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="428.5" text-anchor="middle"><tspan x="110.0" dy="0">was_outstanding (true if</tspan><tspan x="110.0" dy="15">it was removed); logged</tspan><tspan x="110.0" dy="15">at warn</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:285-297</span> · <span class="mono">crates/hub/src/registry.rs:404-411</span></p></section><section id="ctl-list-enrollments"><h2>Hub.ListEnrollments</h2><p class="trig">The registry view: every agent in any state plus outstanding tokens, never their secrets.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 677" role="img" aria-label="Hub.ListEnrollments activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-list-enrollments" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-list-enrollments" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="677"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="677"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="677"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="677"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-list-enrollments)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-list-enrollments)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H710.0V315" marker-end="url(#ah-ctl-list-enrollments)"/>
+<text class="el" x="510.0" y="296.0" text-anchor="middle">ListEnrollments()</text>
+<path class="edge" d="M710.0 393V408.0H510.0V423" marker-end="url(#ah-ctl-list-enrollments)"/>
+<path class="edge" d="M510.0 471V486.0H710.0V501" marker-end="url(#ah-ctl-list-enrollments)"/>
+<path class="edge" d="M710.0 579V594.0H110.0V609" marker-end="url(#ah-ctl-list-enrollments)"/>
+<text class="el" x="410.0" y="590.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-list-enrollments)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<rect class="n act" x="621.0" y="315" width="178" height="78" rx="9"/>
+<text class="nt" x="710.0" y="335.5" text-anchor="middle"><tspan x="710.0" dy="0">Agents sorted by name</tspan><tspan x="710.0" dy="15">then ID: state, pin,</tspan><tspan x="710.0" dy="15">hosts, enrolled_from,</tspan><tspan x="710.0" dy="15">timestamps</tspan></text>
+<rect class="n act" x="421.0" y="423" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="443.5" text-anchor="middle"><tspan x="510.0" dy="0">connected = a live</tspan><tspan x="510.0" dy="15">session exists for the ID</tspan></text>
+<rect class="n act" x="621.0" y="501" width="178" height="78" rx="9"/>
+<text class="nt" x="710.0" y="521.5" text-anchor="middle"><tspan x="710.0" dy="0">Live tokens sorted by</tspan><tspan x="710.0" dy="15">expiry: id, name,</tspan><tspan x="710.0" dy="15">expected host, issued,</tspan><tspan x="710.0" dy="15">expires</tspan></text>
+<rect class="n end" x="21.0" y="609" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="629.5" text-anchor="middle"><tspan x="110.0" dy="0">ListEnrollmentsResponse{a</tspan><tspan x="110.0" dy="15">gents, tokens}</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:299-321</span> · <span class="mono">crates/hub/src/registry.rs:524-550</span></p></section><section id="ctl-approve"><h2>Hub.Approve</h2><p class="trig">Activates a pending agent. The admin must type the fingerprint shown on the target, so the out-of-band comparison can&#x27;t be skipped.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 893" role="img" aria-label="Hub.Approve activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="893"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / fbhub CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="893"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Control socket</text>
+<rect class="lane0" x="410" y="0" width="200" height="893"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="893"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">unix socket</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V315" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="316.0" y="304.0">Approve(id, pin)</text>
+<path class="edge" d="M310.0 371V386.0H710.0V401" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="510.0" y="382.0" text-anchor="middle">yes</text>
+<path class="edge" d="M710.0 447V477" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="716.0" y="466.0">yes</text>
+<path class="edge" d="M710.0 523V553" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="716.0" y="542.0">yes</text>
+<path class="edge" d="M710.0 609V639" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="716.0" y="628.0">yes</text>
+<path class="edge" d="M710.0 702V717.0H510.0V732" marker-end="url(#ah-ctl-approve)"/>
+<path class="edge" d="M510.0 780V795.0H110.0V810" marker-end="url(#ah-ctl-approve)"/>
+<text class="el" x="310.0" y="791.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Connect to</tspan><tspan x="110.0" dy="15">/run/fbhub/control.sock</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Kernel peer uid in</tspan><tspan x="310.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M399.0 164.0H421.0" marker-end="url(#ahf-ctl-approve)"/>
+<text class="el faill" x="410.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="162.0" text-anchor="middle"><tspan x="510.0" dy="0">Drop before any HTTP/2</tspan><tspan x="510.0" dy="14">byte</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">HTTP/2 server: 8 streams,</tspan><tspan x="310.0" dy="15">16 KiB headers, 1 MiB</tspan><tspan x="310.0" dy="15">messages</tspan></text>
+<polygon class="n dec" points="237.0,315 383.0,315 399.0,343.0 383.0,371 237.0,371 221.0,343.0"/>
+<text class="nt" x="310.0" y="339.5" text-anchor="middle"><tspan x="310.0" dy="0">pin parses as</tspan><tspan x="310.0" dy="15">sha256:… ?</tspan></text>
+<path class="edge faile" d="M399.0 343.0H421.0" marker-end="url(#ahf-ctl-approve)"/>
+<text class="el faill" x="410.0" y="338.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="330.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="348.0" text-anchor="middle"><tspan x="510.0" dy="0">INVALID_ARGUMENT</tspan></text>
+<polygon class="n dec" points="637.0,401 783.0,401 799.0,424.0 783.0,447 637.0,447 621.0,424.0"/>
+<text class="nt" x="710.0" y="428.0" text-anchor="middle"><tspan x="710.0" dy="0">Agent record exists?</tspan></text>
+<path class="edge faile" d="M621.0 424.0H599.0" marker-end="url(#ahf-ctl-approve)"/>
+<text class="el faill" x="610.0" y="419.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="411.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="429.0" text-anchor="middle"><tspan x="510.0" dy="0">NOT_FOUND</tspan></text>
+<polygon class="n dec" points="637.0,477 783.0,477 799.0,500.0 783.0,523 637.0,523 621.0,500.0"/>
+<text class="nt" x="710.0" y="504.0" text-anchor="middle"><tspan x="710.0" dy="0">State is pending?</tspan></text>
+<path class="edge faile" d="M621.0 500.0H599.0" marker-end="url(#ahf-ctl-approve)"/>
+<text class="el faill" x="610.0" y="495.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="480.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="498.0" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION</tspan><tspan x="510.0" dy="14">(active / revoked)</tspan></text>
+<polygon class="n dec" points="637.0,553 783.0,553 799.0,581.0 783.0,609 637.0,609 621.0,581.0"/>
+<text class="nt" x="710.0" y="577.5" text-anchor="middle"><tspan x="710.0" dy="0">Stored pin == given</tspan><tspan x="710.0" dy="15">pin (constant time)?</tspan></text>
+<path class="edge faile" d="M621.0 581.0H599.0" marker-end="url(#ahf-ctl-approve)"/>
+<text class="el faill" x="610.0" y="576.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="561.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="579.0" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION:</tspan><tspan x="510.0" dy="14">compare again</tspan></text>
+<rect class="n io" x="621.0" y="639" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="639" width="5" height="63"/>
+<text class="nt" x="710.0" y="659.5" text-anchor="middle"><tspan x="710.0" dy="0">state = active,</tspan><tspan x="710.0" dy="15">approved_unix_ms = now;</tspan><tspan x="710.0" dy="15">persist</tspan></text>
+<rect class="n act" x="421.0" y="732" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="752.5" text-anchor="middle"><tspan x="510.0" dy="0">Log &#x27;agent approved&#x27; at</tspan><tspan x="510.0" dy="15">warn</tspan></text>
+<rect class="n end" x="21.0" y="810" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="830.5" text-anchor="middle"><tspan x="110.0" dy="0">ApproveResponse{agent};</tspan><tspan x="110.0" dy="15">the agent&#x27;s next</tspan><tspan x="110.0" dy="15">reconnect gets a session</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:323-334</span> · <span class="mono">crates/hub/src/registry.rs:485-505</span></p></section><section id="ctl-revoke"><h2>Hub.Revoke (with Agent.Revoke)</h2><p class="trig">Ends an agent for good: the key is refused from now on, and a live agent is told, deletes its key and stops.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 811" role="img" aria-label="Hub.Revoke (with Agent.Revoke) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-ctl-revoke" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-revoke" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="811"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">filebrowser / CLI</text>
+<rect class="lane1" x="210" y="0" width="200" height="811"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane0" x="410" y="0" width="200" height="811"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Registry</text>
+<rect class="lane1" x="610" y="0" width="200" height="811"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H510.0V136" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="310.0" y="117.0" text-anchor="middle">revoke</text>
+<path class="edge" d="M510.0 192V222" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="516.0" y="211.0">yes</text>
+<path class="edge" d="M510.0 270V285.0H310.0V300" marker-end="url(#ah-ctl-revoke)"/>
+<path class="edge" d="M310.0 356V371.0H710.0V386" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="510.0" y="367.0" text-anchor="middle">gRPC Revoke (10 s)</text>
+<path class="edge" d="M710.0 449V464.0H310.0V479" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="510.0" y="460.0" text-anchor="middle">reply</text>
+<path class="edge" d="M310.0 527V542.0H110.0V557" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="210.0" y="538.0" text-anchor="middle">reply</text>
+<path class="edge" d="M110.0 605V620.0H710.0V635" marker-end="url(#ah-ctl-revoke)"/>
+<text class="el" x="410.0" y="616.0" text-anchor="middle">meanwhile, on the target</text>
+<path class="edge" d="M710.0 698V728" marker-end="url(#ah-ctl-revoke)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Revoke(agent_id) over the</tspan><tspan x="110.0" dy="15">uid-checked socket</tspan></text>
+<polygon class="n dec" points="437.0,136 583.0,136 599.0,164.0 583.0,192 437.0,192 421.0,164.0"/>
+<text class="nt" x="510.0" y="160.5" text-anchor="middle"><tspan x="510.0" dy="0">Record exists and not</tspan><tspan x="510.0" dy="15">already revoked?</tspan></text>
+<path class="edge faile" d="M599.0 164.0H621.0" marker-end="url(#ahf-ctl-revoke)"/>
+<text class="el faill" x="610.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="162.0" text-anchor="middle"><tspan x="710.0" dy="0">NOT_FOUND /</tspan><tspan x="710.0" dy="14">FAILED_PRECONDITION</tspan></text>
+<rect class="n io" x="421.0" y="222" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="222" width="5" height="48"/>
+<text class="nt" x="510.0" y="242.5" text-anchor="middle"><tspan x="510.0" dy="0">state = revoked,</tspan><tspan x="510.0" dy="15">revoked_unix_ms; persist</tspan></text>
+<polygon class="n dec" points="237.0,300 383.0,300 399.0,328.0 383.0,356 237.0,356 221.0,328.0"/>
+<text class="nt" x="310.0" y="324.5" text-anchor="middle"><tspan x="310.0" dy="0">Live session for the</tspan><tspan x="310.0" dy="15">ID?</tspan></text>
+<path class="edge faile" d="M399.0 328.0H421.0" marker-end="url(#ahf-ctl-revoke)"/>
+<text class="el faill" x="410.0" y="323.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="308.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="326.0" text-anchor="middle"><tspan x="510.0" dy="0">was_connected = false (key</tspan><tspan x="510.0" dy="14">already refused in TLS)</tspan></text>
+<rect class="n act" x="621.0" y="386" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="406.5" text-anchor="middle"><tspan x="710.0" dy="0">Agent.Revoke: session</tspan><tspan x="710.0" dy="15">mode? emit Revoked event;</tspan><tspan x="710.0" dy="15">answer OK</tspan></text>
+<rect class="n act" x="221.0" y="479" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="499.5" text-anchor="middle"><tspan x="310.0" dy="0">Close the session (even</tspan><tspan x="310.0" dy="15">if not acknowledged)</tspan></text>
+<rect class="n act" x="21.0" y="557" width="178" height="48" rx="9"/>
+<text class="nt" x="110.0" y="577.5" text-anchor="middle"><tspan x="110.0" dy="0">RevokeResponse{agent,</tspan><tspan x="110.0" dy="15">was_connected = true}</tspan></text>
+<rect class="n act" x="621.0" y="635" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="655.5" text-anchor="middle"><tspan x="710.0" dy="0">Connection closed (or 2 s</tspan><tspan x="710.0" dy="15">grace over): run()</tspan><tspan x="710.0" dy="15">returns Stopped::Revoked</tspan></text>
+<rect class="n end" x="621.0" y="728" width="178" height="63" rx="31.5"/>
+<text class="nt" x="710.0" y="748.5" text-anchor="middle"><tspan x="710.0" dy="0">Delete agent.key; exit 3</tspan><tspan x="710.0" dy="15">(systemd does not restart</tspan><tspan x="710.0" dy="15">it)</tspan></text>
+</svg></div><ul><li>register() re-checks is_active after inserting a session, so a handshake racing with Revoke cannot keep a session.</li><li>A revoked key stays in the registry: it can&#x27;t use the enrollment window and can&#x27;t enroll again.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:501-518</span> · <span class="mono">crates/hub/src/registry.rs:507-522</span> · <span class="mono">crates/agent/src/service.rs:210-218</span> · <span class="mono">crates/agent/src/main.rs:248-262</span></p></section><section id="enroll"><h2>Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</h2><p class="trig">On the target, as root, with the string from IssueToken. The agent pins the hub before sending anything; the hub burns the token on the first attempt.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1842" role="img" aria-label="Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-enroll" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-enroll" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1842"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Target (root CLI)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1842"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent (enroll mode)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1842"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub core</text>
+<rect class="lane1" x="610" y="0" width="200" height="1842"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Registry</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V136" marker-end="url(#ah-enroll)"/>
+<path class="edge" d="M110.0 222V252" marker-end="url(#ah-enroll)"/>
+<text class="el" x="116.0" y="241.0">yes</text>
+<path class="edge" d="M110.0 308V338" marker-end="url(#ah-enroll)"/>
+<text class="el" x="116.0" y="327.0">yes</text>
+<path class="edge" d="M110.0 416V431.0H310.0V446" marker-end="url(#ah-enroll)"/>
+<text class="el" x="210.0" y="427.0" text-anchor="middle">Agent::enrolling</text>
+<path class="edge" d="M310.0 524V539.0H510.0V554" marker-end="url(#ah-enroll)"/>
+<text class="el" x="410.0" y="535.0" text-anchor="middle">connect</text>
+<path class="edge" d="M510.0 625V655" marker-end="url(#ah-enroll)"/>
+<text class="el" x="516.0" y="644.0">yes</text>
+<path class="edge" d="M510.0 741V756.0H310.0V771" marker-end="url(#ah-enroll)"/>
+<text class="el" x="410.0" y="752.0" text-anchor="middle">gRPC Enroll</text>
+<path class="edge" d="M310.0 834V849.0H710.0V864" marker-end="url(#ah-enroll)"/>
+<text class="el" x="510.0" y="845.0" text-anchor="middle">redeem</text>
+<path class="edge" d="M710.0 927V957" marker-end="url(#ah-enroll)"/>
+<path class="edge" d="M710.0 1013V1043" marker-end="url(#ah-enroll)"/>
+<text class="el" x="716.0" y="1032.0">yes</text>
+<path class="edge" d="M710.0 1114V1144" marker-end="url(#ah-enroll)"/>
+<text class="el" x="716.0" y="1133.0">yes</text>
+<path class="edge" d="M710.0 1215V1245" marker-end="url(#ah-enroll)"/>
+<text class="el" x="716.0" y="1234.0">yes</text>
+<path class="edge" d="M710.0 1316V1346" marker-end="url(#ah-enroll)"/>
+<text class="el" x="716.0" y="1335.0">yes</text>
+<path class="edge" d="M710.0 1409V1424.0H310.0V1439" marker-end="url(#ah-enroll)"/>
+<text class="el" x="510.0" y="1420.0" text-anchor="middle">gRPC EnrollResult</text>
+<path class="edge" d="M310.0 1487V1502.0H510.0V1517" marker-end="url(#ah-enroll)"/>
+<path class="edge" d="M510.0 1565V1580.0H110.0V1595" marker-end="url(#ah-enroll)"/>
+<text class="el" x="310.0" y="1576.0" text-anchor="middle">result</text>
+<path class="edge" d="M110.0 1651V1681" marker-end="url(#ah-enroll)"/>
+<text class="el" x="116.0" y="1670.0">yes</text>
+<path class="edge" d="M110.0 1729V1759" marker-end="url(#ah-enroll)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">filebrowser-agent enroll</tspan><tspan x="110.0" dy="15">&#x27;fbe1…&#x27;</tspan></text>
+<polygon class="n dec" points="37.0,136 183.0,136 199.0,179.0 183.0,222 37.0,222 21.0,179.0"/>
+<text class="nt" x="110.0" y="160.5" text-anchor="middle"><tspan x="110.0" dy="0">String parses: fbe1,</tspan><tspan x="110.0" dy="15">16-char id, 32-byte</tspan><tspan x="110.0" dy="15">secret, pin,</tspan><tspan x="110.0" dy="15">host:port?</tspan></text>
+<path class="edge faile" d="M199.0 179.0H221.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="210.0" y="174.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="159.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="177.0" text-anchor="middle"><tspan x="310.0" dy="0">Exit 1 (EnrollError);</tspan><tspan x="310.0" dy="14">nothing written</tspan></text>
+<polygon class="n dec" points="37.0,252 183.0,252 199.0,280.0 183.0,308 37.0,308 21.0,280.0"/>
+<text class="nt" x="110.0" y="276.5" text-anchor="middle"><tspan x="110.0" dy="0">agent.toml does not</tspan><tspan x="110.0" dy="15">exist yet?</tspan></text>
+<path class="edge faile" d="M199.0 280.0H221.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="210.0" y="275.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="267.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="285.0" text-anchor="middle"><tspan x="310.0" dy="0">Exit 1: already configured</tspan></text>
+<rect class="n act" x="21.0" y="338" width="178" height="78" rx="9"/>
+<text class="nt" x="110.0" y="358.5" text-anchor="middle"><tspan x="110.0" dy="0">Load existing agent.key,</tspan><tspan x="110.0" dy="15">or generate one (0600);</tspan><tspan x="110.0" dy="15">build agent.toml text and</tspan><tspan x="110.0" dy="15">validate it</tspan></text>
+<rect class="n act" x="221.0" y="446" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="466.5" text-anchor="middle"><tspan x="310.0" dy="0">Dial token address; TLS</tspan><tspan x="310.0" dy="15">pinned to token&#x27;s hub</tspan><tspan x="310.0" dy="15">pin, ALPN fbagent-</tspan><tspan x="310.0" dy="15">enroll/1</tspan></text>
+<polygon class="n dec" points="437.0,554 583.0,554 599.0,589.5 583.0,625 437.0,625 421.0,589.5"/>
+<text class="nt" x="510.0" y="578.5" text-anchor="middle"><tspan x="510.0" dy="0">Connection gate</tspan><tspan x="510.0" dy="15">passes? (unknown key</tspan><tspan x="510.0" dy="15">needs an open window)</tspan></text>
+<path class="edge faile" d="M599.0 589.5H621.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="584.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="569.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="587.5" text-anchor="middle"><tspan x="710.0" dy="0">Refused in TLS; token not</tspan><tspan x="710.0" dy="14">spent</tspan></text>
+<polygon class="n dec" points="437.0,655 583.0,655 599.0,698.0 583.0,741 437.0,741 421.0,698.0"/>
+<text class="nt" x="510.0" y="679.5" text-anchor="middle"><tspan x="510.0" dy="0">Hello: version 1 and</tspan><tspan x="510.0" dy="15">ID == key? (before</tspan><tspan x="510.0" dy="15">the token is asked</tspan><tspan x="510.0" dy="15">for)</tspan></text>
+<path class="edge faile" d="M599.0 698.0H621.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="693.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="685.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="703.0" text-anchor="middle"><tspan x="710.0" dy="0">Close; token not spent</tspan></text>
+<rect class="n act" x="221.0" y="771" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="791.5" text-anchor="middle"><tspan x="310.0" dy="0">Enroll(): hand out the</tspan><tspan x="310.0" dy="15">token once; a 2nd call is</tspan><tspan x="310.0" dy="15">refused</tspan></text>
+<rect class="n io" x="621.0" y="864" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="864" width="5" height="63"/>
+<text class="nt" x="710.0" y="884.5" text-anchor="middle"><tspan x="710.0" dy="0">Burn: remove the token by</tspan><tspan x="710.0" dy="15">id and persist, before</tspan><tspan x="710.0" dy="15">any check</tspan></text>
+<polygon class="n dec" points="637.0,957 783.0,957 799.0,985.0 783.0,1013 637.0,1013 621.0,985.0"/>
+<text class="nt" x="710.0" y="981.5" text-anchor="middle"><tspan x="710.0" dy="0">Token existed and not</tspan><tspan x="710.0" dy="15">expired?</tspan></text>
+<path class="edge faile" d="M621.0 985.0H599.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="980.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="965.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="983.0" text-anchor="middle"><tspan x="510.0" dy="0">Refuse: &#x27;invalid or</tspan><tspan x="510.0" dy="14">already used&#x27; / &#x27;expired&#x27;</tspan></text>
+<polygon class="n dec" points="637.0,1043 783.0,1043 799.0,1078.5 783.0,1114 637.0,1114 621.0,1078.5"/>
+<text class="nt" x="710.0" y="1067.5" text-anchor="middle"><tspan x="710.0" dy="0">sha256(secret) ==</tspan><tspan x="710.0" dy="15">stored hash (constant</tspan><tspan x="710.0" dy="15">time)?</tspan></text>
+<path class="edge faile" d="M621.0 1078.5H599.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="1073.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1058.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1076.5" text-anchor="middle"><tspan x="510.0" dy="0">Refuse: &#x27;invalid or</tspan><tspan x="510.0" dy="14">already used&#x27;</tspan></text>
+<polygon class="n dec" points="637.0,1144 783.0,1144 799.0,1179.5 783.0,1215 637.0,1215 621.0,1179.5"/>
+<text class="nt" x="710.0" y="1168.5" text-anchor="middle"><tspan x="710.0" dy="0">Expected host empty,</tspan><tspan x="710.0" dy="15">or equals reported</tspan><tspan x="710.0" dy="15">hostname?</tspan></text>
+<path class="edge faile" d="M621.0 1179.5H599.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="1174.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1166.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="1184.5" text-anchor="middle"><tspan x="510.0" dy="0">Refuse: host mismatch</tspan></text>
+<polygon class="n dec" points="637.0,1245 783.0,1245 799.0,1280.5 783.0,1316 637.0,1316 621.0,1280.5"/>
+<text class="nt" x="710.0" y="1269.5" text-anchor="middle"><tspan x="710.0" dy="0">Key unknown, name</tspan><tspan x="710.0" dy="15">free, &lt; 10 000</tspan><tspan x="710.0" dy="15">agents?</tspan></text>
+<path class="edge faile" d="M621.0 1280.5H599.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="610.0" y="1275.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1260.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1278.5" text-anchor="middle"><tspan x="510.0" dy="0">Refuse: already enrolled /</tspan><tspan x="510.0" dy="14">name taken</tspan></text>
+<rect class="n io" x="621.0" y="1346" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="1346" width="5" height="63"/>
+<text class="nt" x="710.0" y="1366.5" text-anchor="middle"><tspan x="710.0" dy="0">Record agent as PENDING</tspan><tspan x="710.0" dy="15">(pin, name, hosts,</tspan><tspan x="710.0" dy="15">source); persist</tspan></text>
+<rect class="n act" x="221.0" y="1439" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="1459.5" text-anchor="middle"><tspan x="310.0" dy="0">EnrollResult{accepted,</tspan><tspan x="310.0" dy="15">agent_id, reason}</tspan></text>
+<rect class="n act" x="421.0" y="1517" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="1537.5" text-anchor="middle"><tspan x="510.0" dy="0">Close; no session is ever</tspan><tspan x="510.0" dy="15">created on this ALPN</tspan></text>
+<polygon class="n dec" points="37.0,1595 183.0,1595 199.0,1623.0 183.0,1651 37.0,1651 21.0,1623.0"/>
+<text class="nt" x="110.0" y="1619.5" text-anchor="middle"><tspan x="110.0" dy="0">Accepted and agent_id</tspan><tspan x="110.0" dy="15">== own ID?</tspan></text>
+<path class="edge faile" d="M199.0 1623.0H221.0" marker-end="url(#ahf-enroll)"/>
+<text class="el faill" x="210.0" y="1618.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="1603.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="1621.0" text-anchor="middle"><tspan x="310.0" dy="0">Exit 1: refused / WrongId;</tspan><tspan x="310.0" dy="14">no config</tspan></text>
+<rect class="n io" x="21.0" y="1681" width="178" height="48" rx="4"/>
+<rect class="iob" x="21.0" y="1681" width="5" height="48"/>
+<text class="nt" x="110.0" y="1701.5" text-anchor="middle"><tspan x="110.0" dy="0">Write agent.toml</tspan><tspan x="110.0" dy="15">(create_new, 0644)</tspan></text>
+<rect class="n end" x="21.0" y="1759" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1779.5" text-anchor="middle"><tspan x="110.0" dy="0">Print agent ID +</tspan><tspan x="110.0" dy="15">fingerprint: PENDING</tspan><tspan x="110.0" dy="15">approval</tspan></text>
+</svg></div><ul><li>Every refusal reason is sent to the agent, but never whether a token ID exists.</li><li>The whole attempt is bounded by 30 s; there are no retries, because the token is single-use.</li><li>The agent still never calls the hub: Enroll and EnrollResult are hub-initiated calls it answers.</li></ul>
+<p class="src">Source: <span class="mono">crates/agent/src/main.rs:160-221</span> · <span class="mono">crates/agent/src/agent.rs:191-216</span> · <span class="mono">crates/hub/src/hub.rs:350-394</span> · <span class="mono">crates/hub/src/registry.rs:414-483</span> · <span class="mono">crates/agent/src/service.rs:170-208</span></p></section><section id="agent-hello"><h2>Agent.Hello</h2><p class="trig">Called by the hub on every new connection (session and enrollment).</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 420 469" role="img" aria-label="Agent.Hello activity diagram" style="width:420px;max-width:100%;min-width:420px;margin:0 auto">
+<defs><marker id="ah-agent-hello" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-hello" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="469"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">fbhub</text>
+<rect class="lane1" x="210" y="0" width="200" height="469"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent service</text>
+<line class="laneh" x1="10" y1="40" x2="410" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-agent-hello)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">gRPC</text>
+<path class="edge" d="M310.0 192V222" marker-end="url(#ah-agent-hello)"/>
+<text class="el" x="316.0" y="211.0">yes</text>
+<path class="edge" d="M310.0 285V300.0H110.0V315" marker-end="url(#ah-agent-hello)"/>
+<text class="el" x="210.0" y="296.0" text-anchor="middle">reply</text>
+<path class="edge" d="M110.0 371V401" marker-end="url(#ah-agent-hello)"/>
+<text class="el" x="116.0" y="390.0">yes</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">HelloRequest{protocol_ver</tspan><tspan x="110.0" dy="15">sion: 1}</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,164.0 383.0,192 237.0,192 221.0,164.0"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">protocol_version ==</tspan><tspan x="310.0" dy="15">1?</tspan></text>
+<path class="edge faile" d="M221.0 164.0H199.0" marker-end="url(#ahf-agent-hello)"/>
+<text class="el faill" x="210.0" y="159.0" text-anchor="middle">no</text>
+<rect class="n fail" x="21.0" y="144.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="110.0" y="162.0" text-anchor="middle"><tspan x="110.0" dy="0">FAILED_PRECONDITION:</tspan><tspan x="110.0" dy="14">unsupported version</tspan></text>
+<rect class="n act" x="221.0" y="222" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="242.5" text-anchor="middle"><tspan x="310.0" dy="0">Report ID (from own key),</tspan><tspan x="310.0" dy="15">version, os, arch,</tspan><tspan x="310.0" dy="15">hostname, wall clock</tspan></text>
+<polygon class="n dec" points="37.0,315 183.0,315 199.0,343.0 183.0,371 37.0,371 21.0,343.0"/>
+<text class="nt" x="110.0" y="339.5" text-anchor="middle"><tspan x="110.0" dy="0">agent_id == ID of the</tspan><tspan x="110.0" dy="15">TLS key? version 1?</tspan></text>
+<path class="edge faile" d="M199.0 343.0H221.0" marker-end="url(#ahf-agent-hello)"/>
+<text class="el faill" x="210.0" y="338.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="323.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="341.0" text-anchor="middle"><tspan x="310.0" dy="0">Hub closes (Spoofed /</tspan><tspan x="310.0" dy="14">Protocol)</tspan></text>
+<rect class="n end" x="21.0" y="401" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="421.5" text-anchor="middle"><tspan x="110.0" dy="0">Hello facts kept for</tspan><tspan x="110.0" dy="15">display only</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/agent/src/service.rs:114-136</span> · <span class="mono">crates/hub/src/hub.rs:529-544</span></p></section><section id="agent-modes"><h2>Agent RPCs by connection mode</h2><p class="trig">The agent service refuses calls that don&#x27;t belong to the connection&#x27;s mode. Every call is initiated by the hub.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 600" role="img" aria-label="Agent RPCs by connection mode activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-agent-modes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-modes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="600"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">fbhub</text>
+<rect class="lane1" x="210" y="0" width="200" height="600"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent service</text>
+<rect class="lane0" x="410" y="0" width="200" height="600"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Agent loop</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-agent-modes)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">gRPC</text>
+<path class="edge" d="M310.0 207V237" marker-end="url(#ah-agent-modes)"/>
+<text class="el" x="316.0" y="226.0">yes</text>
+<path class="edge" d="M310.0 308V338" marker-end="url(#ah-agent-modes)"/>
+<text class="el" x="316.0" y="327.0">yes</text>
+<path class="edge" d="M310.0 394V409.0H510.0V424" marker-end="url(#ah-agent-modes)"/>
+<text class="el" x="410.0" y="405.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 487V517" marker-end="url(#ah-agent-modes)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Hub calls Enroll /</tspan><tspan x="110.0" dy="15">EnrollResult / Revoke</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,171.5 383.0,207 237.0,207 221.0,171.5"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Enroll: in enroll</tspan><tspan x="310.0" dy="15">mode and token not</tspan><tspan x="310.0" dy="15">yet handed out?</tspan></text>
+<path class="edge faile" d="M399.0 171.5H421.0" marker-end="url(#ahf-agent-modes)"/>
+<text class="el faill" x="410.0" y="166.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="158.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="176.5" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION</tspan></text>
+<polygon class="n dec" points="237.0,237 383.0,237 399.0,272.5 383.0,308 237.0,308 221.0,272.5"/>
+<text class="nt" x="310.0" y="261.5" text-anchor="middle"><tspan x="310.0" dy="0">EnrollResult: in</tspan><tspan x="310.0" dy="15">enroll mode and token</tspan><tspan x="310.0" dy="15">already handed out?</tspan></text>
+<path class="edge faile" d="M399.0 272.5H421.0" marker-end="url(#ahf-agent-modes)"/>
+<text class="el faill" x="410.0" y="267.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="259.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="277.5" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION</tspan></text>
+<polygon class="n dec" points="237.0,338 383.0,338 399.0,366.0 383.0,394 237.0,394 221.0,366.0"/>
+<text class="nt" x="310.0" y="362.5" text-anchor="middle"><tspan x="310.0" dy="0">Revoke: in session</tspan><tspan x="310.0" dy="15">mode (not enrolling)?</tspan></text>
+<path class="edge faile" d="M399.0 366.0H421.0" marker-end="url(#ahf-agent-modes)"/>
+<text class="el faill" x="410.0" y="361.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="353.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="371.0" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION</tspan></text>
+<rect class="n act" x="421.0" y="424" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="444.5" text-anchor="middle"><tspan x="510.0" dy="0">Emit event (EnrollResult</tspan><tspan x="510.0" dy="15">/ Revoked) to the</tspan><tspan x="510.0" dy="15">connection loop</tspan></text>
+<rect class="n end" x="421.0" y="517" width="178" height="63" rx="31.5"/>
+<text class="nt" x="510.0" y="537.5" text-anchor="middle"><tspan x="510.0" dy="0">Keep serving 2 s so the</tspan><tspan x="510.0" dy="15">answer reaches the hub,</tspan><tspan x="510.0" dy="15">then end</tspan></text>
+</svg></div>
+<p class="src">Source: <span class="mono">crates/agent/src/service.rs:170-218</span> · <span class="mono">crates/agent/src/agent.rs:218-277</span></p></section><section id="fb-approve"><h2>Admin action through filebrowser (Approve shown)</h2><p class="trig">Every change in the Agents page takes this path. Issue token and Revoke are identical apart from the call; Cancel token and Disconnect skip the password step.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1280" role="img" aria-label="Admin action through filebrowser (Approve shown) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-fb-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1280"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Settings → Agents)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1280"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser http/agents.go</text>
+<rect class="lane0" x="410" y="0" width="200" height="1280"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">agents Go client</text>
+<rect class="lane1" x="610" y="0" width="200" height="1280"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">fbhub</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 151V166.0H310.0V181" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="210.0" y="162.0" text-anchor="middle">POST /api/agents/{id}/approve</text>
+<path class="edge" d="M310.0 282V312" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="316.0" y="301.0">yes</text>
+<path class="edge" d="M310.0 368V398" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="316.0" y="387.0">yes</text>
+<path class="edge" d="M310.0 484V514" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="316.0" y="503.0">yes</text>
+<path class="edge" d="M310.0 600V630" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="316.0" y="619.0">yes</text>
+<path class="edge" d="M310.0 701V716.0H510.0V731" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="410.0" y="712.0" text-anchor="middle">Hub interface</text>
+<path class="edge" d="M510.0 794V809.0H710.0V824" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="610.0" y="805.0" text-anchor="middle">gRPC/h2</text>
+<path class="edge" d="M710.0 880V910" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="716.0" y="899.0">yes</text>
+<path class="edge" d="M710.0 981V1011" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="716.0" y="1000.0">yes</text>
+<path class="edge" d="M710.0 1059V1074.0H310.0V1089" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="510.0" y="1070.0" text-anchor="middle">reply</text>
+<path class="edge" d="M310.0 1167V1182.0H110.0V1197" marker-end="url(#ah-fb-approve)"/>
+<text class="el" x="210.0" y="1178.0" text-anchor="middle">200</text>
+<rect class="n start" x="21.0" y="58" width="178" height="93" rx="46.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Admin pastes the</tspan><tspan x="110.0" dy="15">fingerprint printed on</tspan><tspan x="110.0" dy="15">the target, clicks</tspan><tspan x="110.0" dy="15">Approve, enters their</tspan><tspan x="110.0" dy="15">filebrowser password</tspan></text>
+<polygon class="n dec" points="237.0,181 383.0,181 399.0,231.5 383.0,282 237.0,282 221.0,231.5"/>
+<text class="nt" x="310.0" y="205.5" text-anchor="middle"><tspan x="310.0" dy="0">Route exists? (FB_AGE</tspan><tspan x="310.0" dy="15">NTS_ENABLE=true and a</tspan><tspan x="310.0" dy="15">valid</tspan><tspan x="310.0" dy="15">FB_AGENTS_SOCKET at</tspan><tspan x="310.0" dy="15">startup)</tspan></text>
+<path class="edge faile" d="M399.0 231.5H421.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="410.0" y="226.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="204.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="222.5" text-anchor="middle"><tspan x="510.0" dy="0">404: only</tspan><tspan x="510.0" dy="14">/api/agents/status is</tspan><tspan x="510.0" dy="14">registered</tspan></text>
+<polygon class="n dec" points="237.0,312 383.0,312 399.0,340.0 383.0,368 237.0,368 221.0,340.0"/>
+<text class="nt" x="310.0" y="336.5" text-anchor="middle"><tspan x="310.0" dy="0">Valid session and the</tspan><tspan x="310.0" dy="15">user is an admin?</tspan></text>
+<path class="edge faile" d="M399.0 340.0H421.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="410.0" y="335.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="327.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="345.0" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403</tspan></text>
+<polygon class="n dec" points="237.0,398 383.0,398 399.0,441.0 383.0,484 237.0,484 221.0,441.0"/>
+<text class="nt" x="310.0" y="422.5" text-anchor="middle"><tspan x="310.0" dy="0">ID matches</tspan><tspan x="310.0" dy="15">[a-z2-7]{26}; body ≤</tspan><tspan x="310.0" dy="15">16 KiB with known</tspan><tspan x="310.0" dy="15">fields only?</tspan></text>
+<path class="edge faile" d="M399.0 441.0H421.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="410.0" y="436.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="428.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="446.0" text-anchor="middle"><tspan x="510.0" dy="0">404 / 400</tspan></text>
+<polygon class="n dec" points="237.0,514 383.0,514 399.0,557.0 383.0,600 237.0,600 221.0,557.0"/>
+<text class="nt" x="310.0" y="538.5" text-anchor="middle"><tspan x="310.0" dy="0">pin is sha256: + 43</tspan><tspan x="310.0" dy="15">characters (a pasted</tspan><tspan x="310.0" dy="15">&#x27;fingerprint:&#x27; line</tspan><tspan x="310.0" dy="15">is accepted)?</tspan></text>
+<path class="edge faile" d="M399.0 557.0H421.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="410.0" y="552.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="544.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="562.0" text-anchor="middle"><tspan x="510.0" dy="0">400: paste the fingerprint</tspan></text>
+<polygon class="n dec" points="237.0,630 383.0,630 399.0,665.5 383.0,701 237.0,701 221.0,665.5"/>
+<text class="nt" x="310.0" y="654.5" text-anchor="middle"><tspan x="310.0" dy="0">currentPassword</tspan><tspan x="310.0" dy="15">correct (password</tspan><tspan x="310.0" dy="15">auth only)?</tspan></text>
+<path class="edge faile" d="M399.0 665.5H421.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="410.0" y="660.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="652.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="670.5" text-anchor="middle"><tspan x="510.0" dy="0">403; fbhub is never called</tspan></text>
+<rect class="n act" x="421.0" y="731" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="751.5" text-anchor="middle"><tspan x="510.0" dy="0">Approve(id, pin) over the</tspan><tspan x="510.0" dy="15">Unix socket; 10 s timeout</tspan><tspan x="510.0" dy="15">(Revoke 25 s)</tspan></text>
+<polygon class="n dec" points="637.0,824 783.0,824 799.0,852.0 783.0,880 637.0,880 621.0,852.0"/>
+<text class="nt" x="710.0" y="848.5" text-anchor="middle"><tspan x="710.0" dy="0">Kernel peer uid in</tspan><tspan x="710.0" dy="15">control.allow_uids?</tspan></text>
+<path class="edge faile" d="M621.0 852.0H599.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="610.0" y="847.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="832.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="850.0" text-anchor="middle"><tspan x="510.0" dy="0">Dropped → 502 with the</tspan><tspan x="510.0" dy="14">allow_uids hint</tspan></text>
+<polygon class="n dec" points="637.0,910 783.0,910 799.0,945.5 783.0,981 637.0,981 621.0,945.5"/>
+<text class="nt" x="710.0" y="934.5" text-anchor="middle"><tspan x="710.0" dy="0">Agent pending and pin</tspan><tspan x="710.0" dy="15">equal (constant</tspan><tspan x="710.0" dy="15">time)?</tspan></text>
+<path class="edge faile" d="M621.0 945.5H599.0" marker-end="url(#ahf-fb-approve)"/>
+<text class="el faill" x="610.0" y="940.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="925.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="943.5" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION → 409</tspan><tspan x="510.0" dy="14">&#x27;compare it again&#x27;</tspan></text>
+<rect class="n io" x="621.0" y="1011" width="178" height="48" rx="4"/>
+<rect class="iob" x="621.0" y="1011" width="5" height="48"/>
+<text class="nt" x="710.0" y="1031.5" text-anchor="middle"><tspan x="710.0" dy="0">state = active; persist</tspan><tspan x="710.0" dy="15">state.json</tspan></text>
+<rect class="n act" x="221.0" y="1089" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="1109.5" text-anchor="middle"><tspan x="310.0" dy="0">Audit: agents: admin=…</tspan><tspan x="310.0" dy="15">approved agent …; JSON</tspan><tspan x="310.0" dy="15">reply, Cache-Control: no-</tspan><tspan x="310.0" dy="15">store</tspan></text>
+<rect class="n end" x="21.0" y="1197" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1217.5" text-anchor="middle"><tspan x="110.0" dy="0">Toast; the card turns</tspan><tspan x="110.0" dy="15">Online when the agent</tspan><tspan x="110.0" dy="15">next reconnects</tspan></text>
+</svg></div><ul><li>Error codes: InvalidArgument → 400, NotFound → 404, AlreadyExists / FailedPrecondition → 409, ResourceExhausted → 429, Unavailable / timeout → 502.</li><li>The approve call is refused before fbhub sees it if the password is wrong (test TestAgentsSensitiveActionsNeedPassword checks fbhub received no call).</li></ul>
+<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: agents/client.go</span> · <span class="mono">crates/hub/src/control.rs:323-334</span> · <span class="mono">crates/hub/src/registry.rs:485-505</span></p></section><section id="fb-refresh"><h2>Agents page refresh</h2><p class="trig">On open and every 5 s while the tab is visible, the page rebuilds its view from three hub calls.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 961" role="img" aria-label="Agents page refresh activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-fb-refresh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-refresh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="961"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Settings → Agents)</text>
+<rect class="lane1" x="210" y="0" width="200" height="961"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser http/agents.go</text>
+<rect class="lane0" x="410" y="0" width="200" height="961"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">agents Go client</text>
+<rect class="lane1" x="610" y="0" width="200" height="961"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">fbhub</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-fb-refresh)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">HTTPS</text>
+<path class="edge" d="M310.0 184V199.0H510.0V214" marker-end="url(#ah-fb-refresh)"/>
+<text class="el" x="410.0" y="195.0" text-anchor="middle">gRPC</text>
+<path class="edge" d="M510.0 262V292" marker-end="url(#ah-fb-refresh)"/>
+<path class="edge" d="M510.0 355V385" marker-end="url(#ah-fb-refresh)"/>
+<path class="edge" d="M510.0 448V463.0H310.0V478" marker-end="url(#ah-fb-refresh)"/>
+<text class="el" x="410.0" y="459.0" text-anchor="middle">replies</text>
+<path class="edge" d="M310.0 526V556" marker-end="url(#ah-fb-refresh)"/>
+<path class="edge" d="M310.0 602V632" marker-end="url(#ah-fb-refresh)"/>
+<text class="el" x="316.0" y="621.0">yes</text>
+<path class="edge" d="M310.0 695V710.0H110.0V725" marker-end="url(#ah-fb-refresh)"/>
+<text class="el" x="210.0" y="706.0" text-anchor="middle">JSON</text>
+<path class="edge" d="M110.0 818V848" marker-end="url(#ah-fb-refresh)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Poll tick (skipped while</tspan><tspan x="110.0" dy="15">hidden or busy)</tspan></text>
+<rect class="n act" x="221.0" y="136" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="156.5" text-anchor="middle"><tspan x="310.0" dy="0">GET /api/agents (admin</tspan><tspan x="310.0" dy="15">only)</tspan></text>
+<rect class="n act" x="421.0" y="214" width="178" height="48" rx="9"/>
+<text class="nt" x="510.0" y="234.5" text-anchor="middle"><tspan x="510.0" dy="0">Status() → hub pin,</tspan><tspan x="510.0" dy="15">version, session count</tspan></text>
+<rect class="n act" x="421.0" y="292" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="312.5" text-anchor="middle"><tspan x="510.0" dy="0">ListEnrollments() → every</tspan><tspan x="510.0" dy="15">agent + outstanding</tspan><tspan x="510.0" dy="15">tokens</tspan></text>
+<rect class="n act" x="421.0" y="385" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="405.5" text-anchor="middle"><tspan x="510.0" dy="0">ListAgents() → live</tspan><tspan x="510.0" dy="15">sessions with heartbeat</tspan><tspan x="510.0" dy="15">times</tspan></text>
+<rect class="n act" x="221.0" y="478" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="498.5" text-anchor="middle"><tspan x="310.0" dy="0">Merge sessions into</tspan><tspan x="310.0" dy="15">records by agent ID</tspan></text>
+<polygon class="n dec" points="237.0,556 383.0,556 399.0,579.0 383.0,602 237.0,602 221.0,579.0"/>
+<text class="nt" x="310.0" y="583.0" text-anchor="middle"><tspan x="310.0" dy="0">Agent pending?</tspan></text>
+<path class="edge conte" d="M399.0 579.0H421.0" marker-end="url(#ah-fb-refresh)"/>
+<text class="el contl" x="410.0" y="574.0" text-anchor="middle">no</text>
+<rect class="n cont" x="421.0" y="559.0" width="178" height="40" rx="6"/>
+<text class="ft" x="510.0" y="577.0" text-anchor="middle"><tspan x="510.0" dy="0">Pin included (active /</tspan><tspan x="510.0" dy="14">revoked)</tspan></text>
+<rect class="n act" x="221.0" y="632" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="652.5" text-anchor="middle"><tspan x="310.0" dy="0">Drop the pin from the</tspan><tspan x="310.0" dy="15">record: the admin must</tspan><tspan x="310.0" dy="15">paste it</tspan></text>
+<rect class="n act" x="21.0" y="725" width="178" height="93" rx="9"/>
+<text class="nt" x="110.0" y="745.5" text-anchor="middle"><tspan x="110.0" dy="0">Group pending / active /</tspan><tspan x="110.0" dy="15">revoked; health dot:</tspan><tspan x="110.0" dy="15">heartbeat &lt; 60 s ok,</tspan><tspan x="110.0" dy="15">older warn, no session</tspan><tspan x="110.0" dy="15">offline</tspan></text>
+<rect class="n end" x="21.0" y="848" width="178" height="93" rx="46.5"/>
+<text class="nt" x="110.0" y="868.5" text-anchor="middle"><tspan x="110.0" dy="0">Countdowns tick each</tspan><tspan x="110.0" dy="15">second; the one-time</tspan><tspan x="110.0" dy="15">command is cleared on</tspan><tspan x="110.0" dy="15">expiry, Done or leaving</tspan><tspan x="110.0" dy="15">the page</tspan></text>
+</svg></div><ul><li>If fbhub is unreachable, the page shows the hint and a Retry button instead of stale data.</li></ul>
+<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: frontend/src/views/settings/Agents.vue</span> · <span class="mono">fork: frontend/src/utils/agents.ts</span></p></section><section id="states"><h2>Agent record states</h2><p class="trig">Stored in <span class="mono">state.json</span>. Only <b>active</b> keys get sessions; <b>revoked</b> is final and the key can never enroll again.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 760 210" role="img" aria-label="Agent record state machine" style="width:760px;max-width:100%;min-width:560px;margin:0 auto">
+<defs><marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker></defs>
+<rect class="n start" x="10" y="80" width="120" height="44" rx="22"/><text class="nt" x="70" y="99" text-anchor="middle"><tspan x="70">token issued</tspan><tspan x="70" dy="14">(no record yet)</tspan></text>
+<rect class="n act" x="230" y="80" width="120" height="44" rx="9"/><text class="nt" x="290" y="106" text-anchor="middle">pending</text>
+<rect class="n end" x="450" y="80" width="120" height="44" rx="9"/><text class="nt" x="510" y="106" text-anchor="middle">active</text>
+<rect class="n fail" x="630" y="80" width="120" height="44" rx="9"/><text class="ft" x="690" y="106" text-anchor="middle">revoked (final)</text>
+<path class="edge" d="M130 102H228" marker-end="url(#ahs)"/><text class="el" x="179" y="96" text-anchor="middle">redeem ok</text>
+<path class="edge" d="M350 102H448" marker-end="url(#ahs)"/><text class="el" x="399" y="96" text-anchor="middle">Approve(id, pin)</text>
+<path class="edge" d="M570 102H628" marker-end="url(#ahs)"/><text class="el" x="599" y="96" text-anchor="middle">Revoke</text>
+<path class="edge" d="M290 124V170H690V126" marker-end="url(#ahs)"/><text class="el" x="490" y="164" text-anchor="middle">Revoke while pending</text>
+<rect class="n fail" x="230" y="8" width="340" height="34" rx="17"/><text class="ft" x="400" y="29" text-anchor="middle">refused: token burned, no record created</text>
+<path class="edge faile" d="M70 80V25H228" marker-end="url(#ahs)"/><text class="el faill" x="150" y="19" text-anchor="middle">any refusal</text>
+</svg></div></section><section id="invariants"><h2>Security invariants ↔ tests</h2>
+<table><tr><th>Invariant</th><th>How it is enforced</th><th>Test(s)</th></tr><tr><td>The agent can never call the hub</td><td>The agent is the HTTP/2 server on its own connection; its binary has no gRPC client code</td><td class='mono'>hub.rs agent_cannot_call_hub</td></tr><tr><td>Both ends prove key possession</td><td>Custom verifiers call verify_tls13_signature (Ed25519 only)</td><td class='mono'>rejects_cp_cert_without_its_key · rejects_agent_cert_without_its_key (mutation-checked)</td></tr><tr><td>Unknown keys are refused in TLS by default</td><td>admits() opens only while a token is outstanding, and only for unknown keys</td><td class='mono'>closed_window_and_forged_tokens (mutation-checked)</td></tr><tr><td>Tokens are single use</td><td>Burned and persisted before any check; constant-time hash compare</td><td class='mono'>tokens_are_single_use_and_burned_on_failure (mutation-checked), reused_token_is_refused</td></tr><tr><td>Expired / wrong host / wrong source refused</td><td>TTL ≤ 15 min; expected host; pre-TLS source filter keeps the token</td><td class='mono'>expired_token_is_refused · wrong_host_is_refused · wrong_source_is_refused_before_tls_and_keeps_the_token</td></tr><tr><td>A human compares fingerprints</td><td>Approve requires the pin printed on the target</td><td class='mono'>enroll_pending_approve_session_revoke · enrollment_over_the_control_api</td></tr><tr><td>Revoke is immediate and final</td><td>Registry first, then Revoke RPC and close; register re-checks; key deleted, exit 3</td><td class='mono'>binaries_enroll_approve_session_revoke (real processes)</td></tr><tr><td>Self-reported data is never trusted</td><td>Hello ID must equal the TLS key ID; spoofed Hello never spends a token</td><td class='mono'>hub_verifies_hello · hostile_enrollment_attempts</td></tr><tr><td>Only filebrowser reaches the control API</td><td>Kernel peer uid, closed dir, socket 0660, never deletes a non-socket</td><td class='mono'>refuses_uid_not_allowed · bind_refusals · TestRealFbhub (uid not allowed → 502 hint)</td></tr><tr><td>Only a re-authenticated admin changes agents</td><td>withAdmin + currentPassword before fbhub is called (issue, approve, revoke)</td><td class='mono'>TestAgentsAdminOnly · TestAgentsSensitiveActionsNeedPassword</td></tr><tr><td>The UI can&#x27;t skip the fingerprint comparison</td><td>GET /api/agents withholds a pending agent&#x27;s pin; approve needs the pasted one</td><td class='mono'>TestAgentsListWithholdsPendingFingerprint (mutation-checked) · Playwright walkthrough</td></tr><tr><td>No secrets at rest on the hub</td><td>state.json holds pins + token hashes; 0600; validated on load</td><td class='mono'>persists_and_reloads · open_refuses_unsafe_or_corrupt_files</td></tr></table>
+<p class="src">Agent repo: 79 tests (core + agent + hub) incl. 2 binary-to-binary e2e tests; 94.3% line coverage; SonarQube gate OK at e1f9afc. filebrowser side: Go client + handler tests, <span class="mono">TestRealFbhub</span> against the real binaries, vitest helpers, a Playwright walkthrough of the whole lifecycle, and a local Sonar gate on the change.</p></section></main></div>
+<script>(function(){var r=document.documentElement,b=document.getElementById('tt');try{var t=localStorage.getItem('fbflows-theme');if(t)r.setAttribute('data-theme',t)}catch(e){}
+b.onclick=function(){var d=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var n=d==='dark'?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('fbflows-theme',n)}catch(e){}}})();</script>
+</body></html>
