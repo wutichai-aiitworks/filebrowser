@@ -1,4 +1,5 @@
-import { createURL, fetchJSON } from "./utils";
+import { useAuthStore } from "@/stores/auth";
+import { createURL, fetchJSON, StatusError } from "./utils";
 
 const base = "/api/agents";
 
@@ -70,3 +71,68 @@ export const stat = (agentId: string, path: string) =>
  */
 export const downloadURL = (agentId: string, path: string) =>
   createURL(`api/agents/${agentId}/fs/download`, { path });
+
+// ── P3: writes (only on the agent's "rw" roots; there is no delete) ──────
+
+const post = (url: string, body: unknown) =>
+  fetchJSON<AgentEntry>(url, json("POST", body));
+
+export const mkdir = (agentId: string, path: string) =>
+  post(`${fsBase(agentId)}/mkdir`, { path });
+
+export const createFile = (agentId: string, path: string) =>
+  post(`${fsBase(agentId)}/create`, { path });
+
+export const rename = (
+  agentId: string,
+  from: string,
+  to: string,
+  replace = false
+) => post(`${fsBase(agentId)}/rename`, { from, to, replace });
+
+export const chmod = (agentId: string, path: string, mode: number) =>
+  post(`${fsBase(agentId)}/chmod`, { path, mode });
+
+/** The HTTP status of a failed call (0 when unknown). */
+export const statusOf = (e: unknown): number =>
+  e instanceof StatusError ? (e.status ?? 0) : 0;
+
+/**
+ * Streams a file to the agent with upload progress. The agent writes it
+ * atomically and, unless `replace`, refuses an existing file (409).
+ */
+export function upload(
+  agentId: string,
+  path: string,
+  file: File,
+  replace: boolean,
+  onProgress?: (pct: number) => void
+): Promise<AgentEntry> {
+  const url = createURL(`api/agents/${agentId}/fs/upload`, {
+    path,
+    replace: String(replace),
+    mtime: String(file.lastModified || 0),
+  });
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("X-Auth", useAuthStore().jwt);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status === 200) {
+        resolve(JSON.parse(xhr.responseText) as AgentEntry);
+      } else {
+        reject(
+          new StatusError(xhr.responseText || `${xhr.status}`, xhr.status)
+        );
+      }
+    };
+    xhr.onerror = () => reject(new StatusError("000 No connection", 0));
+    xhr.send(file);
+  });
+}

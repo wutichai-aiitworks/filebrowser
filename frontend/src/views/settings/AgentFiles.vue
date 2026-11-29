@@ -11,7 +11,12 @@
           {{ agent.session.hostname }} · {{ agent.session.os }}/{{
             agent.session.arch
           }}
-          · {{ t("agents.readOnly") }}
+          <template v-if="rootPolicy">
+            ·
+            <span class="badge" :class="writable ? 'warn' : 'ok'">{{
+              writable ? t("agents.readWrite") : t("agents.readOnly")
+            }}</span>
+          </template>
         </p>
       </div>
       <button
@@ -54,6 +59,64 @@
           </span>
         </template>
       </nav>
+
+      <div v-if="writable" class="agent-files__toolbar">
+        <button
+          class="button button--flat"
+          type="button"
+          :disabled="busy"
+          @click="pick?.click()"
+        >
+          <i class="material-icons" aria-hidden="true">upload</i
+          >{{ t("agents.upload") }}
+        </button>
+        <input
+          ref="pick"
+          class="sr-only"
+          type="file"
+          multiple
+          :aria-label="t('agents.upload')"
+          @change="uploadPicked"
+        />
+        <button
+          class="button button--flat"
+          type="button"
+          :disabled="busy"
+          @click="startEdit({ kind: 'mkdir', path, value: '' })"
+        >
+          <i class="material-icons" aria-hidden="true">create_new_folder</i
+          >{{ t("agents.newFolder") }}
+        </button>
+        <output v-if="progress" class="small muted">{{ progress }}</output>
+      </div>
+
+      <form
+        v-if="edit"
+        class="agent-files__edit card"
+        @submit.prevent="commitEdit"
+      >
+        <label class="small" for="agent-edit">{{ editLabel }}</label>
+        <input
+          id="agent-edit"
+          ref="editInput"
+          v-model.trim="edit.value"
+          class="input"
+          :inputmode="edit.kind === 'chmod' ? 'numeric' : undefined"
+          autocomplete="off"
+          @keydown.esc="edit = null"
+        />
+        <button class="button" type="submit" :disabled="busy || !editValid">
+          {{ t("buttons.save") }}
+        </button>
+        <button class="button button--flat" type="button" @click="edit = null">
+          {{ t("buttons.cancel") }}
+        </button>
+        <p v-if="edit.value && !editValid" class="agents-bad small">
+          {{
+            edit.kind === "chmod" ? t("agents.badMode") : t("agents.badName")
+          }}
+        </p>
+      </form>
 
       <div class="card">
         <div
@@ -134,7 +197,37 @@
               <td class="agent-files__wide">
                 <code>{{ permString(e.mode, e.kind) }}</code>
               </td>
-              <td class="num">
+              <td class="num agent-files__actions">
+                <button
+                  v-if="writable"
+                  class="action"
+                  type="button"
+                  :title="t('buttons.rename')"
+                  :aria-label="t('buttons.rename') + ' ' + e.name"
+                  @click="
+                    startEdit({ kind: 'rename', path: e.path, value: e.name })
+                  "
+                >
+                  <i class="material-icons" aria-hidden="true"
+                    >drive_file_rename_outline</i
+                  >
+                </button>
+                <button
+                  v-if="writable && rootPolicy?.chmod && e.kind !== 'symlink'"
+                  class="action"
+                  type="button"
+                  :title="t('agents.permissions')"
+                  :aria-label="t('agents.permissions') + ' ' + e.name"
+                  @click="
+                    startEdit({
+                      kind: 'chmod',
+                      path: e.path,
+                      value: (e.mode & 0o777).toString(8).padStart(3, '0'),
+                    })
+                  "
+                >
+                  <i class="material-icons" aria-hidden="true">lock</i>
+                </button>
                 <button
                   v-if="e.kind === 'file'"
                   class="action"
@@ -170,6 +263,10 @@
               <span class="badge" :class="r.mode === 'rw' ? 'warn' : 'ok'">{{
                 r.mode
               }}</span>
+              <span v-if="r.mode === 'rw'" class="small muted">{{
+                t("agents.rootLimits", { max: filesize(r.maxFileBytes) }) +
+                (r.chmod ? " · chmod" : "")
+              }}</span>
             </li>
           </ul>
           <p class="small">
@@ -197,7 +294,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import * as api from "@/api/agents";
@@ -208,13 +305,17 @@ import {
   crumbs,
   parentPath,
   permString,
+  rootName,
   validAgentPath,
+  validEntryName,
+  validMode,
 } from "@/utils/agents";
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const $showError = inject<IToastError>("$showError")!;
+const $showSuccess = inject<IToastSuccess>("$showSuccess")!;
 
 const agentId = computed(() => String(route.params.id || ""));
 const path = computed(() => {
@@ -227,6 +328,43 @@ const listing = ref<AgentListing | null>(null);
 const notice = ref("");
 const loading = ref(false);
 const policy = computed(() => agent.value?.session?.policy ?? null);
+/** The current root's reported policy; writes are offered only on "rw". */
+const rootPolicy = computed(
+  () => policy.value?.roots.find((r) => r.name === rootName(path.value)) ?? null
+);
+const writable = computed(() => rootPolicy.value?.mode === "rw");
+const busy = ref(false);
+const progress = ref("");
+const pick = ref<HTMLInputElement | null>(null);
+
+interface Edit {
+  kind: "mkdir" | "rename" | "chmod";
+  /** The directory (mkdir) or the entry (rename, chmod). */
+  path: string;
+  value: string;
+}
+const edit = ref<Edit | null>(null);
+const editInput = ref<HTMLInputElement | null>(null);
+const editLabel = computed(() => {
+  const e = edit.value;
+  if (!e) return "";
+  if (e.kind === "mkdir") return t("agents.newFolderName");
+  if (e.kind === "rename")
+    return t("agents.renameTo", { name: e.path.split("/").pop() });
+  return t("agents.modeFor", { name: e.path.split("/").pop() });
+});
+const editValid = computed(() => {
+  const e = edit.value;
+  if (!e) return false;
+  return e.kind === "chmod" ? validMode(e.value) : validEntryName(e.value);
+});
+
+const startEdit = async (e: Edit) => {
+  edit.value = e;
+  await nextTick();
+  editInput.value?.focus();
+  editInput.value?.select();
+};
 
 const icon = (e: AgentEntry) =>
   ({ dir: "folder", symlink: "link", file: "insert_drive_file" })[
@@ -296,6 +434,72 @@ const open = async (e: AgentEntry) => {
     else $showError(t("agents.special"));
   } catch (err) {
     $showError(errorMessage(err));
+  }
+};
+
+const join = (dir: string, name: string) =>
+  dir === "/" ? "/" + name : `${dir}/${name}`;
+
+const commitEdit = async () => {
+  const e = edit.value;
+  if (!e || !editValid.value) return;
+  busy.value = true;
+  try {
+    if (e.kind === "mkdir") {
+      await api.mkdir(agentId.value, join(e.path, e.value));
+    } else if (e.kind === "rename") {
+      const to = join(parentPath(e.path), e.value);
+      if (to !== e.path) await api.rename(agentId.value, e.path, to);
+    } else {
+      await api.chmod(agentId.value, e.path, Number.parseInt(e.value, 8));
+    }
+    edit.value = null;
+    await load();
+  } catch (err) {
+    $showError(errorMessage(err));
+  } finally {
+    busy.value = false;
+  }
+};
+
+/**
+ * Uploads each picked file into the current directory. An existing file
+ * is replaced only after the admin confirms; the agent refuses otherwise.
+ */
+const uploadPicked = async (ev: Event) => {
+  const input = ev.target as HTMLInputElement;
+  const picked = Array.from(input.files ?? []);
+  input.value = "";
+  if (!picked.length) return;
+  busy.value = true;
+  let done = 0;
+  try {
+    for (const f of picked) {
+      if (!validEntryName(f.name)) {
+        $showError(t("agents.badName") + `: ${f.name}`);
+        continue;
+      }
+      const target = join(path.value, f.name);
+      const onProgress = (pct: number) => {
+        progress.value = t("agents.uploading", { name: f.name, pct });
+      };
+      try {
+        await api.upload(agentId.value, target, f, false, onProgress);
+      } catch (err) {
+        if (api.statusOf(err) !== 409) throw err;
+        if (!window.confirm(t("agents.replaceConfirm", { name: f.name })))
+          continue;
+        await api.upload(agentId.value, target, f, true, onProgress);
+      }
+      done++;
+    }
+    if (done) $showSuccess(t("agents.uploaded", { n: done }));
+  } catch (err) {
+    $showError(errorMessage(err));
+  } finally {
+    progress.value = "";
+    busy.value = false;
+    await load();
   }
 };
 
@@ -374,6 +578,31 @@ button.agent-files__name:hover span {
 }
 .agent-files__note {
   margin: 0.75rem 1.25rem 0;
+}
+.agent-files__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+.agent-files__edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.agent-files__edit .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.agent-files__edit p {
+  flex-basis: 100%;
+}
+.agent-files__actions {
+  white-space: nowrap;
 }
 .agent-files__policy {
   margin-top: 1rem;

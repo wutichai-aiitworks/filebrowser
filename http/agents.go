@@ -71,6 +71,12 @@ func (a *agentsAPI) register(api *mux.Router, monkey func(handleFunc, string) ht
 	r.Handle("/{id:[a-z2-7]{26}}/fs", monkey(a.admin(a.fsList), "")).Methods("GET")
 	r.Handle("/{id:[a-z2-7]{26}}/fs/stat", monkey(a.admin(a.fsStat), "")).Methods("GET")
 	r.Handle("/{id:[a-z2-7]{26}}/fs/download", monkey(a.admin(a.fsDownload), "")).Methods("GET")
+	// P3: writes on the agent's "rw" roots (agents_write.go). No delete.
+	r.Handle("/{id:[a-z2-7]{26}}/fs/upload", monkey(a.adminStream(a.fsUpload), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/mkdir", monkey(a.admin(a.fsMkdir), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/create", monkey(a.admin(a.fsCreate), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/rename", monkey(a.admin(a.fsRename), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/chmod", monkey(a.admin(a.fsChmod), "")).Methods("POST")
 }
 
 // admin wraps fn with the admin check, a body cap and no-store caching
@@ -296,6 +302,10 @@ func (a *agentsAPI) hubError(w http.ResponseWriter, err error) (int, error) {
 			st = http.StatusBadGateway
 		case agents.KindDenied:
 			st = http.StatusForbidden
+		case agents.KindExists:
+			st = http.StatusConflict
+		case agents.KindTooLarge:
+			st = http.StatusRequestEntityTooLarge
 		}
 	}
 	return writeError(w, st, errors.New(hubMessage(err)))

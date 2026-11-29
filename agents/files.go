@@ -116,7 +116,10 @@ type Listing struct {
 type PolicyRoot struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
-	Mode string `json:"mode"`
+	// Mode is "ro" or "rw"; only "rw" roots accept writes.
+	Mode         string `json:"mode"`
+	Chmod        bool   `json:"chmod"`
+	MaxFileBytes uint64 `json:"maxFileBytes"`
 }
 
 // Policy is the agent's effective local policy (display only).
@@ -138,7 +141,10 @@ func policyOf(p *hubpb.Policy) *Policy {
 		RPCTimeoutSecs: p.GetRpcTimeoutSecs(), DenyGlobs: p.GetDenyGlobs(),
 	}
 	for _, r := range p.GetRoots() {
-		out.Roots = append(out.Roots, PolicyRoot{Name: r.GetName(), Path: r.GetPath(), Mode: r.GetMode()})
+		out.Roots = append(out.Roots, PolicyRoot{
+			Name: r.GetName(), Path: r.GetPath(), Mode: r.GetMode(),
+			Chmod: r.GetChmod(), MaxFileBytes: r.GetMaxFileBytes(),
+		})
 	}
 	return out
 }
@@ -384,11 +390,12 @@ func (r *Reader) Read(p []byte) (int, error) {
 			return 0, io.EOF
 		}
 		m, err := r.stream.Recv()
-		if errors.Is(err, io.EOF) {
+		switch {
+		case errors.Is(err, io.EOF):
 			err = &Error{Kind: KindIntegrity, Msg: "agent stream ended without a trailer"}
-		} else if err != nil {
+		case err != nil:
 			err = classify(err)
-		} else {
+		default:
 			err = r.accept(m)
 		}
 		if err != nil {

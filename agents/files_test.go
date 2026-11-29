@@ -24,6 +24,7 @@ type fileHub struct {
 	hubpb.UnimplementedHubServer
 	lie  string
 	user string
+	put  string
 }
 
 func info(name string, kind hubpb.FileKind, size uint64) *hubpb.FileInfo {
@@ -292,14 +293,39 @@ func TestTreeReads(t *testing.T) {
 	}
 }
 
-func TestTreeRefusesWritesAndMapsErrors(t *testing.T) {
-	tr := NewTree(context.Background(), serveFiles(t, &fileHub{}), "a")
-	for _, err := range []error{
-		tr.Put("/r/x", strings.NewReader(""), -1, false, time.Time{}), tr.CreateExcl("/r/x"), tr.MkdirAll("/r/x"),
-		tr.Rename("/r/a", "/r/b", false), tr.Remove("/r/x"), tr.RemoveDir("/r/x"), tr.Chmod("/r/x", 0o600),
-	} {
-		if !errors.Is(err, ErrReadOnly) {
-			t.Fatalf("write allowed: %v", err)
+func TestTreeWritesAndMapsErrors(t *testing.T) {
+	f := &fileHub{}
+	tr := NewTree(context.Background(), serveFiles(t, f), "a")
+	if err := tr.Put("/r/x", strings.NewReader("data"), -1, false, time.UnixMilli(5000)); err != nil {
+		t.Fatal(err)
+	}
+	if f.put != "/r/x:false:0:5000=data" {
+		t.Fatalf("put reached the hub as %q", f.put)
+	}
+	for _, err := range []error{tr.CreateExcl("/r/x"), tr.MkdirAll("/r/x"), tr.Rename("/r/a", "/r/x", true), tr.Chmod("/r/x", 0o600)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, err := range []error{tr.Remove("/r/x"), tr.RemoveDir("/r/x")} {
+		if !errors.Is(err, ErrNoDelete) {
+			t.Fatalf("delete allowed: %v", err)
+		}
+	}
+	exists := NewTree(context.Background(), serveFiles(t, &fileHub{lie: "exists"}), "a")
+	if err := exists.Put("/r/x", strings.NewReader("d"), -1, false, time.Time{}); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("exists mapping: %v", err)
+	}
+	if err := exists.Rename("/r/a", "/r/x", false); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("rename exists mapping: %v", err)
+	}
+	big := NewTree(context.Background(), serveFiles(t, &fileHub{lie: "too-large"}), "a")
+	if err := big.Put("/r/x", strings.NewReader("d"), -1, false, time.Time{}); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("too-large mapping: %v", err)
+	}
+	for _, err := range []error{tr.Put("/r/../x", strings.NewReader(""), -1, false, time.Time{}), tr.CreateExcl("r"), tr.MkdirAll("/r//x"), tr.Rename("/r/a", "/r/../b", false), tr.Rename("x", "/r/b", false), tr.Chmod("/r/./x", 0o600)} {
+		if kindOfErr(err) != KindInvalid {
+			t.Fatalf("bad path reached the hub: %v", err)
 		}
 	}
 	for _, bad := range []string{"/r/../x", "r"} {

@@ -502,7 +502,7 @@
     "expectedHostHint": "If set, enrollment is refused unless the server reports this hostname. It guards against running the command on the wrong server.",
     "ttl": "Valid for",
     "issue": "Create command",
-    "badName": "Use 1–64 letters, digits, dots, dashes or underscores.",
+    "badName": "Not a valid name: no '/', not '.' or '..', no control characters, at most 255 bytes.",
     "badHost": "Use letters, digits, dots and dashes only.",
     "issuedTitle": "Enroll “{name}”",
     "shownOnce": "This command contains a one-time secret and is shown only once. It stops working after one attempt or when the timer runs out.",
@@ -585,6 +585,18 @@
     "offlineBrowse": "This agent is offline. Files are reachable only while it is connected.",
     "notAFile": "Not a regular file.",
     "allRoots": "All roots",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "readWrite": "read & write",
+    "upload": "Upload",
+    "newFolder": "New folder",
+    "newFolderName": "New folder name",
+    "renameTo": "Rename {name} to",
+    "modeFor": "Permissions for {name} (octal, e.g. 644)",
+    "permissions": "Permissions",
+    "badMode": "Use three octal digits, 000-777.",
+    "uploading": "Uploading {name}… {pct}%",
+    "uploaded": "Uploaded {n} file(s).",
+    "replaceConfirm": "\"{name}\" already exists on the agent. Replace it?",
+    "rootLimits": "writable · files up to {max}"
   }
 }

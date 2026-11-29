@@ -3,14 +3,15 @@ package agents
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"time"
 )
 
-// ErrReadOnly is returned by every write method of a [Tree]: P2 agents
-// serve reads only, and v1 has no delete at all.
-var ErrReadOnly = errors.New("agents: this agent tree is read-only")
+// ErrNoDelete is returned by Remove and RemoveDir: v1 has no delete on
+// agents at all (no RPC exists for it).
+var ErrNoDelete = errors.New("agents: delete is not available on agents")
 
 // Tree adapts one agent to the method set of remote.Tree (the remote file
 // manager's backend interface: RealPath, Stat, Lstat, ReadDir, Open, Put,
@@ -116,13 +117,78 @@ func (t *Tree) Open(p string) (io.ReadCloser, error) {
 	return r, nil
 }
 
-func (t *Tree) Put(string, io.Reader, int64, bool, time.Time) error { return ErrReadOnly }
-func (t *Tree) CreateExcl(string) error                             { return ErrReadOnly }
-func (t *Tree) MkdirAll(string) error                               { return ErrReadOnly }
-func (t *Tree) Rename(string, string, bool) error                   { return ErrReadOnly }
-func (t *Tree) Remove(string) error                                 { return ErrReadOnly }
-func (t *Tree) RemoveDir(string) error                              { return ErrReadOnly }
-func (t *Tree) Chmod(string, os.FileMode) error                     { return ErrReadOnly }
+// Put streams r to p. limit < 0 means the root's own cap; exceeding a
+// limit fails with ErrTooLarge and leaves nothing behind.
+func (t *Tree) Put(p string, r io.Reader, limit int64, replace bool, mtime time.Time) error {
+	if err := t.check(p); err != nil {
+		return err
+	}
+	_, err := t.hub.Put(t.ctx, t.agentID, p, r, limit, replace, mtime)
+	return mapWrite(err)
+}
+
+// CreateExcl creates an empty file, failing with os.ErrExist if p exists.
+func (t *Tree) CreateExcl(p string) error {
+	if err := t.check(p); err != nil {
+		return err
+	}
+	_, err := t.hub.CreateExcl(t.ctx, t.agentID, p)
+	return mapWrite(err)
+}
+
+func (t *Tree) MkdirAll(p string) error {
+	if err := t.check(p); err != nil {
+		return err
+	}
+	_, err := t.hub.MkdirAll(t.ctx, t.agentID, p)
+	return mapWrite(err)
+}
+
+// Rename moves from to within one root; without replace an existing
+// target fails with os.ErrExist.
+func (t *Tree) Rename(from, to string, replace bool) error {
+	if err := t.check(from); err != nil {
+		return err
+	}
+	if err := t.check(to); err != nil {
+		return err
+	}
+	_, err := t.hub.Rename(t.ctx, t.agentID, from, to, replace)
+	return mapWrite(err)
+}
+
+func (t *Tree) Remove(string) error    { return ErrNoDelete }
+func (t *Tree) RemoveDir(string) error { return ErrNoDelete }
+
+// Chmod sets permission bits (0-0777) where the root allows it.
+func (t *Tree) Chmod(p string, mode os.FileMode) error {
+	if err := t.check(p); err != nil {
+		return err
+	}
+	_, err := t.hub.Chmod(t.ctx, t.agentID, p, uint32(mode.Perm()))
+	return mapWrite(err)
+}
+
+// existsError keeps the hub message while matching os.ErrExist.
+type existsError struct{ e *Error }
+
+func (x existsError) Error() string   { return x.e.Msg }
+func (x existsError) Unwrap() []error { return []error{x.e, os.ErrExist} }
+
+func mapWrite(err error) error {
+	if err == nil {
+		return nil
+	}
+	if e, ok := AsError(err); ok {
+		switch e.Kind {
+		case KindExists:
+			return existsError{e}
+		case KindTooLarge:
+			return fmt.Errorf("%w: %s", ErrTooLarge, e.Msg)
+		}
+	}
+	return notExist(err)
+}
 
 // notExistError keeps the hub message while matching os.ErrNotExist, which
 // the remote FS layer tests with errors.Is.

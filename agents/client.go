@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -55,6 +56,8 @@ const (
 	KindUnavailable      // fbhub unreachable, not serving agents yet, or agent offline
 	KindDenied           // refused by the agent's local policy
 	KindIntegrity        // an agent answer failed validation (fbhub or here)
+	KindExists           // the target exists (put/create/rename without replace)
+	KindTooLarge         // over the upload size limit
 )
 
 // Error is a hub failure with a message that is safe to show an admin.
@@ -81,8 +84,12 @@ func classify(err error) error {
 		return &Error{Kind: KindInvalid, Msg: st.Message()}
 	case codes.NotFound:
 		return &Error{Kind: KindNotFound, Msg: st.Message()}
-	case codes.AlreadyExists, codes.FailedPrecondition:
+	case codes.AlreadyExists:
+		return &Error{Kind: KindExists, Msg: st.Message()}
+	case codes.FailedPrecondition:
 		return &Error{Kind: KindConflict, Msg: st.Message()}
+	case codes.OutOfRange:
+		return &Error{Kind: KindTooLarge, Msg: st.Message()}
 	case codes.ResourceExhausted:
 		return &Error{Kind: KindExhausted, Msg: st.Message()}
 	case codes.PermissionDenied:
@@ -202,6 +209,12 @@ type Hub interface {
 	RealPath(ctx context.Context, agentID, p string) (string, error)
 	ReadDir(ctx context.Context, agentID, p string) (*Listing, error)
 	Open(ctx context.Context, agentID, p string, offset, limit int64) (FileStream, error)
+	// P3 writes (see write.go). There is no delete.
+	Put(ctx context.Context, agentID, p string, r io.Reader, limit int64, replace bool, mtime time.Time) (*FileInfo, error)
+	CreateExcl(ctx context.Context, agentID, p string) (*FileInfo, error)
+	MkdirAll(ctx context.Context, agentID, p string) (*FileInfo, error)
+	Rename(ctx context.Context, agentID, from, to string, replace bool) (*FileInfo, error)
+	Chmod(ctx context.Context, agentID, p string, mode uint32) (*FileInfo, error)
 	Close() error
 }
 

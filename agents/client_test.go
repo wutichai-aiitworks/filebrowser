@@ -197,7 +197,8 @@ func TestClientMapsErrors(t *testing.T) {
 	}{
 		{codes.InvalidArgument, "name must be 1-64", KindInvalid, "name must be 1-64"},
 		{codes.NotFound, "no agent x", KindNotFound, "no agent x"},
-		{codes.AlreadyExists, "name taken", KindConflict, "name taken"},
+		{codes.AlreadyExists, "name taken", KindExists, "name taken"},
+		{codes.OutOfRange, "too big", KindTooLarge, "too big"},
 		{codes.FailedPrecondition, "fingerprint does not match", KindConflict, "fingerprint does not match"},
 		{codes.ResourceExhausted, "too many tokens", KindExhausted, "too many tokens"},
 		{codes.Unavailable, "the agent listener is not serving yet", KindUnavailable, "the agent listener is not serving yet"},

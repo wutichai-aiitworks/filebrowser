@@ -11,9 +11,12 @@ import {
   normalizePin,
   parentPath,
   permString,
+  rootName,
   validAgentName,
   validAgentPath,
+  validEntryName,
   validExpectedHost,
+  validMode,
 } from "../agents";
 
 const PIN = "sha256:" + "A".repeat(40) + "b+/";
@@ -182,5 +185,38 @@ describe("browsing helpers", () => {
     expect(bandwidth(50 * 1024 * 1024)).toBe("50 MiB/s");
     expect(bandwidth(1536)).toBe("1.5 KiB/s");
     expect(bandwidth(10)).toBe("10 B/s");
+  });
+});
+
+describe("write helpers", () => {
+  it("finds the root of a path", () => {
+    expect(rootName("/")).toBe("");
+    expect(rootName("/up")).toBe("up");
+    expect(rootName("/up/a/b")).toBe("up");
+  });
+
+  it("accepts only names the agent accepts", () => {
+    for (const ok of ["a.txt", "a b", ".hidden", "ç", "a".repeat(255)]) {
+      expect(validEntryName(ok)).toBe(true);
+    }
+    for (const bad of [
+      "",
+      ".",
+      "..",
+      "a/b",
+      "a\nb",
+      "\u0000",
+      "a".repeat(256),
+      "é".repeat(128),
+    ]) {
+      expect(validEntryName(bad)).toBe(false);
+    }
+  });
+
+  it("accepts only plain permission bits", () => {
+    for (const ok of ["644", "000", "777", "750"])
+      expect(validMode(ok)).toBe(true);
+    for (const bad of ["", "64", "4755", "888", "rwx", "0o644"])
+      expect(validMode(bad)).toBe(false);
   });
 });

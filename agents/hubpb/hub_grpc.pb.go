@@ -40,6 +40,11 @@ const (
 	Hub_RealPath_FullMethodName        = "/fbhub.v1.Hub/RealPath"
 	Hub_ReadDir_FullMethodName         = "/fbhub.v1.Hub/ReadDir"
 	Hub_Open_FullMethodName            = "/fbhub.v1.Hub/Open"
+	Hub_Put_FullMethodName             = "/fbhub.v1.Hub/Put"
+	Hub_CreateExcl_FullMethodName      = "/fbhub.v1.Hub/CreateExcl"
+	Hub_MkdirAll_FullMethodName        = "/fbhub.v1.Hub/MkdirAll"
+	Hub_Rename_FullMethodName          = "/fbhub.v1.Hub/Rename"
+	Hub_Chmod_FullMethodName           = "/fbhub.v1.Hub/Chmod"
 )
 
 // HubClient is the client API for Hub service.
@@ -88,6 +93,15 @@ type HubClient interface {
 	// SHA-256 fbhub has already verified; a mismatch ends the stream with
 	// DATA_LOSS instead.
 	Open(ctx context.Context, in *OpenFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OpenChunk], error)
+	// Put: `header` (with agent_id), `data` chunks of at most 256 KiB, then
+	// `trailer` with the byte count and SHA-256. fbhub recomputes both and
+	// forwards the trailer only if they match (DATA_LOSS otherwise), so the
+	// agent discards the upload.
+	Put(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[PutFileMsg, FileInfo], error)
+	CreateExcl(ctx context.Context, in *FileRequest, opts ...grpc.CallOption) (*FileInfo, error)
+	MkdirAll(ctx context.Context, in *FileRequest, opts ...grpc.CallOption) (*FileInfo, error)
+	Rename(ctx context.Context, in *RenameFileRequest, opts ...grpc.CallOption) (*FileInfo, error)
+	Chmod(ctx context.Context, in *ChmodFileRequest, opts ...grpc.CallOption) (*FileInfo, error)
 }
 
 type hubClient struct {
@@ -246,6 +260,59 @@ func (c *hubClient) Open(ctx context.Context, in *OpenFileRequest, opts ...grpc.
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Hub_OpenClient = grpc.ServerStreamingClient[OpenChunk]
 
+func (c *hubClient) Put(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[PutFileMsg, FileInfo], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Hub_ServiceDesc.Streams[2], Hub_Put_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[PutFileMsg, FileInfo]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Hub_PutClient = grpc.ClientStreamingClient[PutFileMsg, FileInfo]
+
+func (c *hubClient) CreateExcl(ctx context.Context, in *FileRequest, opts ...grpc.CallOption) (*FileInfo, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileInfo)
+	err := c.cc.Invoke(ctx, Hub_CreateExcl_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) MkdirAll(ctx context.Context, in *FileRequest, opts ...grpc.CallOption) (*FileInfo, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileInfo)
+	err := c.cc.Invoke(ctx, Hub_MkdirAll_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) Rename(ctx context.Context, in *RenameFileRequest, opts ...grpc.CallOption) (*FileInfo, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileInfo)
+	err := c.cc.Invoke(ctx, Hub_Rename_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) Chmod(ctx context.Context, in *ChmodFileRequest, opts ...grpc.CallOption) (*FileInfo, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FileInfo)
+	err := c.cc.Invoke(ctx, Hub_Chmod_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HubServer is the server API for Hub service.
 // All implementations must embed UnimplementedHubServer
 // for forward compatibility.
@@ -292,6 +359,15 @@ type HubServer interface {
 	// SHA-256 fbhub has already verified; a mismatch ends the stream with
 	// DATA_LOSS instead.
 	Open(*OpenFileRequest, grpc.ServerStreamingServer[OpenChunk]) error
+	// Put: `header` (with agent_id), `data` chunks of at most 256 KiB, then
+	// `trailer` with the byte count and SHA-256. fbhub recomputes both and
+	// forwards the trailer only if they match (DATA_LOSS otherwise), so the
+	// agent discards the upload.
+	Put(grpc.ClientStreamingServer[PutFileMsg, FileInfo]) error
+	CreateExcl(context.Context, *FileRequest) (*FileInfo, error)
+	MkdirAll(context.Context, *FileRequest) (*FileInfo, error)
+	Rename(context.Context, *RenameFileRequest) (*FileInfo, error)
+	Chmod(context.Context, *ChmodFileRequest) (*FileInfo, error)
 	mustEmbedUnimplementedHubServer()
 }
 
@@ -340,6 +416,21 @@ func (UnimplementedHubServer) ReadDir(*FileRequest, grpc.ServerStreamingServer[D
 }
 func (UnimplementedHubServer) Open(*OpenFileRequest, grpc.ServerStreamingServer[OpenChunk]) error {
 	return status.Error(codes.Unimplemented, "method Open not implemented")
+}
+func (UnimplementedHubServer) Put(grpc.ClientStreamingServer[PutFileMsg, FileInfo]) error {
+	return status.Error(codes.Unimplemented, "method Put not implemented")
+}
+func (UnimplementedHubServer) CreateExcl(context.Context, *FileRequest) (*FileInfo, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateExcl not implemented")
+}
+func (UnimplementedHubServer) MkdirAll(context.Context, *FileRequest) (*FileInfo, error) {
+	return nil, status.Error(codes.Unimplemented, "method MkdirAll not implemented")
+}
+func (UnimplementedHubServer) Rename(context.Context, *RenameFileRequest) (*FileInfo, error) {
+	return nil, status.Error(codes.Unimplemented, "method Rename not implemented")
+}
+func (UnimplementedHubServer) Chmod(context.Context, *ChmodFileRequest) (*FileInfo, error) {
+	return nil, status.Error(codes.Unimplemented, "method Chmod not implemented")
 }
 func (UnimplementedHubServer) mustEmbedUnimplementedHubServer() {}
 func (UnimplementedHubServer) testEmbeddedByValue()             {}
@@ -582,6 +673,85 @@ func _Hub_Open_Handler(srv interface{}, stream grpc.ServerStream) error {
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Hub_OpenServer = grpc.ServerStreamingServer[OpenChunk]
 
+func _Hub_Put_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(HubServer).Put(&grpc.GenericServerStream[PutFileMsg, FileInfo]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Hub_PutServer = grpc.ClientStreamingServer[PutFileMsg, FileInfo]
+
+func _Hub_CreateExcl_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).CreateExcl(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_CreateExcl_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).CreateExcl(ctx, req.(*FileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_MkdirAll_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).MkdirAll(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_MkdirAll_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).MkdirAll(ctx, req.(*FileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_Rename_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenameFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).Rename(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_Rename_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).Rename(ctx, req.(*RenameFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_Chmod_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChmodFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).Chmod(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_Chmod_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).Chmod(ctx, req.(*ChmodFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Hub_ServiceDesc is the grpc.ServiceDesc for Hub service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -633,6 +803,22 @@ var Hub_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "RealPath",
 			Handler:    _Hub_RealPath_Handler,
 		},
+		{
+			MethodName: "CreateExcl",
+			Handler:    _Hub_CreateExcl_Handler,
+		},
+		{
+			MethodName: "MkdirAll",
+			Handler:    _Hub_MkdirAll_Handler,
+		},
+		{
+			MethodName: "Rename",
+			Handler:    _Hub_Rename_Handler,
+		},
+		{
+			MethodName: "Chmod",
+			Handler:    _Hub_Chmod_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -644,6 +830,11 @@ var Hub_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "Open",
 			Handler:       _Hub_Open_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "Put",
+			Handler:       _Hub_Put_Handler,
+			ClientStreams: true,
 		},
 	},
 	Metadata: "hub/v1/hub.proto",

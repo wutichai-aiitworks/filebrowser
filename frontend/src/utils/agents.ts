@@ -143,3 +143,25 @@ export function bandwidth(bps: number): string {
   }
   return `${Number.isInteger(v) ? v : v.toFixed(1)} ${units[u]}/s`;
 }
+
+// ── P3: writes ─────────────────────────────────────────────────────────
+
+/** The root name of an agent path ("" for "/"). */
+export function rootName(path: string): string {
+  return path.split("/")[1] ?? "";
+}
+
+/**
+ * A single file or folder name the agent will accept: not empty, "." or
+ * "..", no "/" or control characters, at most 255 bytes of UTF-8.
+ */
+export function validEntryName(n: string): boolean {
+  if (!n || n === "." || n === ".." || n.includes("/")) return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(n)) return false;
+  return new TextEncoder().encode(n).length <= 255;
+}
+
+/** Three octal digits, 000-777 (no setuid, setgid or sticky bits). */
+export function validMode(m: string): boolean {
+  return /^[0-7]{3}$/.test(m);
+}

@@ -469,6 +469,8 @@ type RootInfo struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Mode          string                 `protobuf:"bytes,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	Chmod         bool                   `protobuf:"varint,4,opt,name=chmod,proto3" json:"chmod,omitempty"`
+	MaxFileBytes  uint64                 `protobuf:"varint,5,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -522,6 +524,20 @@ func (x *RootInfo) GetMode() string {
 		return x.Mode
 	}
 	return ""
+}
+
+func (x *RootInfo) GetChmod() bool {
+	if x != nil {
+		return x.Chmod
+	}
+	return false
+}
+
+func (x *RootInfo) GetMaxFileBytes() uint64 {
+	if x != nil {
+		return x.MaxFileBytes
+	}
+	return 0
 }
 
 type ListAgentsResponse struct {
@@ -1805,6 +1821,361 @@ func (x *OpenTrailer) GetSha256() []byte {
 	return nil
 }
 
+type PutFileHeader struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	AgentId string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Path    string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Replace bool                   `protobuf:"varint,3,opt,name=replace,proto3" json:"replace,omitempty"`
+	// 0 means the root's max_file_bytes.
+	Limit         uint64 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	MtimeUnixMs   int64  `protobuf:"varint,5,opt,name=mtime_unix_ms,json=mtimeUnixMs,proto3" json:"mtime_unix_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutFileHeader) Reset() {
+	*x = PutFileHeader{}
+	mi := &file_hub_v1_hub_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutFileHeader) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutFileHeader) ProtoMessage() {}
+
+func (x *PutFileHeader) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutFileHeader.ProtoReflect.Descriptor instead.
+func (*PutFileHeader) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *PutFileHeader) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *PutFileHeader) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *PutFileHeader) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
+}
+
+func (x *PutFileHeader) GetLimit() uint64 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *PutFileHeader) GetMtimeUnixMs() int64 {
+	if x != nil {
+		return x.MtimeUnixMs
+	}
+	return 0
+}
+
+type PutFileTrailer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bytes         uint64                 `protobuf:"varint,1,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Sha256        []byte                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutFileTrailer) Reset() {
+	*x = PutFileTrailer{}
+	mi := &file_hub_v1_hub_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutFileTrailer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutFileTrailer) ProtoMessage() {}
+
+func (x *PutFileTrailer) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutFileTrailer.ProtoReflect.Descriptor instead.
+func (*PutFileTrailer) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *PutFileTrailer) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *PutFileTrailer) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+type PutFileMsg struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Part:
+	//
+	//	*PutFileMsg_Header
+	//	*PutFileMsg_Data
+	//	*PutFileMsg_Trailer
+	Part          isPutFileMsg_Part `protobuf_oneof:"part"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutFileMsg) Reset() {
+	*x = PutFileMsg{}
+	mi := &file_hub_v1_hub_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutFileMsg) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutFileMsg) ProtoMessage() {}
+
+func (x *PutFileMsg) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutFileMsg.ProtoReflect.Descriptor instead.
+func (*PutFileMsg) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *PutFileMsg) GetPart() isPutFileMsg_Part {
+	if x != nil {
+		return x.Part
+	}
+	return nil
+}
+
+func (x *PutFileMsg) GetHeader() *PutFileHeader {
+	if x != nil {
+		if x, ok := x.Part.(*PutFileMsg_Header); ok {
+			return x.Header
+		}
+	}
+	return nil
+}
+
+func (x *PutFileMsg) GetData() []byte {
+	if x != nil {
+		if x, ok := x.Part.(*PutFileMsg_Data); ok {
+			return x.Data
+		}
+	}
+	return nil
+}
+
+func (x *PutFileMsg) GetTrailer() *PutFileTrailer {
+	if x != nil {
+		if x, ok := x.Part.(*PutFileMsg_Trailer); ok {
+			return x.Trailer
+		}
+	}
+	return nil
+}
+
+type isPutFileMsg_Part interface {
+	isPutFileMsg_Part()
+}
+
+type PutFileMsg_Header struct {
+	Header *PutFileHeader `protobuf:"bytes,1,opt,name=header,proto3,oneof"`
+}
+
+type PutFileMsg_Data struct {
+	Data []byte `protobuf:"bytes,2,opt,name=data,proto3,oneof"`
+}
+
+type PutFileMsg_Trailer struct {
+	Trailer *PutFileTrailer `protobuf:"bytes,3,opt,name=trailer,proto3,oneof"`
+}
+
+func (*PutFileMsg_Header) isPutFileMsg_Part() {}
+
+func (*PutFileMsg_Data) isPutFileMsg_Part() {}
+
+func (*PutFileMsg_Trailer) isPutFileMsg_Part() {}
+
+type RenameFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	From          string                 `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To            string                 `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	Replace       bool                   `protobuf:"varint,4,opt,name=replace,proto3" json:"replace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenameFileRequest) Reset() {
+	*x = RenameFileRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenameFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenameFileRequest) ProtoMessage() {}
+
+func (x *RenameFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenameFileRequest.ProtoReflect.Descriptor instead.
+func (*RenameFileRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *RenameFileRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *RenameFileRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *RenameFileRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *RenameFileRequest) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
+}
+
+type ChmodFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Mode          uint32                 `protobuf:"varint,3,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChmodFileRequest) Reset() {
+	*x = ChmodFileRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChmodFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChmodFileRequest) ProtoMessage() {}
+
+func (x *ChmodFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChmodFileRequest.ProtoReflect.Descriptor instead.
+func (*ChmodFileRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ChmodFileRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *ChmodFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ChmodFileRequest) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
 var File_hub_v1_hub_proto protoreflect.FileDescriptor
 
 const file_hub_v1_hub_proto_rawDesc = "" +
@@ -1836,11 +2207,13 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x11max_bandwidth_bps\x18\x03 \x01(\x04R\x0fmaxBandwidthBps\x12(\n" +
 	"\x10rpc_timeout_secs\x18\x04 \x01(\rR\x0erpcTimeoutSecs\x12\x1d\n" +
 	"\n" +
-	"deny_globs\x18\x05 \x03(\tR\tdenyGlobs\"F\n" +
+	"deny_globs\x18\x05 \x03(\tR\tdenyGlobs\"\x82\x01\n" +
 	"\bRootInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
-	"\x04mode\x18\x03 \x01(\tR\x04mode\"A\n" +
+	"\x04mode\x18\x03 \x01(\tR\x04mode\x12\x14\n" +
+	"\x05chmod\x18\x04 \x01(\bR\x05chmod\x12$\n" +
+	"\x0emax_file_bytes\x18\x05 \x01(\x04R\fmaxFileBytes\"A\n" +
 	"\x12ListAgentsResponse\x12+\n" +
 	"\x06agents\x18\x01 \x03(\v2\x13.fbhub.v1.AgentInfoR\x06agents\".\n" +
 	"\x11DisconnectRequest\x12\x19\n" +
@@ -1922,7 +2295,31 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x04part\";\n" +
 	"\vOpenTrailer\x12\x14\n" +
 	"\x05bytes\x18\x01 \x01(\x04R\x05bytes\x12\x16\n" +
-	"\x06sha256\x18\x02 \x01(\fR\x06sha256*s\n" +
+	"\x06sha256\x18\x02 \x01(\fR\x06sha256\"\x92\x01\n" +
+	"\rPutFileHeader\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x18\n" +
+	"\areplace\x18\x03 \x01(\bR\areplace\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x04R\x05limit\x12\"\n" +
+	"\rmtime_unix_ms\x18\x05 \x01(\x03R\vmtimeUnixMs\">\n" +
+	"\x0ePutFileTrailer\x12\x14\n" +
+	"\x05bytes\x18\x01 \x01(\x04R\x05bytes\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\fR\x06sha256\"\x93\x01\n" +
+	"\n" +
+	"PutFileMsg\x121\n" +
+	"\x06header\x18\x01 \x01(\v2\x17.fbhub.v1.PutFileHeaderH\x00R\x06header\x12\x14\n" +
+	"\x04data\x18\x02 \x01(\fH\x00R\x04data\x124\n" +
+	"\atrailer\x18\x03 \x01(\v2\x18.fbhub.v1.PutFileTrailerH\x00R\atrailerB\x06\n" +
+	"\x04part\"l\n" +
+	"\x11RenameFileRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
+	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\x12\x18\n" +
+	"\areplace\x18\x04 \x01(\bR\areplace\"U\n" +
+	"\x10ChmodFileRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04mode\x18\x03 \x01(\rR\x04mode*s\n" +
 	"\n" +
 	"AgentState\x12\x1b\n" +
 	"\x17AGENT_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -1934,7 +2331,7 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x0eFILE_KIND_FILE\x10\x01\x12\x11\n" +
 	"\rFILE_KIND_DIR\x10\x02\x12\x15\n" +
 	"\x11FILE_KIND_SYMLINK\x10\x03\x12\x13\n" +
-	"\x0fFILE_KIND_OTHER\x10\x042\xd6\x06\n" +
+	"\x0fFILE_KIND_OTHER\x10\x042\xed\b\n" +
 	"\x03Hub\x12;\n" +
 	"\x06Status\x12\x17.fbhub.v1.StatusRequest\x1a\x18.fbhub.v1.StatusResponse\x12G\n" +
 	"\n" +
@@ -1951,7 +2348,13 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x05Lstat\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.FileInfo\x12=\n" +
 	"\bRealPath\x12\x15.fbhub.v1.FileRequest\x1a\x1a.fbhub.v1.RealPathResponse\x126\n" +
 	"\aReadDir\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.DirChunk0\x01\x128\n" +
-	"\x04Open\x12\x19.fbhub.v1.OpenFileRequest\x1a\x13.fbhub.v1.OpenChunk0\x01b\x06proto3"
+	"\x04Open\x12\x19.fbhub.v1.OpenFileRequest\x1a\x13.fbhub.v1.OpenChunk0\x01\x121\n" +
+	"\x03Put\x12\x14.fbhub.v1.PutFileMsg\x1a\x12.fbhub.v1.FileInfo(\x01\x127\n" +
+	"\n" +
+	"CreateExcl\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.FileInfo\x125\n" +
+	"\bMkdirAll\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.FileInfo\x129\n" +
+	"\x06Rename\x12\x1b.fbhub.v1.RenameFileRequest\x1a\x12.fbhub.v1.FileInfo\x127\n" +
+	"\x05Chmod\x12\x1a.fbhub.v1.ChmodFileRequest\x1a\x12.fbhub.v1.FileInfob\x06proto3"
 
 var (
 	file_hub_v1_hub_proto_rawDescOnce sync.Once
@@ -1966,7 +2369,7 @@ func file_hub_v1_hub_proto_rawDescGZIP() []byte {
 }
 
 var file_hub_v1_hub_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_hub_v1_hub_proto_goTypes = []any{
 	(AgentState)(0),                 // 0: fbhub.v1.AgentState
 	(FileKind)(0),                   // 1: fbhub.v1.FileKind
@@ -1998,6 +2401,11 @@ var file_hub_v1_hub_proto_goTypes = []any{
 	(*DirChunk)(nil),                // 27: fbhub.v1.DirChunk
 	(*OpenChunk)(nil),               // 28: fbhub.v1.OpenChunk
 	(*OpenTrailer)(nil),             // 29: fbhub.v1.OpenTrailer
+	(*PutFileHeader)(nil),           // 30: fbhub.v1.PutFileHeader
+	(*PutFileTrailer)(nil),          // 31: fbhub.v1.PutFileTrailer
+	(*PutFileMsg)(nil),              // 32: fbhub.v1.PutFileMsg
+	(*RenameFileRequest)(nil),       // 33: fbhub.v1.RenameFileRequest
+	(*ChmodFileRequest)(nil),        // 34: fbhub.v1.ChmodFileRequest
 }
 var file_hub_v1_hub_proto_depIdxs = []int32{
 	6,  // 0: fbhub.v1.AgentInfo.policy:type_name -> fbhub.v1.Policy
@@ -2012,37 +2420,49 @@ var file_hub_v1_hub_proto_depIdxs = []int32{
 	25, // 9: fbhub.v1.DirChunk.entries:type_name -> fbhub.v1.FileInfo
 	25, // 10: fbhub.v1.OpenChunk.info:type_name -> fbhub.v1.FileInfo
 	29, // 11: fbhub.v1.OpenChunk.trailer:type_name -> fbhub.v1.OpenTrailer
-	2,  // 12: fbhub.v1.Hub.Status:input_type -> fbhub.v1.StatusRequest
-	4,  // 13: fbhub.v1.Hub.ListAgents:input_type -> fbhub.v1.ListAgentsRequest
-	9,  // 14: fbhub.v1.Hub.Disconnect:input_type -> fbhub.v1.DisconnectRequest
-	11, // 15: fbhub.v1.Hub.IssueToken:input_type -> fbhub.v1.IssueTokenRequest
-	13, // 16: fbhub.v1.Hub.CancelToken:input_type -> fbhub.v1.CancelTokenRequest
-	17, // 17: fbhub.v1.Hub.ListEnrollments:input_type -> fbhub.v1.ListEnrollmentsRequest
-	19, // 18: fbhub.v1.Hub.Approve:input_type -> fbhub.v1.ApproveRequest
-	21, // 19: fbhub.v1.Hub.Revoke:input_type -> fbhub.v1.RevokeRequest
-	23, // 20: fbhub.v1.Hub.Stat:input_type -> fbhub.v1.FileRequest
-	23, // 21: fbhub.v1.Hub.Lstat:input_type -> fbhub.v1.FileRequest
-	23, // 22: fbhub.v1.Hub.RealPath:input_type -> fbhub.v1.FileRequest
-	23, // 23: fbhub.v1.Hub.ReadDir:input_type -> fbhub.v1.FileRequest
-	24, // 24: fbhub.v1.Hub.Open:input_type -> fbhub.v1.OpenFileRequest
-	3,  // 25: fbhub.v1.Hub.Status:output_type -> fbhub.v1.StatusResponse
-	8,  // 26: fbhub.v1.Hub.ListAgents:output_type -> fbhub.v1.ListAgentsResponse
-	10, // 27: fbhub.v1.Hub.Disconnect:output_type -> fbhub.v1.DisconnectResponse
-	12, // 28: fbhub.v1.Hub.IssueToken:output_type -> fbhub.v1.IssueTokenResponse
-	14, // 29: fbhub.v1.Hub.CancelToken:output_type -> fbhub.v1.CancelTokenResponse
-	18, // 30: fbhub.v1.Hub.ListEnrollments:output_type -> fbhub.v1.ListEnrollmentsResponse
-	20, // 31: fbhub.v1.Hub.Approve:output_type -> fbhub.v1.ApproveResponse
-	22, // 32: fbhub.v1.Hub.Revoke:output_type -> fbhub.v1.RevokeResponse
-	25, // 33: fbhub.v1.Hub.Stat:output_type -> fbhub.v1.FileInfo
-	25, // 34: fbhub.v1.Hub.Lstat:output_type -> fbhub.v1.FileInfo
-	26, // 35: fbhub.v1.Hub.RealPath:output_type -> fbhub.v1.RealPathResponse
-	27, // 36: fbhub.v1.Hub.ReadDir:output_type -> fbhub.v1.DirChunk
-	28, // 37: fbhub.v1.Hub.Open:output_type -> fbhub.v1.OpenChunk
-	25, // [25:38] is the sub-list for method output_type
-	12, // [12:25] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	30, // 12: fbhub.v1.PutFileMsg.header:type_name -> fbhub.v1.PutFileHeader
+	31, // 13: fbhub.v1.PutFileMsg.trailer:type_name -> fbhub.v1.PutFileTrailer
+	2,  // 14: fbhub.v1.Hub.Status:input_type -> fbhub.v1.StatusRequest
+	4,  // 15: fbhub.v1.Hub.ListAgents:input_type -> fbhub.v1.ListAgentsRequest
+	9,  // 16: fbhub.v1.Hub.Disconnect:input_type -> fbhub.v1.DisconnectRequest
+	11, // 17: fbhub.v1.Hub.IssueToken:input_type -> fbhub.v1.IssueTokenRequest
+	13, // 18: fbhub.v1.Hub.CancelToken:input_type -> fbhub.v1.CancelTokenRequest
+	17, // 19: fbhub.v1.Hub.ListEnrollments:input_type -> fbhub.v1.ListEnrollmentsRequest
+	19, // 20: fbhub.v1.Hub.Approve:input_type -> fbhub.v1.ApproveRequest
+	21, // 21: fbhub.v1.Hub.Revoke:input_type -> fbhub.v1.RevokeRequest
+	23, // 22: fbhub.v1.Hub.Stat:input_type -> fbhub.v1.FileRequest
+	23, // 23: fbhub.v1.Hub.Lstat:input_type -> fbhub.v1.FileRequest
+	23, // 24: fbhub.v1.Hub.RealPath:input_type -> fbhub.v1.FileRequest
+	23, // 25: fbhub.v1.Hub.ReadDir:input_type -> fbhub.v1.FileRequest
+	24, // 26: fbhub.v1.Hub.Open:input_type -> fbhub.v1.OpenFileRequest
+	32, // 27: fbhub.v1.Hub.Put:input_type -> fbhub.v1.PutFileMsg
+	23, // 28: fbhub.v1.Hub.CreateExcl:input_type -> fbhub.v1.FileRequest
+	23, // 29: fbhub.v1.Hub.MkdirAll:input_type -> fbhub.v1.FileRequest
+	33, // 30: fbhub.v1.Hub.Rename:input_type -> fbhub.v1.RenameFileRequest
+	34, // 31: fbhub.v1.Hub.Chmod:input_type -> fbhub.v1.ChmodFileRequest
+	3,  // 32: fbhub.v1.Hub.Status:output_type -> fbhub.v1.StatusResponse
+	8,  // 33: fbhub.v1.Hub.ListAgents:output_type -> fbhub.v1.ListAgentsResponse
+	10, // 34: fbhub.v1.Hub.Disconnect:output_type -> fbhub.v1.DisconnectResponse
+	12, // 35: fbhub.v1.Hub.IssueToken:output_type -> fbhub.v1.IssueTokenResponse
+	14, // 36: fbhub.v1.Hub.CancelToken:output_type -> fbhub.v1.CancelTokenResponse
+	18, // 37: fbhub.v1.Hub.ListEnrollments:output_type -> fbhub.v1.ListEnrollmentsResponse
+	20, // 38: fbhub.v1.Hub.Approve:output_type -> fbhub.v1.ApproveResponse
+	22, // 39: fbhub.v1.Hub.Revoke:output_type -> fbhub.v1.RevokeResponse
+	25, // 40: fbhub.v1.Hub.Stat:output_type -> fbhub.v1.FileInfo
+	25, // 41: fbhub.v1.Hub.Lstat:output_type -> fbhub.v1.FileInfo
+	26, // 42: fbhub.v1.Hub.RealPath:output_type -> fbhub.v1.RealPathResponse
+	27, // 43: fbhub.v1.Hub.ReadDir:output_type -> fbhub.v1.DirChunk
+	28, // 44: fbhub.v1.Hub.Open:output_type -> fbhub.v1.OpenChunk
+	25, // 45: fbhub.v1.Hub.Put:output_type -> fbhub.v1.FileInfo
+	25, // 46: fbhub.v1.Hub.CreateExcl:output_type -> fbhub.v1.FileInfo
+	25, // 47: fbhub.v1.Hub.MkdirAll:output_type -> fbhub.v1.FileInfo
+	25, // 48: fbhub.v1.Hub.Rename:output_type -> fbhub.v1.FileInfo
+	25, // 49: fbhub.v1.Hub.Chmod:output_type -> fbhub.v1.FileInfo
+	32, // [32:50] is the sub-list for method output_type
+	14, // [14:32] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_hub_v1_hub_proto_init() }
@@ -2055,13 +2475,18 @@ func file_hub_v1_hub_proto_init() {
 		(*OpenChunk_Data)(nil),
 		(*OpenChunk_Trailer)(nil),
 	}
+	file_hub_v1_hub_proto_msgTypes[30].OneofWrappers = []any{
+		(*PutFileMsg_Header)(nil),
+		(*PutFileMsg_Data)(nil),
+		(*PutFileMsg_Trailer)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_hub_proto_rawDesc), len(file_hub_v1_hub_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   28,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -2,11 +2,13 @@ package fbhttp
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/filebrowser/filebrowser/v2/agents"
 	"github.com/filebrowser/filebrowser/v2/remote"
@@ -129,6 +131,43 @@ func (r *stubStream) Read(p []byte) (int, error) {
 func (r *stubStream) Close() error          { return nil }
 func (r *stubStream) Meta() agents.FileInfo { return r.info }
 func (r *stubStream) Len() int64            { return 5 }
+
+func (s *stubHub) write(op, p string, kind agents.FileKind) (*agents.FileInfo, error) {
+	s.calls = append(s.calls, op+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.FileInfo{Name: agents.BaseName(p), Kind: kind}, nil
+}
+
+func (s *stubHub) Put(_ context.Context, _, p string, r io.Reader, limit int64, replace bool, mtime time.Time) (*agents.FileInfo, error) {
+	b, _ := io.ReadAll(r)
+	fi, err := s.write(fmt.Sprintf("put(%t,%d,%d,%s)", replace, limit, mtime.UnixMilli(), b), p, agents.KindFile)
+	if fi != nil {
+		fi.Size = int64(len(b))
+	}
+	return fi, err
+}
+
+func (s *stubHub) CreateExcl(_ context.Context, _, p string) (*agents.FileInfo, error) {
+	return s.write("create", p, agents.KindFile)
+}
+
+func (s *stubHub) MkdirAll(_ context.Context, _, p string) (*agents.FileInfo, error) {
+	return s.write("mkdir", p, agents.KindDir)
+}
+
+func (s *stubHub) Rename(_ context.Context, _, from, to string, replace bool) (*agents.FileInfo, error) {
+	return s.write(fmt.Sprintf("rename(%s,%t)", from, replace), to, agents.KindFile)
+}
+
+func (s *stubHub) Chmod(_ context.Context, _, p string, mode uint32) (*agents.FileInfo, error) {
+	fi, err := s.write(fmt.Sprintf("chmod(%o)", mode), p, agents.KindFile)
+	if fi != nil {
+		fi.Mode = mode
+	}
+	return fi, err
+}
 
 func (s *stubHub) Open(_ context.Context, id, p string, _, _ int64) (agents.FileStream, error) {
 	s.calls = append(s.calls, "open:"+id+":"+p)

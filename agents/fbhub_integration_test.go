@@ -13,6 +13,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -117,7 +118,7 @@ func TestRealFbhub(t *testing.T) {
 	if err != nil || !strings.HasPrefix(iss.Enrollment, "fbe1."+iss.TokenID+".") || !ValidTokenID(iss.TokenID) {
 		t.Fatalf("IssueToken = %+v, %v", iss, err)
 	}
-	if _, err := c.IssueToken(ctx, "web-1", "", 0); kindOf(err) != KindConflict {
+	if _, err := c.IssueToken(ctx, "web-1", "", 0); kindOf(err) != KindExists {
 		t.Fatalf("duplicate name: %v", err)
 	}
 	spare, err := c.IssueToken(ctx, "spare", "", 60)
@@ -175,7 +176,12 @@ func TestRealFbhub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = fmt.Fprintf(f, "\n[[roots]]\nname = \"data\"\npath = %q\n", data)
+	up := p("up")
+	if err := os.MkdirAll(up, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err = fmt.Fprintf(f, "\n[[roots]]\nname = \"data\"\npath = %q\n"+
+		"\n[[roots]]\nname = \"up\"\npath = %q\nmode = \"rw\"\nchmod = true\nmax_file_bytes = 1000\n", data, up)
 	_ = f.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -196,12 +202,12 @@ func TestRealFbhub(t *testing.T) {
 	waitFor(t, "session with heartbeat", live)
 
 	ss, _ := c.Sessions(ctx)
-	if pol := ss[0].Policy; pol == nil || len(pol.Roots) != 1 || pol.Roots[0].Name != "data" || pol.Roots[0].Mode != "ro" {
+	if pol := ss[0].Policy; pol == nil || len(pol.Roots) != 2 || pol.Roots[0].Name != "data" || pol.Roots[0].Mode != "ro" || pol.Roots[1].Mode != "rw" || !pol.Roots[1].Chmod || pol.Roots[1].MaxFileBytes != 1000 {
 		t.Fatalf("policy = %+v", ss[0].Policy)
 	}
 	fctx := WithCaller(ctx, "admin", "it-1")
 	top, err := c.ReadDir(fctx, id, "/")
-	if err != nil || len(top.Entries) != 1 || top.Entries[0].Name != "data" {
+	if err != nil || len(top.Entries) != 2 {
 		t.Fatalf("ReadDir / = %+v, %v", top, err)
 	}
 	ls, err := c.ReadDir(fctx, id, "/data")
@@ -239,6 +245,7 @@ func TestRealFbhub(t *testing.T) {
 	if _, err := tree.Open("/data/escape"); err == nil {
 		t.Fatal("symlink out of the root opened through the tree")
 	}
+	realWrites(t, tree, up)
 
 	if was, err := c.Disconnect(ctx, id); err != nil || !was {
 		t.Fatalf("Disconnect = %t, %v", was, err)
@@ -289,5 +296,57 @@ func TestRealFbhub(t *testing.T) {
 	e, ok := AsError(err)
 	if !ok || e.Kind != KindUnavailable || !strings.Contains(e.Msg, "allow_uids") {
 		t.Fatalf("uid not allowed: %v", err)
+	}
+}
+
+// realWrites drives P3 writes through the real binaries: the "up" root is
+// rw with chmod and a 1000-byte cap; "data" is read-only.
+func realWrites(t *testing.T, tree *Tree, up string) {
+	t.Helper()
+	body := strings.Repeat("x", 600)
+	mtime := time.UnixMilli(1_600_000_000_000)
+	if err := tree.MkdirAll("/up/a/b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Put("/up/a/b/f.txt", strings.NewReader(body), -1, false, mtime); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(up, "a/b/f.txt"))
+	st, _ := os.Stat(filepath.Join(up, "a/b/f.txt"))
+	if err != nil || string(got) != body || !st.ModTime().Equal(mtime) {
+		t.Fatalf("uploaded file: %d bytes, %v, mtime %v", len(got), err, st.ModTime())
+	}
+	if err := tree.Put("/up/a/b/f.txt", strings.NewReader("no"), -1, false, time.Time{}); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("overwrite without replace: %v", err)
+	}
+	if err := tree.Put("/up/a/b/f.txt", strings.NewReader("yes"), -1, true, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Put("/up/big", strings.NewReader(strings.Repeat("y", 1001)), -1, false, time.Time{}); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("over max_file_bytes: %v", err)
+	}
+	if err := tree.CreateExcl("/up/empty"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Rename("/up/empty", "/up/a/moved", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Chmod("/up/a/moved", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(filepath.Join(up, "a/moved")); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("chmod: %v %v", st, err)
+	}
+	if err := tree.Put("/data/x", strings.NewReader("x"), -1, false, time.Time{}); kindOf(err) != KindDenied {
+		t.Fatalf("write to a read-only root: %v", err)
+	}
+	if err := tree.Remove("/up/a/moved"); !errors.Is(err, ErrNoDelete) {
+		t.Fatalf("delete: %v", err)
+	}
+	entries, _ := os.ReadDir(up)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".fbagent-put-") || e.Name() == "big" {
+			t.Fatalf("left behind: %s", e.Name())
+		}
 	}
 }

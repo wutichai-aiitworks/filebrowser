@@ -95,7 +95,10 @@ interface AgentListing {
 interface AgentPolicyRoot {
   name: string;
   path: string;
+  /** "ro" or "rw"; only "rw" roots accept writes. */
   mode: string;
+  chmod: boolean;
+  maxFileBytes: number;
 }
 
 /** The agent's effective local policy, as it reported it. */
