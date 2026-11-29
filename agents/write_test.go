@@ -174,3 +174,49 @@ func TestClientUnaryWrites(t *testing.T) {
 		}
 	}
 }
+
+func (f *fileHub) BeginDelete(_ context.Context, _ *hubpb.BeginDeleteFileRequest) (*hubpb.BeginDeleteFileResponse, error) {
+	if f.lie == "bad-challenge" {
+		return &hubpb.BeginDeleteFileResponse{Nonce: []byte("short")}, nil
+	}
+	return &hubpb.BeginDeleteFileResponse{
+		Nonce: bytes.Repeat([]byte{1}, 32), Challenge: bytes.Repeat([]byte{2}, 32), ExpiresUnixMs: 5,
+		Allow: []*hubpb.AllowedCredential{{RpId: "localhost", CredentialId: []byte("cred")}},
+	}, nil
+}
+
+func (f *fileHub) Delete(_ context.Context, r *hubpb.DeleteFileRequest) (*hubpb.DeleteFileResponse, error) {
+	a := r.GetApproval()
+	if string(a.GetSignature()) != "sig" || len(r.GetNonce()) != 32 {
+		return nil, status.Error(codes.PermissionDenied, "agent: passkey approval rejected: signature does not verify")
+	}
+	f.put = fmt.Sprintf("deleted %s recursive=%t", r.GetPath(), r.GetRecursive())
+	return &hubpb.DeleteFileResponse{ApprovedBy: "alice"}, nil
+}
+
+func TestClientPasskeyDelete(t *testing.T) {
+	ctx := context.Background()
+	f := &fileHub{}
+	c := serveFiles(t, f)
+	ch, err := c.BeginDelete(ctx, "a", "/r/x", true)
+	if err != nil || len(ch.Allow) != 1 || ch.Allow[0].CredentialID != "Y3JlZA" {
+		t.Fatalf("BeginDelete = %+v, %v", ch, err)
+	}
+	ok := Approval{CredentialID: "Y3JlZA", AuthenticatorData: "YQ", ClientDataJSON: "Yg", Signature: b64url.EncodeToString([]byte("sig"))}
+	who, err := c.Delete(ctx, "a", "/r/x", true, ch.Nonce, ok)
+	if err != nil || who != "alice" || f.put != "deleted /r/x recursive=true" {
+		t.Fatalf("Delete = %q, %v (%s)", who, err, f.put)
+	}
+	bad := ok
+	bad.Signature = b64url.EncodeToString([]byte("forged"))
+	if _, err := c.Delete(ctx, "a", "/r/x", true, ch.Nonce, bad); kindOfErr(err) != KindDenied {
+		t.Fatalf("forged approval: %v", err)
+	}
+	bad.Signature = "not base64url!"
+	if _, err := c.Delete(ctx, "a", "/r/x", true, ch.Nonce, bad); kindOfErr(err) != KindInvalid {
+		t.Fatalf("bad encoding: %v", err)
+	}
+	if _, err := serveFiles(t, &fileHub{lie: "bad-challenge"}).BeginDelete(ctx, "a", "/r/x", false); kindOfErr(err) != KindIntegrity {
+		t.Fatalf("malformed challenge: %v", err)
+	}
+}

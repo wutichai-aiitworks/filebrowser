@@ -54,7 +54,7 @@ export function countdown(expiresUnixMs: number, now: number): string {
 export function enrollCommand(enrollment: string): string {
   // The string is base32/base64url/base64 plus `.:@[]` and never a quote,
   // but escape anyway so the shell always sees exactly one argument.
-  const quoted = enrollment.replaceAll("'", "'\\''");
+  const quoted = enrollment.replaceAll("'", String.raw`'\''`);
   return "sudo filebrowser-agent enroll '" + quoted + "'";
 }
 
@@ -182,4 +182,69 @@ export function isolation(p?: AgentPolicy): Isolation | null {
   if (!p) return null;
   const detail = p.isolation || "not reported";
   return { ok: detail.startsWith("landlock"), detail };
+}
+
+// ── P5: passkeys ───────────────────────────────────────────────────────
+
+/** `s` without trailing "=" padding (no regex: linear on any input). */
+function unpad(s: string): string {
+  let end = s.length;
+  while (end > 0 && s[end - 1] === "=") end--;
+  return s.slice(0, end);
+}
+
+/** Standard (padded) base64, as agent.toml's public_key wants. */
+export function b64std(bytes: ArrayBuffer | Uint8Array): string {
+  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let s = "";
+  for (const b of u) s += String.fromCodePoint(b);
+  return btoa(s);
+}
+
+/** Unpadded base64url of bytes. */
+export function b64url(bytes: ArrayBuffer | Uint8Array): string {
+  return unpad(b64std(bytes).replaceAll("+", "-").replaceAll("/", "_"));
+}
+
+/** Bytes of (padded or unpadded) base64url. */
+export function fromB64url(s: string): Uint8Array<ArrayBuffer> {
+  const std = unpad(s).replaceAll("-", "+").replaceAll("_", "/");
+  const bin = atob(std + "=".repeat((4 - (std.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.codePointAt(i) ?? 0;
+  return out;
+}
+
+/** A TOML-safe basic string (names come from filebrowser usernames). */
+function tomlStr(s: string): string {
+  return JSON.stringify(s.replace(/[\u0000-\u001f\u007f]/g, ""));
+}
+
+/**
+ * The `[[approvers]]` entry root pastes into agent.toml for a passkey
+ * registered on this page.
+ */
+export function approverSnippet(a: {
+  name: string;
+  credentialId: string;
+  publicKey: string;
+  rpId: string;
+  origin: string;
+}): string {
+  return [
+    "[[approvers]]",
+    `name = ${tomlStr(a.name)}`,
+    `credential_id = ${tomlStr(a.credentialId)}`,
+    `public_key = ${tomlStr(a.publicKey)}`,
+    `rp_id = ${tomlStr(a.rpId)}`,
+    `origins = [${tomlStr(a.origin)}]`,
+  ].join("\n");
+}
+
+/** The credentials of a challenge this page's passkeys can answer. */
+export function credentialsFor(
+  allow: AgentAllowedCredential[],
+  host: string
+): AgentAllowedCredential[] {
+  return allow.filter((a) => a.rpId === host || host.endsWith("." + a.rpId));
 }

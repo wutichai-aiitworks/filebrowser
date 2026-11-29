@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   STALE_AFTER_MS,
   agentHealth,
+  approverSnippet,
+  b64url,
+  credentialsFor,
+  fromB64url,
   bandwidth,
   compactDuration,
   crumbs,
@@ -242,5 +246,47 @@ describe("isolation", () => {
       ok: false,
       detail: "not reported",
     });
+  });
+});
+
+describe("passkey helpers", () => {
+  it("round-trips base64url", () => {
+    const bytes = new Uint8Array([0, 251, 255, 62, 63, 1]);
+    const s = b64url(bytes);
+    expect(s).not.toMatch(/[+/=]/);
+    expect(Array.from(fromB64url(s))).toEqual(Array.from(bytes));
+    expect(Array.from(fromB64url(s + "=="))).toEqual(Array.from(bytes));
+  });
+
+  it("builds a valid approver snippet", () => {
+    const t = approverSnippet({
+      name: 'al"ice\n',
+      credentialId: "Y3JlZA",
+      publicKey: "MFkw==",
+      rpId: "files.example.com",
+      origin: "https://files.example.com",
+    });
+    expect(t).toBe(
+      [
+        "[[approvers]]",
+        'name = "al\\"ice"',
+        'credential_id = "Y3JlZA"',
+        'public_key = "MFkw=="',
+        'rp_id = "files.example.com"',
+        'origins = ["https://files.example.com"]',
+      ].join("\n")
+    );
+  });
+
+  it("picks the credentials this site can answer", () => {
+    const allow = [
+      { rpId: "files.example.com", credentialId: "a" },
+      { rpId: "example.com", credentialId: "b" },
+      { rpId: "other.org", credentialId: "c" },
+    ];
+    expect(
+      credentialsFor(allow, "files.example.com").map((c) => c.credentialId)
+    ).toEqual(["a", "b"]);
+    expect(credentialsFor(allow, "x.org")).toEqual([]);
   });
 });

@@ -229,6 +229,17 @@
                   <i class="material-icons" aria-hidden="true">lock</i>
                 </button>
                 <button
+                  v-if="writable && rootPolicy?.delete === 'passkey'"
+                  class="action action--danger"
+                  type="button"
+                  :title="t('agents.deleteHint')"
+                  :aria-label="t('buttons.delete') + ' ' + e.name"
+                  :disabled="busy"
+                  @click="remove(e)"
+                >
+                  <i class="material-icons" aria-hidden="true">delete</i>
+                </button>
+                <button
                   v-if="e.kind === 'file'"
                   class="action"
                   type="button"
@@ -301,8 +312,11 @@ import * as api from "@/api/agents";
 import { errorMessage } from "@/api/remotes";
 import { filesize } from "@/utils";
 import {
+  b64url,
   bandwidth,
+  credentialsFor,
   crumbs,
+  fromB64url,
   parentPath,
   permString,
   rootName,
@@ -498,6 +512,57 @@ const uploadPicked = async (ev: Event) => {
     $showError(errorMessage(err));
   } finally {
     progress.value = "";
+    busy.value = false;
+    await load();
+  }
+};
+
+/**
+ * P5: deletes with a passkey approval. The agent issues a one-time
+ * challenge for exactly this path; the browser signs it with a passkey the
+ * agent lists as an approver; the agent verifies it and only then deletes.
+ */
+const remove = async (e: AgentEntry) => {
+  const recursive = e.kind === "dir";
+  const ask = recursive
+    ? t("agents.deleteDirConfirm", { name: e.name })
+    : t("agents.deleteConfirm", { name: e.name });
+  if (!window.confirm(ask)) return;
+  busy.value = true;
+  try {
+    const ch = await api.deleteBegin(agentId.value, e.path, recursive);
+    const mine = credentialsFor(ch.allow, location.hostname);
+    if (!mine.length) throw new Error(t("agents.noApproverHere"));
+    const cred = (await navigator.credentials.get({
+      publicKey: {
+        challenge: fromB64url(ch.challenge),
+        rpId: mine[0].rpId,
+        allowCredentials: mine.map((m) => ({
+          type: "public-key" as const,
+          id: fromB64url(m.credentialId),
+        })),
+        userVerification: "required",
+        timeout: 60000,
+      },
+    })) as PublicKeyCredential | null;
+    const r = cred?.response as AuthenticatorAssertionResponse | undefined;
+    if (!cred || !r) throw new Error(t("agents.deleteCancelled"));
+    const res = await api.deleteApproved(
+      agentId.value,
+      e.path,
+      recursive,
+      ch.nonce,
+      {
+        credentialId: b64url(cred.rawId),
+        authenticatorData: b64url(r.authenticatorData),
+        clientDataJSON: b64url(r.clientDataJSON),
+        signature: b64url(r.signature),
+      }
+    );
+    $showSuccess(t("agents.deleted", { name: e.name, by: res.approvedBy }));
+  } catch (err) {
+    $showError(errorMessage(err));
+  } finally {
     busy.value = false;
     await load();
   }

@@ -2,6 +2,7 @@ package fbhttp
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -166,4 +167,59 @@ func (a *agentsAPI) fsChmod(w http.ResponseWriter, r *http.Request, d *data) (in
 	q := agentFSRequest{id: mux.Vars(r)["id"], path: b.Path, reqID: newReqID()}
 	fi, err := a.hub.Chmod(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, b.Path, b.Mode)
 	return a.writeDone(w, r, d, q, "chmod", fi, err)
+}
+
+type agentDeleteBody struct {
+	Path      string `json:"path"`
+	Recursive bool   `json:"recursive"`
+	// Present on the second call only.
+	Nonce    string           `json:"nonce"`
+	Approval *agents.Approval `json:"approval"`
+}
+
+func (a *agentsAPI) deleteBody(w http.ResponseWriter, r *http.Request) (agentDeleteBody, agentFSRequest, bool) {
+	var b agentDeleteBody
+	if err := decodeAgentsBody(r, &b); err != nil {
+		_, _ = writeError(w, http.StatusBadRequest, err)
+		return b, agentFSRequest{}, false
+	}
+	if !writablePath(b.Path) {
+		_, _ = writeError(w, http.StatusBadRequest, errWritePath)
+		return b, agentFSRequest{}, false
+	}
+	return b, agentFSRequest{id: mux.Vars(r)["id"], path: b.Path, reqID: newReqID()}, true
+}
+
+// fsDeleteBegin returns the agent's one-time WebAuthn challenge for
+// deleting a path. Nothing is deleted yet.
+func (a *agentsAPI) fsDeleteBegin(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	b, q, ok := a.deleteBody(w, r)
+	if !ok {
+		return 0, nil
+	}
+	ch, err := a.hub.BeginDelete(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, q.path, b.Recursive)
+	q.audit(d, "delete-begin", auditResult(err), 0)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	return renderJSON(w, r, ch)
+}
+
+// fsDelete forwards the passkey assertion; the agent verifies it and only
+// then deletes. filebrowser can't approve a delete on its own.
+func (a *agentsAPI) fsDelete(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	b, q, ok := a.deleteBody(w, r)
+	if !ok {
+		return 0, nil
+	}
+	if b.Nonce == "" || b.Approval == nil {
+		return writeError(w, http.StatusBadRequest, errors.New("a passkey approval is required"))
+	}
+	who, err := a.hub.Delete(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, q.path, b.Recursive, b.Nonce, *b.Approval)
+	q.audit(d, "delete", auditResult(err), 0)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s deleted agent=%s path=%q recursive=%t approved_by=%q", d.user.Username, q.id, q.path, b.Recursive, who)
+	return renderJSON(w, r, map[string]string{"approvedBy": who})
 }

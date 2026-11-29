@@ -120,6 +120,8 @@ type PolicyRoot struct {
 	Mode         string `json:"mode"`
 	Chmod        bool   `json:"chmod"`
 	MaxFileBytes uint64 `json:"maxFileBytes"`
+	// Delete is "never" or "passkey" (P5).
+	Delete string `json:"delete"`
 }
 
 // Policy is the agent's effective local policy (display only).
@@ -132,6 +134,8 @@ type Policy struct {
 	// Isolation is what confines the agent process: "landlock (…)" or
 	// "none: …" (reduced isolation). As the agent reports it.
 	Isolation string `json:"isolation"`
+	// Approvers are the passkey approvers listed on the agent (P5).
+	Approvers []string `json:"approvers"`
 }
 
 func policyOf(p *hubpb.Policy) *Policy {
@@ -142,11 +146,12 @@ func policyOf(p *hubpb.Policy) *Policy {
 		Roots:      make([]PolicyRoot, 0, len(p.GetRoots())),
 		MaxStreams: p.GetMaxStreams(), MaxBandwidthBps: p.GetMaxBandwidthBps(),
 		RPCTimeoutSecs: p.GetRpcTimeoutSecs(), DenyGlobs: p.GetDenyGlobs(), Isolation: p.GetIsolation(),
+		Approvers: p.GetApprovers(),
 	}
 	for _, r := range p.GetRoots() {
 		out.Roots = append(out.Roots, PolicyRoot{
 			Name: r.GetName(), Path: r.GetPath(), Mode: r.GetMode(),
-			Chmod: r.GetChmod(), MaxFileBytes: r.GetMaxFileBytes(),
+			Chmod: r.GetChmod(), MaxFileBytes: r.GetMaxFileBytes(), Delete: r.GetDelete(),
 		})
 	}
 	return out

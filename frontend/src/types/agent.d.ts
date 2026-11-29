@@ -5,6 +5,17 @@ interface AgentHubStatus {
   hubPin: string;
   version: string;
   sessions: number;
+  /** P5: set while fbhub rotates its key. */
+  nextHubPin?: string;
+  /** Active agents that haven't recorded nextHubPin yet (names). */
+  unackedAgents?: string[];
+}
+
+/** P5: an fbhub key rotation step. */
+interface AgentHubRotation {
+  hubPin: string;
+  nextHubPin?: string;
+  unackedAgents: string[];
 }
 
 interface AgentsStatus {
@@ -110,6 +121,8 @@ interface AgentPolicyRoot {
   mode: string;
   chmod: boolean;
   maxFileBytes: number;
+  /** P5: "never" or "passkey". */
+  delete: string;
 }
 
 /** The agent's effective local policy, as it reported it. */
@@ -121,4 +134,20 @@ interface AgentPolicy {
   denyGlobs: string[];
   /** P4: "landlock (…)" or "none: …" (reduced isolation), as reported. */
   isolation: string;
+  /** P5: passkey approvers listed on the agent. */
+  approvers: string[];
+}
+
+/** P5: a passkey the agent accepts for a delete. */
+interface AgentAllowedCredential {
+  rpId: string;
+  credentialId: string;
+}
+
+/** P5: the agent's one-time challenge for a delete. */
+interface AgentDeleteChallenge {
+  nonce: string;
+  challenge: string;
+  expiresUnixMs: number;
+  allow: AgentAllowedCredential[];
 }

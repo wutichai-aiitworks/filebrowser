@@ -142,6 +142,10 @@ type Status struct {
 	HubPin   string `json:"hubPin"`
 	Version  string `json:"version"`
 	Sessions uint32 `json:"sessions"`
+	// P5: set while fbhub rotates its key; Unacked are the active agents
+	// that haven't recorded the next key yet.
+	NextHubPin string   `json:"nextHubPin,omitempty"`
+	Unacked    []string `json:"unackedAgents,omitempty"`
 }
 
 // Session is a live, authenticated agent connection. Hello facts
@@ -217,6 +221,12 @@ type Hub interface {
 	Revoke(ctx context.Context, agentID string) (*Enrollment, bool, error)
 	// RotateKey has a live agent replace its key (P4).
 	RotateKey(ctx context.Context, agentID string) (*Rotated, error)
+	// P5: rotate fbhub's own key (see hubkey.go).
+	BeginHubRotation(ctx context.Context) (*HubRotation, error)
+	FinishHubRotation(ctx context.Context, force bool) (*HubRotation, error)
+	// P5: passkey-approved delete (see delete.go).
+	BeginDelete(ctx context.Context, agentID, p string, recursive bool) (*DeleteChallenge, error)
+	Delete(ctx context.Context, agentID, p string, recursive bool, nonce string, a Approval) (string, error)
 	// P2 read-only file access (see files.go).
 	Stat(ctx context.Context, agentID, p string) (*FileInfo, error)
 	Lstat(ctx context.Context, agentID, p string) (*FileInfo, error)
@@ -266,7 +276,17 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, classify(err)
 	}
-	return &Status{HubPin: r.GetHubPin(), Version: r.GetVersion(), Sessions: r.GetSessions()}, nil
+	st := &Status{HubPin: r.GetHubPin(), Version: r.GetVersion(), Sessions: r.GetSessions()}
+	if n := r.GetNextHubPin(); n != "" {
+		if !ValidPin(n) {
+			return nil, errBadAnswer
+		}
+		if st.Unacked, err = names(r.GetUnackedAgents()); err != nil {
+			return nil, err
+		}
+		st.NextHubPin = n
+	}
+	return st, nil
 }
 
 func (c *Client) Sessions(ctx context.Context) ([]Session, error) {

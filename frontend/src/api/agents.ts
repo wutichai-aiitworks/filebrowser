@@ -52,6 +52,20 @@ export const rotateKey = (agentId: string, currentPassword: string) =>
     json("POST", { currentPassword })
   );
 
+/** P5: fbhub starts rotating its own key (needs the admin's password). */
+export const hubRotateBegin = (currentPassword: string) =>
+  fetchJSON<AgentHubRotation>(
+    `${base}/hub/rotate`,
+    json("POST", { currentPassword })
+  );
+
+/** P5: fbhub switches to its next key; force leaves unacked agents behind. */
+export const hubRotateFinish = (currentPassword: string, force: boolean) =>
+  fetchJSON<AgentHubRotation>(
+    `${base}/hub/rotate/finish`,
+    json("POST", { currentPassword, force })
+  );
+
 export const disconnect = (agentId: string) =>
   fetchJSON<{ wasConnected: boolean }>(
     `${base}/${encodeURIComponent(agentId)}/disconnect`,
@@ -143,3 +157,32 @@ export function upload(
     xhr.send(file);
   });
 }
+
+// ── P5: passkey-approved delete (the agent verifies the approval) ────────
+
+export const deleteBegin = (
+  agentId: string,
+  path: string,
+  recursive: boolean
+) =>
+  fetchJSON<AgentDeleteChallenge>(
+    `${fsBase(agentId)}/delete/begin`,
+    json("POST", { path, recursive })
+  );
+
+export const deleteApproved = (
+  agentId: string,
+  path: string,
+  recursive: boolean,
+  nonce: string,
+  approval: {
+    credentialId: string;
+    authenticatorData: string;
+    clientDataJSON: string;
+    signature: string;
+  }
+) =>
+  fetchJSON<{ approvedBy: string }>(
+    `${fsBase(agentId)}/delete`,
+    json("POST", { path, recursive, nonce, approval })
+  );

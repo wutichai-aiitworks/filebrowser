@@ -83,12 +83,45 @@ func (s *stubHub) Revoke(_ context.Context, id string) (*agents.Enrollment, bool
 
 func (s *stubHub) Close() error { return nil }
 
+func (s *stubHub) BeginDelete(_ context.Context, _, p string, rec bool) (*agents.DeleteChallenge, error) {
+	s.calls = append(s.calls, fmt.Sprintf("delete-begin:%s:%t", p, rec))
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.DeleteChallenge{Nonce: "bm9uY2U", Challenge: "Y2hhbGxlbmdl", ExpiresUnixMs: 9,
+		Allow: []agents.AllowedCredential{{RPID: "localhost", CredentialID: "Y3JlZA"}}}, nil
+}
+
+func (s *stubHub) Delete(_ context.Context, _, p string, rec bool, nonce string, a agents.Approval) (string, error) {
+	s.calls = append(s.calls, fmt.Sprintf("delete:%s:%t:%s:%s", p, rec, nonce, a.Signature))
+	if s.err != nil {
+		return "", s.err
+	}
+	return "alice", nil
+}
+
 func (s *stubHub) RotateKey(_ context.Context, id string) (*agents.Rotated, error) {
 	s.calls = append(s.calls, "rotate:"+id)
 	if s.err != nil {
 		return nil, s.err
 	}
 	return &agents.Rotated{NewAgentID: "zzzzzzzzzzzzzzzzzzzzzzzzzz", NewPin: testPin, Completed: true}, nil
+}
+
+func (s *stubHub) BeginHubRotation(context.Context) (*agents.HubRotation, error) {
+	s.calls = append(s.calls, "hub-rotate")
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.HubRotation{HubPin: "sha256:hub", NextHubPin: testPin, Unacked: []string{"db-1"}}, nil
+}
+
+func (s *stubHub) FinishHubRotation(_ context.Context, force bool) (*agents.HubRotation, error) {
+	s.calls = append(s.calls, fmt.Sprintf("hub-finish:%t", force))
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.HubRotation{HubPin: testPin, Unacked: []string{}}, nil
 }
 
 func (s *stubHub) Stat(_ context.Context, id, p string) (*agents.FileInfo, error) {
@@ -233,6 +266,8 @@ func TestAgentsAdminOnly(t *testing.T) {
 		{"POST", "/api/agents/" + testAgentID + "/revoke"},
 		{"POST", "/api/agents/" + testAgentID + "/disconnect"},
 		{"POST", "/api/agents/" + testAgentID + "/rotate"},
+		{"POST", "/api/agents/hub/rotate"},
+		{"POST", "/api/agents/hub/rotate/finish"},
 	} {
 		if code, _, _ := f.do(f.user, c.method, c.path, "{}"); code != http.StatusForbidden {
 			t.Errorf("%s %s as non-admin = %d", c.method, c.path, code)
@@ -281,24 +316,20 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 		{"/api/agents/" + testAgentID + "/revoke", `{"currentPassword":"wrong"}`},
 		{"/api/agents/" + testAgentID + "/rotate", `{}`},
 		{"/api/agents/" + testAgentID + "/rotate", `{"currentPassword":"wrong"}`},
+		{"/api/agents/hub/rotate", `{}`},
+		{"/api/agents/hub/rotate/finish", `{"force":true,"currentPassword":"wrong"}`},
 	} {
 		code, body, _ := f.do(f.admin, "POST", c.path, c.body)
-		if code != http.StatusForbidden || !strings.Contains(body["error"].(string), "password") {
-			t.Errorf("%s %s = %d %v", c.path, c.body, code, body)
-		}
+		errIf(t, code != http.StatusForbidden || !strings.Contains(body["error"].(string), "password"), "%s %s = %d %v", c.path, c.body, code, body)
 	}
-	if len(hub.calls) != 0 {
-		t.Fatalf("hub called without re-auth: %v", hub.calls)
-	}
+	failIf(t, len(hub.calls) != 0, "hub called without re-auth: %v", hub.calls)
 
 	pw := `"currentPassword":"` + remotesTestPassword + `"`
 	req := httptest.NewRequest("POST", "/api/agents/tokens", strings.NewReader(`{"name":" web-2 ","expectedHost":"web-2.example","ttlSecs":300,`+pw+`}`))
 	req.Header.Set("X-Auth", f.admin)
 	rec := httptest.NewRecorder()
 	f.router.ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enrollment":"fbe1.x.y.z@h:1"`) {
-		t.Fatalf("issue = %d %s", rec.Code, rec.Body)
-	}
+	failIf(t, rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enrollment":"fbe1.x.y.z@h:1"`), "issue = %d %s", rec.Code, rec.Body)
 	if rec.Header().Get("Cache-Control") != "no-store" {
 		t.Error("token response may be cached")
 	}
@@ -311,6 +342,12 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 	if code, body, _ := f.do(f.admin, "POST", "/api/agents/"+testAgentID+"/rotate", `{`+pw+`}`); code != 200 || body["newAgentId"] != "zzzzzzzzzzzzzzzzzzzzzzzzzz" || body["completed"] != true {
 		t.Fatalf("rotate = %d %v", code, body)
 	}
+	if code, body, _ := f.do(f.admin, "POST", "/api/agents/hub/rotate", `{`+pw+`}`); code != 200 || body["nextHubPin"] != testPin || len(body["unackedAgents"].([]any)) != 1 {
+		t.Fatalf("hub rotate = %d %v", code, body)
+	}
+	if code, body, _ := f.do(f.admin, "POST", "/api/agents/hub/rotate/finish", `{"force":true,`+pw+`}`); code != 200 || body["hubPin"] != testPin {
+		t.Fatalf("hub finish = %d %v", code, body)
+	}
 	// Cancel and disconnect reduce exposure or are recoverable: no re-auth.
 	if code, body, _ := f.do(f.admin, "DELETE", "/api/agents/tokens/"+testTokenID, ""); code != 200 || body["wasOutstanding"] != true {
 		t.Fatalf("cancel = %d %v", code, body)
@@ -319,10 +356,8 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 		t.Fatalf("disconnect = %d %v", code, body)
 	}
 	want := []string{"issue:web-2/web-2.example", "approve:" + testAgentID + "/" + testPin, "revoke:" + testAgentID, "rotate:" + testAgentID,
-		"cancel:" + testTokenID, "disconnect:" + testAgentID}
-	if strings.Join(hub.calls, ",") != strings.Join(want, ",") {
-		t.Fatalf("calls = %v", hub.calls)
-	}
+		"hub-rotate", "hub-finish:true", "cancel:" + testTokenID, "disconnect:" + testAgentID}
+	failIf(t, strings.Join(hub.calls, ",") != strings.Join(want, ","), "calls = %v", hub.calls)
 }
 
 func TestAgentsRejectsBadInput(t *testing.T) {
@@ -388,5 +423,21 @@ func TestAgentsMapsHubErrors(t *testing.T) {
 	}
 	if hubMessage(context.Canceled) != "request cancelled" || hubMessage(http.ErrBodyNotAllowed) != "fbhub call failed" {
 		t.Error("hubMessage fallbacks")
+	}
+}
+
+// failIf stops the test when bad holds.
+func failIf(t *testing.T, bad bool, format string, args ...any) {
+	t.Helper()
+	if bad {
+		t.Fatalf(format, args...)
+	}
+}
+
+// errIf reports a failure when bad holds and goes on.
+func errIf(t *testing.T, bad bool, format string, args ...any) {
+	t.Helper()
+	if bad {
+		t.Errorf(format, args...)
 	}
 }

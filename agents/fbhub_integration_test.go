@@ -70,61 +70,43 @@ func TestRealFbhub(t *testing.T) {
 		t.Skip("set FBHUB_BIN and FBAGENT_BIN to run against the real binaries")
 	}
 	dir, err := os.MkdirTemp("", "fbhub")
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	if err := os.Chmod(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.Chmod(dir, 0o700))
 	p := func(n string) string { return filepath.Join(dir, n) }
 
 	hubPin := field(run(t, hubBin, "keygen", "--key", p("hub.key")), "hub pin:")
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	cfg := fmt.Sprintf("key = %q\nlisten = %q\nallow = [\"127.0.0.0/8\"]\nstate = %q\nheartbeat_secs = 1\n"+
 		"[control]\nsocket = %q\nallow_uids = [%d]\n", p("hub.key"), addr, p("state.json"), p("c.sock"), os.Getuid())
-	if err := os.WriteFile(p("hub.toml"), []byte(cfg), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.WriteFile(p("hub.toml"), []byte(cfg), 0o600))
 	hub := exec.Command(hubBin, "run", "--config", p("hub.toml"))
-	if err := hub.Start(); err != nil {
-		t.Fatal(err)
-	}
+	must(t, hub.Start())
 	t.Cleanup(func() { _ = hub.Process.Kill(); _ = hub.Wait() })
 	waitFor(t, "control socket", func() bool { _, err := os.Stat(p("c.sock")); return err == nil })
 
 	c, err := Dial(p("c.sock"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	defer c.Close()
 	ctx := context.Background()
 
 	st, err := c.Status(ctx)
-	if err != nil || st.HubPin != hubPin {
-		t.Fatalf("Status = %+v, %v (want pin %s)", st, err, hubPin)
-	}
+	failIf(t, err != nil || st.HubPin != hubPin, "Status = %+v, %v (want pin %s)", st, err, hubPin)
 
 	// Real hub errors map onto the right kinds.
 	if _, err := c.IssueToken(ctx, "bad name", "", 0); kindOf(err) != KindInvalid {
 		t.Fatalf("invalid name: %v", err)
 	}
 	iss, err := c.IssueToken(ctx, "web-1", "", 0)
-	if err != nil || !strings.HasPrefix(iss.Enrollment, "fbe1."+iss.TokenID+".") || !ValidTokenID(iss.TokenID) {
-		t.Fatalf("IssueToken = %+v, %v", iss, err)
-	}
+	failIf(t, err != nil || !strings.HasPrefix(iss.Enrollment, "fbe1."+iss.TokenID+".") || !ValidTokenID(iss.TokenID), "IssueToken = %+v, %v", iss, err)
 	if _, err := c.IssueToken(ctx, "web-1", "", 0); kindOf(err) != KindExists {
 		t.Fatalf("duplicate name: %v", err)
 	}
 	spare, err := c.IssueToken(ctx, "spare", "", 60)
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	if was, err := c.CancelToken(ctx, spare.TokenID); err != nil || !was {
 		t.Fatalf("CancelToken = %t, %v", was, err)
 	}
@@ -132,13 +114,9 @@ func TestRealFbhub(t *testing.T) {
 	// Enroll with the real agent binary.
 	out := run(t, agentBin, "enroll", iss.Enrollment, "--key", p("a.key"), "--config", p("agent.toml"))
 	id, fp := field(out, "agent id:"), field(out, "fingerprint:")
-	if !ValidAgentID(id) || !ValidPin(fp) {
-		t.Fatalf("enroll output:\n%s", out)
-	}
+	failIf(t, !ValidAgentID(id) || !ValidPin(fp), "enroll output:\n%s", out)
 	recs, toks, err := c.Enrollments(ctx)
-	if err != nil || len(recs) != 1 || recs[0].AgentID != id || recs[0].State != StatePending || len(toks) != 0 {
-		t.Fatalf("Enrollments = %+v %+v, %v", recs, toks, err)
-	}
+	failIf(t, err != nil || len(recs) != 1 || recs[0].AgentID != id || recs[0].State != StatePending || len(toks) != 0, "Enrollments = %+v %+v, %v", recs, toks, err)
 
 	if _, err := c.Approve(ctx, id, hubPin); kindOf(err) != KindConflict {
 		t.Fatalf("approve with the wrong fingerprint: %v", err)
@@ -147,50 +125,30 @@ func TestRealFbhub(t *testing.T) {
 		t.Fatalf("approve unknown agent: %v", err)
 	}
 	rec, err := c.Approve(ctx, id, fp)
-	if err != nil || rec.State != StateActive || rec.Name != "web-1" {
-		t.Fatalf("Approve = %+v, %v", rec, err)
-	}
+	failIf(t, err != nil || rec.State != StateActive || rec.Name != "web-1", "Approve = %+v, %v", rec, err)
 
 	// P2: export a root, with a deny glob and a symlink out of it.
 	data := p("data")
-	if err := os.MkdirAll(filepath.Join(data, "sub"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.MkdirAll(filepath.Join(data, "sub"), 0o755))
 	big := make([]byte, 700_000)
 	for i := range big {
 		big[i] = byte(i % 251)
 	}
-	if err := os.WriteFile(filepath.Join(data, "sub", "big.bin"), big, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(data, "id.pem"), []byte("nope"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p("outside.txt"), []byte("SECRET"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(p("outside.txt"), filepath.Join(data, "escape")); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.WriteFile(filepath.Join(data, "sub", "big.bin"), big, 0o644))
+	must(t, os.WriteFile(filepath.Join(data, "id.pem"), []byte("nope"), 0o644))
+	must(t, os.WriteFile(p("outside.txt"), []byte("SECRET"), 0o644))
+	must(t, os.Symlink(p("outside.txt"), filepath.Join(data, "escape")))
 	f, err := os.OpenFile(p("agent.toml"), os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	up := p("up")
-	if err := os.MkdirAll(up, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.MkdirAll(up, 0o755))
 	_, err = fmt.Fprintf(f, "\n[[roots]]\nname = \"data\"\npath = %q\n"+
 		"\n[[roots]]\nname = \"up\"\npath = %q\nmode = \"rw\"\nchmod = true\nmax_file_bytes = 1000\n", data, up)
 	_ = f.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 
 	agent := exec.Command(agentBin, "run", "--config", p("agent.toml"))
-	if err := agent.Start(); err != nil {
-		t.Fatal(err)
-	}
+	must(t, agent.Start())
 	exited := make(chan error, 1)
 	go func() { exited <- agent.Wait() }()
 	t.Cleanup(func() { _ = agent.Process.Kill() })
@@ -207,17 +165,13 @@ func TestRealFbhub(t *testing.T) {
 	}
 	fctx := WithCaller(ctx, "admin", "it-1")
 	top, err := c.ReadDir(fctx, id, "/")
-	if err != nil || len(top.Entries) != 2 {
-		t.Fatalf("ReadDir / = %+v, %v", top, err)
-	}
+	failIf(t, err != nil || len(top.Entries) != 2, "ReadDir / = %+v, %v", top, err)
 	ls, err := c.ReadDir(fctx, id, "/data")
 	names := map[string]FileKind{}
 	for _, e := range ls.Entries {
 		names[e.Name] = e.Kind
 	}
-	if err != nil || names["sub"] != KindDir || names["escape"] != KindSymlink || len(names) != 2 {
-		t.Fatalf("ReadDir /data = %+v, %v (the .pem must be hidden)", ls, err)
-	}
+	failIf(t, err != nil || names["sub"] != KindDir || names["escape"] != KindSymlink || len(names) != 2, "ReadDir /data = %+v, %v (the .pem must be hidden)", ls, err)
 	for path, want := range map[string]Kind{"/data/escape": KindDenied, "/data/id.pem": KindDenied, "/data/nope": KindNotFound, "/nope": KindNotFound} {
 		if _, err := c.Stat(fctx, id, path); kindOf(err) != want {
 			t.Fatalf("Stat %s: %v (want kind %d)", path, err, want)
@@ -227,18 +181,12 @@ func TestRealFbhub(t *testing.T) {
 		t.Fatalf("traversal reached the agent: %v", err)
 	}
 	rd, err := c.Open(fctx, id, "/data/sub/big.bin", 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	got, err := io.ReadAll(rd)
-	if err != nil || !bytes.Equal(got, big) {
-		t.Fatalf("Open read %d bytes, %v", len(got), err)
-	}
+	failIf(t, err != nil || !bytes.Equal(got, big), "Open read %d bytes, %v", len(got), err)
 	tree := NewTree(fctx, c, id)
 	rc, err := tree.Open("/data/sub/big.bin")
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	if n, err := io.Copy(io.Discard, rc); err != nil || n != int64(len(big)) {
 		t.Fatalf("tree open: %d, %v", n, err)
 	}
@@ -256,32 +204,24 @@ func TestRealFbhub(t *testing.T) {
 	// retired and the key file on the target now holds the new one.
 	oldID := id
 	rot, err := c.RotateKey(ctx, id)
-	if err != nil || !rot.Completed || rot.NewAgentID == oldID || !ValidAgentID(rot.NewAgentID) {
-		t.Fatalf("RotateKey = %+v, %v", rot, err)
-	}
+	failIf(t, err != nil || !rot.Completed || rot.NewAgentID == oldID || !ValidAgentID(rot.NewAgentID), "RotateKey = %+v, %v", rot, err)
 	id = rot.NewAgentID
 	if got := field(run(t, agentBin, "fingerprint", "--key", p("a.key")), "agent id:"); got != id {
 		t.Fatalf("key file holds %s, want %s", got, id)
 	}
 	waitFor(t, "session under the new key", live)
 	recs, _, _ = c.Enrollments(ctx)
-	if len(recs) != 1 || recs[0].AgentID != id || recs[0].RotatedUnixMs == 0 || recs[0].RotationPending {
-		t.Fatalf("after rotation: %+v", recs)
-	}
+	failIf(t, len(recs) != 1 || recs[0].AgentID != id || recs[0].RotatedUnixMs == 0 || recs[0].RotationPending, "after rotation: %+v", recs)
 	if _, err := c.RotateKey(ctx, oldID); kindOf(err) != KindUnavailable {
 		t.Fatalf("rotating the retired ID: %v", err)
 	}
 
 	rec, was, err := c.Revoke(ctx, id)
-	if err != nil || !was || rec.State != StateRevoked {
-		t.Fatalf("Revoke = %+v %t, %v", rec, was, err)
-	}
+	failIf(t, err != nil || !was || rec.State != StateRevoked, "Revoke = %+v %t, %v", rec, was, err)
 	select {
 	case err := <-exited:
 		ee, ok := err.(*exec.ExitError)
-		if !ok || ee.Sys().(syscall.WaitStatus).ExitStatus() != 3 {
-			t.Fatalf("agent exit = %v, want status 3", err)
-		}
+		failIf(t, !ok || ee.Sys().(syscall.WaitStatus).ExitStatus() != 3, "agent exit = %v, want status 3", err)
 	case <-time.After(15 * time.Second):
 		t.Fatal("agent kept running after revoke")
 	}
@@ -298,25 +238,17 @@ func TestRealFbhub(t *testing.T) {
 	_ = hub.Wait()
 	_ = os.Remove(p("c.sock"))
 	locked := strings.Replace(cfg, fmt.Sprintf("allow_uids = [%d]", os.Getuid()), fmt.Sprintf("allow_uids = [%d]", os.Getuid()+1), 1)
-	if err := os.WriteFile(p("hub.toml"), []byte(locked), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	must(t, os.WriteFile(p("hub.toml"), []byte(locked), 0o600))
 	hub2 := exec.Command(hubBin, "run", "--config", p("hub.toml"))
-	if err := hub2.Start(); err != nil {
-		t.Fatal(err)
-	}
+	must(t, hub2.Start())
 	t.Cleanup(func() { _ = hub2.Process.Kill(); _ = hub2.Wait() })
 	waitFor(t, "control socket", func() bool { _, err := os.Stat(p("c.sock")); return err == nil })
 	c2, err := Dial(p("c.sock"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	defer c2.Close()
 	_, err = c2.Status(ctx)
 	e, ok := AsError(err)
-	if !ok || e.Kind != KindUnavailable || !strings.Contains(e.Msg, "allow_uids") {
-		t.Fatalf("uid not allowed: %v", err)
-	}
+	failIf(t, !ok || e.Kind != KindUnavailable || !strings.Contains(e.Msg, "allow_uids"), "uid not allowed: %v", err)
 }
 
 // realWrites drives P3 writes through the real binaries: the "up" root is

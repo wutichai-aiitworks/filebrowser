@@ -27,25 +27,29 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Hub_Status_FullMethodName          = "/fbhub.v1.Hub/Status"
-	Hub_ListAgents_FullMethodName      = "/fbhub.v1.Hub/ListAgents"
-	Hub_Disconnect_FullMethodName      = "/fbhub.v1.Hub/Disconnect"
-	Hub_IssueToken_FullMethodName      = "/fbhub.v1.Hub/IssueToken"
-	Hub_CancelToken_FullMethodName     = "/fbhub.v1.Hub/CancelToken"
-	Hub_ListEnrollments_FullMethodName = "/fbhub.v1.Hub/ListEnrollments"
-	Hub_Approve_FullMethodName         = "/fbhub.v1.Hub/Approve"
-	Hub_Revoke_FullMethodName          = "/fbhub.v1.Hub/Revoke"
-	Hub_Stat_FullMethodName            = "/fbhub.v1.Hub/Stat"
-	Hub_Lstat_FullMethodName           = "/fbhub.v1.Hub/Lstat"
-	Hub_RealPath_FullMethodName        = "/fbhub.v1.Hub/RealPath"
-	Hub_ReadDir_FullMethodName         = "/fbhub.v1.Hub/ReadDir"
-	Hub_Open_FullMethodName            = "/fbhub.v1.Hub/Open"
-	Hub_Put_FullMethodName             = "/fbhub.v1.Hub/Put"
-	Hub_CreateExcl_FullMethodName      = "/fbhub.v1.Hub/CreateExcl"
-	Hub_MkdirAll_FullMethodName        = "/fbhub.v1.Hub/MkdirAll"
-	Hub_Rename_FullMethodName          = "/fbhub.v1.Hub/Rename"
-	Hub_Chmod_FullMethodName           = "/fbhub.v1.Hub/Chmod"
-	Hub_RotateKey_FullMethodName       = "/fbhub.v1.Hub/RotateKey"
+	Hub_Status_FullMethodName            = "/fbhub.v1.Hub/Status"
+	Hub_ListAgents_FullMethodName        = "/fbhub.v1.Hub/ListAgents"
+	Hub_Disconnect_FullMethodName        = "/fbhub.v1.Hub/Disconnect"
+	Hub_IssueToken_FullMethodName        = "/fbhub.v1.Hub/IssueToken"
+	Hub_CancelToken_FullMethodName       = "/fbhub.v1.Hub/CancelToken"
+	Hub_ListEnrollments_FullMethodName   = "/fbhub.v1.Hub/ListEnrollments"
+	Hub_Approve_FullMethodName           = "/fbhub.v1.Hub/Approve"
+	Hub_Revoke_FullMethodName            = "/fbhub.v1.Hub/Revoke"
+	Hub_Stat_FullMethodName              = "/fbhub.v1.Hub/Stat"
+	Hub_Lstat_FullMethodName             = "/fbhub.v1.Hub/Lstat"
+	Hub_RealPath_FullMethodName          = "/fbhub.v1.Hub/RealPath"
+	Hub_ReadDir_FullMethodName           = "/fbhub.v1.Hub/ReadDir"
+	Hub_Open_FullMethodName              = "/fbhub.v1.Hub/Open"
+	Hub_Put_FullMethodName               = "/fbhub.v1.Hub/Put"
+	Hub_CreateExcl_FullMethodName        = "/fbhub.v1.Hub/CreateExcl"
+	Hub_MkdirAll_FullMethodName          = "/fbhub.v1.Hub/MkdirAll"
+	Hub_Rename_FullMethodName            = "/fbhub.v1.Hub/Rename"
+	Hub_Chmod_FullMethodName             = "/fbhub.v1.Hub/Chmod"
+	Hub_RotateKey_FullMethodName         = "/fbhub.v1.Hub/RotateKey"
+	Hub_BeginDelete_FullMethodName       = "/fbhub.v1.Hub/BeginDelete"
+	Hub_Delete_FullMethodName            = "/fbhub.v1.Hub/Delete"
+	Hub_BeginHubRotation_FullMethodName  = "/fbhub.v1.Hub/BeginHubRotation"
+	Hub_FinishHubRotation_FullMethodName = "/fbhub.v1.Hub/FinishHubRotation"
 )
 
 // HubClient is the client API for Hub service.
@@ -109,6 +113,17 @@ type HubClient interface {
 	// name and history, and the old key is refused once the agent has
 	// reconnected with the new one. UNAVAILABLE if the agent is offline.
 	RotateKey(ctx context.Context, in *RotateKeyRequest, opts ...grpc.CallOption) (*RotateKeyResponse, error)
+	// --- P5: passkey-approved delete, forwarded; the AGENT verifies ---------
+	BeginDelete(ctx context.Context, in *BeginDeleteFileRequest, opts ...grpc.CallOption) (*BeginDeleteFileResponse, error)
+	Delete(ctx context.Context, in *DeleteFileRequest, opts ...grpc.CallOption) (*DeleteFileResponse, error)
+	// --- P5: fbhub's own key ---------------------------------------------
+	// BeginHubRotation creates fbhub's next key (or returns the one in
+	// progress) and announces it to agents, which then accept either key.
+	// FinishHubRotation switches to it and retires the old key everywhere;
+	// FAILED_PRECONDITION while active agents haven't recorded it, unless
+	// force (those agents must then re-enroll).
+	BeginHubRotation(ctx context.Context, in *BeginHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error)
+	FinishHubRotation(ctx context.Context, in *FinishHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error)
 }
 
 type hubClient struct {
@@ -330,6 +345,46 @@ func (c *hubClient) RotateKey(ctx context.Context, in *RotateKeyRequest, opts ..
 	return out, nil
 }
 
+func (c *hubClient) BeginDelete(ctx context.Context, in *BeginDeleteFileRequest, opts ...grpc.CallOption) (*BeginDeleteFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginDeleteFileResponse)
+	err := c.cc.Invoke(ctx, Hub_BeginDelete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) Delete(ctx context.Context, in *DeleteFileRequest, opts ...grpc.CallOption) (*DeleteFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteFileResponse)
+	err := c.cc.Invoke(ctx, Hub_Delete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) BeginHubRotation(ctx context.Context, in *BeginHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HubRotationResponse)
+	err := c.cc.Invoke(ctx, Hub_BeginHubRotation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *hubClient) FinishHubRotation(ctx context.Context, in *FinishHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HubRotationResponse)
+	err := c.cc.Invoke(ctx, Hub_FinishHubRotation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HubServer is the server API for Hub service.
 // All implementations must embed UnimplementedHubServer
 // for forward compatibility.
@@ -391,6 +446,17 @@ type HubServer interface {
 	// name and history, and the old key is refused once the agent has
 	// reconnected with the new one. UNAVAILABLE if the agent is offline.
 	RotateKey(context.Context, *RotateKeyRequest) (*RotateKeyResponse, error)
+	// --- P5: passkey-approved delete, forwarded; the AGENT verifies ---------
+	BeginDelete(context.Context, *BeginDeleteFileRequest) (*BeginDeleteFileResponse, error)
+	Delete(context.Context, *DeleteFileRequest) (*DeleteFileResponse, error)
+	// --- P5: fbhub's own key ---------------------------------------------
+	// BeginHubRotation creates fbhub's next key (or returns the one in
+	// progress) and announces it to agents, which then accept either key.
+	// FinishHubRotation switches to it and retires the old key everywhere;
+	// FAILED_PRECONDITION while active agents haven't recorded it, unless
+	// force (those agents must then re-enroll).
+	BeginHubRotation(context.Context, *BeginHubRotationRequest) (*HubRotationResponse, error)
+	FinishHubRotation(context.Context, *FinishHubRotationRequest) (*HubRotationResponse, error)
 	mustEmbedUnimplementedHubServer()
 }
 
@@ -457,6 +523,18 @@ func (UnimplementedHubServer) Chmod(context.Context, *ChmodFileRequest) (*FileIn
 }
 func (UnimplementedHubServer) RotateKey(context.Context, *RotateKeyRequest) (*RotateKeyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RotateKey not implemented")
+}
+func (UnimplementedHubServer) BeginDelete(context.Context, *BeginDeleteFileRequest) (*BeginDeleteFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BeginDelete not implemented")
+}
+func (UnimplementedHubServer) Delete(context.Context, *DeleteFileRequest) (*DeleteFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Delete not implemented")
+}
+func (UnimplementedHubServer) BeginHubRotation(context.Context, *BeginHubRotationRequest) (*HubRotationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BeginHubRotation not implemented")
+}
+func (UnimplementedHubServer) FinishHubRotation(context.Context, *FinishHubRotationRequest) (*HubRotationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinishHubRotation not implemented")
 }
 func (UnimplementedHubServer) mustEmbedUnimplementedHubServer() {}
 func (UnimplementedHubServer) testEmbeddedByValue()             {}
@@ -796,6 +874,78 @@ func _Hub_RotateKey_Handler(srv interface{}, ctx context.Context, dec func(inter
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Hub_BeginDelete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginDeleteFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).BeginDelete(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_BeginDelete_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).BeginDelete(ctx, req.(*BeginDeleteFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_Delete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).Delete(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_Delete_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).Delete(ctx, req.(*DeleteFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_BeginHubRotation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginHubRotationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).BeginHubRotation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_BeginHubRotation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).BeginHubRotation(ctx, req.(*BeginHubRotationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Hub_FinishHubRotation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishHubRotationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).FinishHubRotation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_FinishHubRotation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).FinishHubRotation(ctx, req.(*FinishHubRotationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Hub_ServiceDesc is the grpc.ServiceDesc for Hub service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -866,6 +1016,22 @@ var Hub_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RotateKey",
 			Handler:    _Hub_RotateKey_Handler,
+		},
+		{
+			MethodName: "BeginDelete",
+			Handler:    _Hub_BeginDelete_Handler,
+		},
+		{
+			MethodName: "Delete",
+			Handler:    _Hub_Delete_Handler,
+		},
+		{
+			MethodName: "BeginHubRotation",
+			Handler:    _Hub_BeginHubRotation_Handler,
+		},
+		{
+			MethodName: "FinishHubRotation",
+			Handler:    _Hub_FinishHubRotation_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

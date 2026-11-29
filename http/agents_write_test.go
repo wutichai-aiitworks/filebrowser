@@ -100,3 +100,31 @@ func TestAgentsWritesMapErrors(t *testing.T) {
 		t.Errorf("ErrTooLarge = %d", code)
 	}
 }
+
+func TestAgentsPasskeyDelete(t *testing.T) {
+	hub := &stubHub{}
+	f := agentsFixture(t, true, hub)
+	for _, op := range []string{"delete/begin", "delete"} {
+		if code, _, _ := f.do(f.user, "POST", wURL(op), `{"path":"/r/x"}`); code != http.StatusForbidden {
+			t.Errorf("%s as non-admin = %d", op, code)
+		}
+		for _, body := range []string{`{"path":"/r"}`, `{"path":"/r/../x"}`, `{"path":"/"}`, `{"path":"/r/x","bogus":1}`} {
+			if code, _, _ := f.do(f.admin, "POST", wURL(op), body); code != http.StatusBadRequest {
+				t.Errorf("%s %s = %d", op, body, code)
+			}
+		}
+	}
+	if code, body, _ := f.do(f.admin, "POST", wURL("delete"), `{"path":"/r/x"}`); code != http.StatusBadRequest || !strings.Contains(body["error"].(string), "passkey") {
+		t.Errorf("delete without an approval = %d %v", code, body)
+	}
+	failIf(t, len(hub.calls) != 0, "hub called for refused requests: %v", hub.calls)
+	code, body, _ := f.do(f.admin, "POST", wURL("delete/begin"), `{"path":"/r/dir","recursive":true}`)
+	failIf(t, code != 200 || body["nonce"] != "bm9uY2U" || body["allow"].([]any)[0].(map[string]any)["rpId"] != "localhost", "begin = %d %v", code, body)
+	code, body, _ = f.do(f.admin, "POST", wURL("delete"), `{"path":"/r/dir","recursive":true,"nonce":"bm9uY2U","approval":{"credentialId":"Y3JlZA","authenticatorData":"YQ","clientDataJSON":"Yg","signature":"c2ln"}}`)
+	failIf(t, code != 200 || body["approvedBy"] != "alice", "delete = %d %v", code, body)
+	failIf(t, strings.Join(hub.calls, "|") != "delete-begin:/r/dir:true|delete:/r/dir:true:bm9uY2U:c2ln", "calls = %v", hub.calls)
+	g := agentsFixture(t, true, &stubHub{err: &agents.Error{Kind: agents.KindDenied, Msg: "agent: passkey approval rejected"}})
+	if code, _, _ := g.do(g.admin, "POST", wURL("delete"), `{"path":"/r/x","nonce":"n","approval":{"signature":"x"}}`); code != http.StatusForbidden {
+		t.Errorf("rejected approval = %d", code)
+	}
+}
