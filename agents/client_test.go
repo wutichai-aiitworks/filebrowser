@@ -36,6 +36,10 @@ func (f *fakeHub) ListAgents(context.Context, *hubpb.ListAgentsRequest) (*hubpb.
 	return &hubpb.ListAgentsResponse{Agents: []*hubpb.AgentInfo{{
 		AgentId: "a1", Pin: "p1", RemoteAddr: "10.8.0.7:4000", AgentVersion: "0.1.0",
 		Os: "linux", Arch: "x86_64", Hostname: "web-1", ConnectedUnixMs: 10, LastHeartbeatUnixMs: 20,
+		Policy: &hubpb.Policy{
+			Roots:      []*hubpb.RootInfo{{Name: "logs", Path: "/var/log/app", Mode: "ro"}},
+			MaxStreams: 4, MaxBandwidthBps: 100, RpcTimeoutSecs: 120, DenyGlobs: []string{"**/*.pem"},
+		},
 	}}}, nil
 }
 
@@ -98,6 +102,12 @@ func (f *fakeHub) Revoke(_ context.Context, r *hubpb.RevokeRequest) (*hubpb.Revo
 // to 104 bytes) and returns a client for it.
 func serve(t *testing.T, f *fakeHub) *Client {
 	t.Helper()
+	return serveImpl(t, f)
+}
+
+// serveImpl serves any Hub implementation the same way.
+func serveImpl(t *testing.T, f hubpb.HubServer) *Client {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "fbh")
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +142,9 @@ func TestClientCallsEveryRPC(t *testing.T) {
 	ss, err := c.Sessions(ctx)
 	if err != nil || len(ss) != 1 || ss[0].Hostname != "web-1" || ss[0].LastHeartbeatUnixMs != 20 {
 		t.Fatalf("Sessions = %+v, %v", ss, err)
+	}
+	if p := ss[0].Policy; p == nil || len(p.Roots) != 1 || p.Roots[0].Path != "/var/log/app" || p.MaxStreams != 4 || p.DenyGlobs[0] != "**/*.pem" {
+		t.Fatalf("Policy = %+v", ss[0].Policy)
 	}
 	recs, toks, err := c.Enrollments(ctx)
 	if err != nil || len(recs) != 4 || len(toks) != 1 || toks[0].TokenID != "t1" {

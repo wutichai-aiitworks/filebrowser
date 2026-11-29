@@ -1,4 +1,4 @@
-import { fetchJSON } from "./utils";
+import { createURL, fetchJSON } from "./utils";
 
 const base = "/api/agents";
 
@@ -49,3 +49,24 @@ export const disconnect = (agentId: string) =>
     `${base}/${encodeURIComponent(agentId)}/disconnect`,
     json("POST")
   );
+
+// ── P2: read-only browsing ───────────────────────────────────────────────
+
+const fsBase = (agentId: string) => `${base}/${encodeURIComponent(agentId)}/fs`;
+
+export const listDir = (agentId: string, path: string) =>
+  fetchJSON<AgentListing>(
+    `${fsBase(agentId)}?path=${encodeURIComponent(path)}`
+  );
+
+export const stat = (agentId: string, path: string) =>
+  fetchJSON<AgentEntry>(
+    `${fsBase(agentId)}/stat?path=${encodeURIComponent(path)}`
+  );
+
+/**
+ * The download URL. A plain GET authenticates with filebrowser's auth
+ * cookie, so the browser streams the file to disk instead of to memory.
+ */
+export const downloadURL = (agentId: string, path: string) =>
+  createURL(`api/agents/${agentId}/fs/download`, { path });

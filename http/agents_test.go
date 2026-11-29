@@ -2,6 +2,7 @@ package fbhttp
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,10 +19,12 @@ const (
 	testPin     = "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
-// stubHub records calls; err, when set, fails every call.
+// stubHub records calls; err, when set, fails every call. readErr makes
+// an opened file fail after its first two bytes.
 type stubHub struct {
-	err   error
-	calls []string
+	err     error
+	readErr error
+	calls   []string
 }
 
 func (s *stubHub) Status(context.Context) (*agents.Status, error) {
@@ -77,6 +80,67 @@ func (s *stubHub) Revoke(_ context.Context, id string) (*agents.Enrollment, bool
 }
 
 func (s *stubHub) Close() error { return nil }
+
+func (s *stubHub) Stat(_ context.Context, id, p string) (*agents.FileInfo, error) {
+	s.calls = append(s.calls, "stat:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.FileInfo{Name: agents.BaseName(p), Kind: agents.KindDir}, nil
+}
+
+func (s *stubHub) Lstat(ctx context.Context, id, p string) (*agents.FileInfo, error) {
+	return s.Stat(ctx, id, p)
+}
+
+func (s *stubHub) RealPath(_ context.Context, _, p string) (string, error) { return p, s.err }
+
+func (s *stubHub) ReadDir(_ context.Context, id, p string) (*agents.Listing, error) {
+	s.calls = append(s.calls, "readdir:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.Listing{Entries: []agents.FileInfo{
+		{Name: "z.txt", Kind: agents.KindFile, Size: 3},
+		{Name: "b", Kind: agents.KindDir},
+		{Name: "a.log", Kind: agents.KindFile, Size: 1},
+		{Name: "a", Kind: agents.KindDir},
+	}, Skipped: 1}, nil
+}
+
+// stubStream serves data, then fails with err if set.
+type stubStream struct {
+	info agents.FileInfo
+	data []byte
+	err  error
+}
+
+func (r *stubStream) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		if r.err != nil {
+			return 0, r.err
+		}
+		return 0, io.EOF
+	}
+	n := copy(p, r.data)
+	r.data = r.data[n:]
+	return n, nil
+}
+func (r *stubStream) Close() error          { return nil }
+func (r *stubStream) Meta() agents.FileInfo { return r.info }
+func (r *stubStream) Len() int64            { return 5 }
+
+func (s *stubHub) Open(_ context.Context, id, p string, _, _ int64) (agents.FileStream, error) {
+	s.calls = append(s.calls, "open:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	info := agents.FileInfo{Name: agents.BaseName(p), Kind: agents.KindFile, Size: 5}
+	if s.readErr != nil {
+		return &stubStream{info: info, data: []byte("he"), err: s.readErr}, nil
+	}
+	return &stubStream{info: info, data: []byte("hello")}, nil
+}
 
 // agentsFixture reuses the remotes fixture's store, users and tokens, and
 // mounts the agents API on its router.

@@ -26,6 +26,8 @@ interface AgentSession {
   hostname: string;
   connectedUnixMs: number;
   lastHeartbeatUnixMs: number;
+  /** Exported roots and limits, as the agent reported them. */
+  policy?: AgentPolicy;
 }
 
 interface AgentRecord {
@@ -63,4 +65,44 @@ interface AgentIssued {
   tokenId: string;
   enrollment: string;
   expiresUnixMs: number;
+}
+
+/** P2: what a path on an agent is. */
+type AgentFileKind = "file" | "dir" | "symlink" | "other";
+
+interface AgentFileInfo {
+  name: string;
+  kind: AgentFileKind;
+  size: number;
+  /** Permission bits only. */
+  mode: number;
+  modifiedUnixMs: number;
+}
+
+interface AgentEntry extends AgentFileInfo {
+  path: string;
+}
+
+interface AgentListing {
+  path: string;
+  entries: AgentEntry[];
+  /** The listing hit the 100 000-entry cap. */
+  truncated: boolean;
+  /** Entries left out as unsafe to show (names, not policy). */
+  skipped: number;
+}
+
+interface AgentPolicyRoot {
+  name: string;
+  path: string;
+  mode: string;
+}
+
+/** The agent's effective local policy, as it reported it. */
+interface AgentPolicy {
+  roots: AgentPolicyRoot[];
+  maxStreams: number;
+  maxBandwidthBps: number;
+  rpcTimeoutSecs: number;
+  denyGlobs: string[];
 }

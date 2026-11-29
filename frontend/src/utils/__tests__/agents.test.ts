@@ -2,12 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   STALE_AFTER_MS,
   agentHealth,
+  bandwidth,
   compactDuration,
+  crumbs,
   countdown,
   enrollCommand,
   groupAgents,
   normalizePin,
+  parentPath,
+  permString,
   validAgentName,
+  validAgentPath,
   validExpectedHost,
 } from "../agents";
 
@@ -130,5 +135,52 @@ describe("groupAgents and validation", () => {
     expect(validExpectedHost("")).toBe(true);
     expect(validExpectedHost("web-1.example")).toBe(true);
     expect(validExpectedHost("web/1")).toBe(false);
+  });
+});
+
+describe("browsing helpers", () => {
+  it("builds breadcrumbs and parents", () => {
+    expect(crumbs("/")).toEqual([{ label: "/", path: "/" }]);
+    expect(crumbs("/logs/app/x.log")).toEqual([
+      { label: "/", path: "/" },
+      { label: "logs", path: "/logs" },
+      { label: "app", path: "/logs/app" },
+      { label: "x.log", path: "/logs/app/x.log" },
+    ]);
+    expect(parentPath("/logs/app")).toBe("/logs");
+    expect(parentPath("/logs")).toBe("/");
+    expect(parentPath("/")).toBe("/");
+  });
+
+  it("refuses paths the server would refuse", () => {
+    for (const ok of ["/", "/logs", "/logs/a b/ç.txt", "/r/..x"]) {
+      expect(validAgentPath(ok)).toBe(true);
+    }
+    for (const bad of [
+      "",
+      "logs",
+      "//",
+      "/logs/",
+      "/logs//a",
+      "/logs/.",
+      "/logs/../etc",
+      "/a\u0000b",
+      "/a\nb",
+      "/bad root",
+      "/" + "a".repeat(65),
+    ]) {
+      expect(validAgentPath(bad)).toBe(false);
+    }
+  });
+
+  it("formats permissions and bandwidth", () => {
+    expect(permString(0o755, "dir")).toBe("drwxr-xr-x");
+    expect(permString(0o640, "file")).toBe("-rw-r-----");
+    expect(permString(0o777, "symlink")).toBe("lrwxrwxrwx");
+    expect(permString(0, "other")).toBe("?---------");
+    expect(bandwidth(0)).toBe("∞");
+    expect(bandwidth(50 * 1024 * 1024)).toBe("50 MiB/s");
+    expect(bandwidth(1536)).toBe("1.5 KiB/s");
+    expect(bandwidth(10)).toBe("10 B/s");
   });
 });

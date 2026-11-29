@@ -67,6 +67,10 @@ func (a *agentsAPI) register(api *mux.Router, monkey func(handleFunc, string) ht
 	r.Handle("/{id:[a-z2-7]{26}}/approve", monkey(a.admin(a.approve), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/revoke", monkey(a.admin(a.revoke), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/disconnect", monkey(a.admin(a.disconnect), "")).Methods("POST")
+	// P2: read-only browsing (agents_fs.go).
+	r.Handle("/{id:[a-z2-7]{26}}/fs", monkey(a.admin(a.fsList), "")).Methods("GET")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/stat", monkey(a.admin(a.fsStat), "")).Methods("GET")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/download", monkey(a.admin(a.fsDownload), "")).Methods("GET")
 }
 
 // admin wraps fn with the admin check, a body cap and no-store caching
@@ -288,8 +292,10 @@ func (a *agentsAPI) hubError(w http.ResponseWriter, err error) (int, error) {
 			st = http.StatusConflict
 		case agents.KindExhausted:
 			st = http.StatusTooManyRequests
-		case agents.KindUnavailable:
+		case agents.KindUnavailable, agents.KindIntegrity:
 			st = http.StatusBadGateway
+		case agents.KindDenied:
+			st = http.StatusForbidden
 		}
 	}
 	return writeError(w, st, errors.New(hubMessage(err)))

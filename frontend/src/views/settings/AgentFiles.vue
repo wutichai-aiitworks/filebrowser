@@ -1,0 +1,440 @@
+<template>
+  <div class="remotes agents agent-files">
+    <div class="remotes-head">
+      <div>
+        <router-link to="/settings/agents" class="agent-files__back">
+          <i class="material-icons" aria-hidden="true">arrow_back</i
+          >{{ t("agents.title") }}
+        </router-link>
+        <h2>{{ t("agents.filesTitle", { name: agent?.name || agentId }) }}</h2>
+        <p v-if="agent?.session" class="small muted">
+          {{ agent.session.hostname }} · {{ agent.session.os }}/{{
+            agent.session.arch
+          }}
+          · {{ t("agents.readOnly") }}
+        </p>
+      </div>
+      <button
+        class="button button--flat"
+        type="button"
+        :disabled="loading"
+        @click="load"
+      >
+        <i class="material-icons" aria-hidden="true">refresh</i
+        >{{ t("agents.refresh") }}
+      </button>
+    </div>
+
+    <p v-if="notice" class="remotes-alert remotes-alert--error" role="alert">
+      <i class="material-icons" aria-hidden="true">error</i>
+      <span>{{ notice }}</span>
+    </p>
+
+    <template v-if="agent?.session">
+      <nav class="agent-files__crumbs" :aria-label="t('agents.location')">
+        <template v-for="(c, i) in crumbs(path)" :key="c.path">
+          <span v-if="i > 1" class="muted" aria-hidden="true">/</span>
+          <button
+            v-if="i < crumbs(path).length - 1"
+            type="button"
+            class="agent-files__crumb"
+            :aria-label="i === 0 ? t('agents.allRoots') : undefined"
+            @click="go(c.path)"
+          >
+            <i v-if="i === 0" class="material-icons" aria-hidden="true">dns</i>
+            <span v-else>{{ c.label }}</span>
+          </button>
+          <span
+            v-else
+            class="agent-files__crumb agent-files__crumb--here"
+            :aria-label="i === 0 ? t('agents.allRoots') : undefined"
+          >
+            <i v-if="i === 0" class="material-icons" aria-hidden="true">dns</i>
+            <span v-else>{{ c.label }}</span>
+          </span>
+        </template>
+      </nav>
+
+      <div class="card">
+        <div
+          v-if="listing && listing.truncated"
+          class="remotes-alert remotes-alert--warn agent-files__note"
+        >
+          <i class="material-icons" aria-hidden="true">warning</i>
+          <span>{{ t("agents.truncated") }}</span>
+        </div>
+        <div
+          v-if="listing && listing.skipped"
+          class="remotes-alert remotes-alert--warn agent-files__note"
+        >
+          <i class="material-icons" aria-hidden="true">visibility_off</i>
+          <span>{{ t("agents.skipped", { n: listing.skipped }) }}</span>
+        </div>
+        <table class="agents-table agent-files__table">
+          <thead>
+            <tr>
+              <th>{{ t("agents.colName") }}</th>
+              <th class="num agent-files__wide">{{ t("agents.colSize") }}</th>
+              <th class="agent-files__wide">{{ t("agents.colModified") }}</th>
+              <th class="agent-files__wide">{{ t("agents.colMode") }}</th>
+              <th class="num">
+                <span class="sr-only">{{ t("agents.colActions") }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="path !== '/'">
+              <td colspan="5">
+                <button
+                  type="button"
+                  class="agent-files__name"
+                  @click="go(parentPath(path))"
+                >
+                  <i class="material-icons" aria-hidden="true">arrow_upward</i
+                  >..
+                </button>
+              </td>
+            </tr>
+            <tr v-for="e in listing?.entries || []" :key="e.path">
+              <td>
+                <button
+                  v-if="e.kind !== 'other'"
+                  type="button"
+                  class="agent-files__name"
+                  :title="e.path"
+                  @click="open(e)"
+                >
+                  <i
+                    class="material-icons"
+                    aria-hidden="true"
+                    :class="'kind-' + e.kind"
+                    >{{ icon(e) }}</i
+                  >
+                  <span>{{ e.name }}</span>
+                </button>
+                <span
+                  v-else
+                  class="agent-files__name muted"
+                  :title="t('agents.special')"
+                >
+                  <i class="material-icons" aria-hidden="true">block</i>
+                  <span>{{ e.name }}</span>
+                </span>
+              </td>
+              <td class="num agent-files__wide">
+                {{ e.kind === "file" ? filesize(e.size) : "—" }}
+              </td>
+              <td class="agent-files__wide muted">
+                {{
+                  e.modifiedUnixMs
+                    ? new Date(e.modifiedUnixMs).toLocaleString()
+                    : "—"
+                }}
+              </td>
+              <td class="agent-files__wide">
+                <code>{{ permString(e.mode, e.kind) }}</code>
+              </td>
+              <td class="num">
+                <button
+                  v-if="e.kind === 'file'"
+                  class="action"
+                  type="button"
+                  :title="t('buttons.download')"
+                  :aria-label="t('buttons.download') + ' ' + e.name"
+                  @click="download(e.path)"
+                >
+                  <i class="material-icons" aria-hidden="true">file_download</i>
+                </button>
+              </td>
+            </tr>
+            <tr v-if="listing && !listing.entries.length">
+              <td colspan="5" class="muted">
+                {{ path === "/" ? t("agents.noRoots") : t("agents.emptyDir") }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- What the agent's own policy allows (display only). -->
+      <div v-if="path === '/' && policy" class="card agent-files__policy">
+        <div class="card-title">
+          <h3>{{ t("agents.policyTitle") }}</h3>
+        </div>
+        <div class="card-content">
+          <p class="small muted">{{ t("agents.policyHint") }}</p>
+          <ul class="agent-files__roots">
+            <li v-for="r in policy.roots" :key="r.name">
+              <b>/{{ r.name }}</b>
+              <code>{{ r.path }}</code>
+              <span class="badge" :class="r.mode === 'rw' ? 'warn' : 'ok'">{{
+                r.mode
+              }}</span>
+            </li>
+          </ul>
+          <p class="small">
+            {{
+              t("agents.policyLimits", {
+                streams: policy.maxStreams,
+                bw: bandwidth(policy.maxBandwidthBps),
+                secs: policy.rpcTimeoutSecs,
+              })
+            }}
+          </p>
+          <p v-if="policy.denyGlobs.length" class="small">
+            {{ t("agents.policyDeny") }}
+            <code
+              v-for="g in policy.denyGlobs"
+              :key="g"
+              class="agent-files__glob"
+              >{{ g }}</code
+            >
+          </p>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, inject, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
+import * as api from "@/api/agents";
+import { errorMessage } from "@/api/remotes";
+import { filesize } from "@/utils";
+import {
+  bandwidth,
+  crumbs,
+  parentPath,
+  permString,
+  validAgentPath,
+} from "@/utils/agents";
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const $showError = inject<IToastError>("$showError")!;
+
+const agentId = computed(() => String(route.params.id || ""));
+const path = computed(() => {
+  const p = String(route.query.path || "/");
+  return validAgentPath(p) ? p : "/";
+});
+
+const agent = ref<AgentRecord | null>(null);
+const listing = ref<AgentListing | null>(null);
+const notice = ref("");
+const loading = ref(false);
+const policy = computed(() => agent.value?.session?.policy ?? null);
+
+const icon = (e: AgentEntry) =>
+  ({ dir: "folder", symlink: "link", file: "insert_drive_file" })[
+    e.kind as "dir" | "symlink" | "file"
+  ] ?? "block";
+
+const loadAgent = async () => {
+  const l = await api.list();
+  agent.value = l.agents.find((a) => a.agentId === agentId.value) ?? null;
+  if (!agent.value || agent.value.state !== "active") {
+    notice.value = t("agents.notActive");
+    return false;
+  }
+  if (!agent.value.session) {
+    notice.value = t("agents.offlineBrowse");
+    return false;
+  }
+  return true;
+};
+
+const load = async () => {
+  loading.value = true;
+  notice.value = "";
+  try {
+    if (!(await loadAgent())) return;
+    listing.value = await api.listDir(agentId.value, path.value);
+  } catch (e) {
+    listing.value = null;
+    notice.value = errorMessage(e);
+  } finally {
+    loading.value = false;
+  }
+};
+
+const go = (p: string) => {
+  router.push({ query: p === "/" ? {} : { path: p } });
+};
+
+/** Checks the file first, so a refusal shows here, not as a broken download. */
+const download = async (p: string) => {
+  try {
+    const st = await api.stat(agentId.value, p);
+    if (st.kind !== "file") {
+      $showError(t("agents.notAFile"));
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = api.downloadURL(agentId.value, p);
+    a.rel = "noopener";
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) {
+    $showError(errorMessage(e));
+  }
+};
+
+/** Directories open; files download; links are resolved first. */
+const open = async (e: AgentEntry) => {
+  if (e.kind === "dir") return go(e.path);
+  if (e.kind === "file") return download(e.path);
+  try {
+    const st = await api.stat(agentId.value, e.path);
+    if (st.kind === "dir") go(e.path);
+    else if (st.kind === "file") await download(e.path);
+    else $showError(t("agents.special"));
+  } catch (err) {
+    $showError(errorMessage(err));
+  }
+};
+
+watch(path, () => {
+  listing.value = null;
+  load();
+});
+onMounted(load);
+</script>
+
+<style scoped>
+.agent-files__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.25rem;
+}
+.agent-files__back i {
+  font-size: 1rem;
+}
+/* filebrowser styles every <nav> as its fixed sidebar; undo that here. */
+nav.agent-files__crumbs {
+  all: unset;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.75rem;
+}
+.agent-files__crumb {
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.35rem;
+  border-radius: 4px;
+  color: var(--ds-link, var(--blue));
+  cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.agent-files__crumb i {
+  font-size: 1.1rem;
+}
+.agent-files__crumb--here {
+  color: inherit;
+  font-weight: 600;
+  cursor: default;
+}
+.agent-files__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.agent-files__name:hover span {
+  text-decoration: underline;
+}
+.agent-files__name i {
+  font-size: 1.2rem;
+  flex: none;
+}
+.kind-dir {
+  color: var(--ds-warn, #e0a000);
+}
+.kind-symlink {
+  color: var(--ds-subtle, inherit);
+}
+.agent-files__note {
+  margin: 0.75rem 1.25rem 0;
+}
+.agent-files__policy {
+  margin-top: 1rem;
+}
+.agent-files__roots {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.agent-files__roots li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.agent-files__roots code,
+.agent-files__glob {
+  overflow-wrap: anywhere;
+}
+.agent-files__glob {
+  margin-right: 0.4rem;
+}
+/* Same compact table as the Agents page. */
+.agents-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.agents-table th {
+  padding: 0.4rem 1.25rem;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ds-subtle, inherit);
+}
+.agents-table td {
+  padding: 0.5rem 1.25rem;
+  border-top: 1px solid var(--ds-border, rgba(127, 127, 127, 0.2));
+  overflow-wrap: anywhere;
+}
+.agents-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .agent-files__wide {
+    display: none;
+  }
+  .agents-table th,
+  .agents-table td {
+    padding: 0.45rem 0.75rem;
+  }
+}
+</style>

@@ -387,6 +387,16 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
               </template>
               <span v-else class="muted">{{ t("agents.offlineHint") }}</span>
             </div>
+            <div v-if="a.session?.policy" class="health-line small">
+              <i class="material-icons">folder_shared</i>
+              <template v-if="a.session.policy.roots.length">
+                <span>{{ t("agents.exports") }}</span>
+                <code v-for="r in a.session.policy.roots" :key="r.name"
+                  >/{{ r.name }} ({{ r.mode }})</code
+                >
+              </template>
+              <span v-else class="muted">{{ t("agents.exportsNone") }}</span>
+            </div>
             <div class="pubkey">
               <div class="pubkey__label">{{ t("agents.fingerprint") }}</div>
               <div class="pubkey__box">
@@ -407,6 +417,14 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
                 ><code>{{ a.agentId }}</code></span
               >
               <span class="spacer"></span>
+              <router-link
+                v-if="a.connected"
+                class="button button--flat"
+                :to="`/settings/agents/${a.agentId}/browse`"
+              >
+                <i class="material-icons">folder_open</i
+                >{{ t("agents.browse") }}
+              </router-link>
               <button
                 v-if="a.connected"
                 class="button button--flat"

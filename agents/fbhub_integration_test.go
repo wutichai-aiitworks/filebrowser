@@ -11,8 +11,10 @@ package agents
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -148,6 +150,37 @@ func TestRealFbhub(t *testing.T) {
 		t.Fatalf("Approve = %+v, %v", rec, err)
 	}
 
+	// P2: export a root, with a deny glob and a symlink out of it.
+	data := p("data")
+	if err := os.MkdirAll(filepath.Join(data, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	big := make([]byte, 700_000)
+	for i := range big {
+		big[i] = byte(i % 251)
+	}
+	if err := os.WriteFile(filepath.Join(data, "sub", "big.bin"), big, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "id.pem"), []byte("nope"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p("outside.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(p("outside.txt"), filepath.Join(data, "escape")); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(p("agent.toml"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = fmt.Fprintf(f, "\n[[roots]]\nname = \"data\"\npath = %q\n", data)
+	_ = f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	agent := exec.Command(agentBin, "run", "--config", p("agent.toml"))
 	if err := agent.Start(); err != nil {
 		t.Fatal(err)
@@ -161,6 +194,52 @@ func TestRealFbhub(t *testing.T) {
 		return err == nil && len(ss) == 1 && ss[0].AgentID == id && ss[0].LastHeartbeatUnixMs > 0
 	}
 	waitFor(t, "session with heartbeat", live)
+
+	ss, _ := c.Sessions(ctx)
+	if pol := ss[0].Policy; pol == nil || len(pol.Roots) != 1 || pol.Roots[0].Name != "data" || pol.Roots[0].Mode != "ro" {
+		t.Fatalf("policy = %+v", ss[0].Policy)
+	}
+	fctx := WithCaller(ctx, "admin", "it-1")
+	top, err := c.ReadDir(fctx, id, "/")
+	if err != nil || len(top.Entries) != 1 || top.Entries[0].Name != "data" {
+		t.Fatalf("ReadDir / = %+v, %v", top, err)
+	}
+	ls, err := c.ReadDir(fctx, id, "/data")
+	names := map[string]FileKind{}
+	for _, e := range ls.Entries {
+		names[e.Name] = e.Kind
+	}
+	if err != nil || names["sub"] != KindDir || names["escape"] != KindSymlink || len(names) != 2 {
+		t.Fatalf("ReadDir /data = %+v, %v (the .pem must be hidden)", ls, err)
+	}
+	for path, want := range map[string]Kind{"/data/escape": KindDenied, "/data/id.pem": KindDenied, "/data/nope": KindNotFound, "/nope": KindNotFound} {
+		if _, err := c.Stat(fctx, id, path); kindOf(err) != want {
+			t.Fatalf("Stat %s: %v (want kind %d)", path, err, want)
+		}
+	}
+	if _, err := c.Stat(fctx, id, "/data/../outside.txt"); kindOf(err) != KindInvalid {
+		t.Fatalf("traversal reached the agent: %v", err)
+	}
+	rd, err := c.Open(fctx, id, "/data/sub/big.bin", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(rd)
+	if err != nil || !bytes.Equal(got, big) {
+		t.Fatalf("Open read %d bytes, %v", len(got), err)
+	}
+	tree := NewTree(fctx, c, id)
+	rc, err := tree.Open("/data/sub/big.bin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := io.Copy(io.Discard, rc); err != nil || n != int64(len(big)) {
+		t.Fatalf("tree open: %d, %v", n, err)
+	}
+	if _, err := tree.Open("/data/escape"); err == nil {
+		t.Fatal("symlink out of the root opened through the tree")
+	}
+
 	if was, err := c.Disconnect(ctx, id); err != nil || !was {
 		t.Fatalf("Disconnect = %t, %v", was, err)
 	}

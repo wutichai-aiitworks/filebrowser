@@ -77,3 +77,69 @@ export const validAgentName = (s: string) => /^[A-Za-z0-9._-]{1,64}$/.test(s);
 /** Optional expected host rule shared with fbhub. */
 export const validExpectedHost = (s: string) =>
   /^[A-Za-z0-9.-]{0,253}$/.test(s);
+
+// ── P2: browsing an agent's exported roots ──────────────────────────────
+
+/** One breadcrumb: its label and the agent path it opens. */
+export interface Crumb {
+  label: string;
+  path: string;
+}
+
+/**
+ * Breadcrumbs for an agent path: "/" (the roots) first, then one per
+ * component. Paths come from the server and are already clean.
+ */
+export function crumbs(path: string): Crumb[] {
+  const out: Crumb[] = [{ label: "/", path: "/" }];
+  let acc = "";
+  for (const part of path.split("/").filter(Boolean)) {
+    acc += "/" + part;
+    out.push({ label: part, path: acc });
+  }
+  return out;
+}
+
+/** The parent of an agent path ("/" stays "/"). */
+export function parentPath(path: string): string {
+  const i = path.lastIndexOf("/");
+  return i <= 0 ? "/" : path.slice(0, i);
+}
+
+/**
+ * Mirrors the server's path grammar closely enough to refuse a pasted or
+ * edited path before a request: "/" or "/<root>/…" with no empty, "." or
+ * ".." component and no control characters.
+ */
+export function validAgentPath(p: string): boolean {
+  if (p === "/") return true;
+  if (!p.startsWith("/") || p.length > 4096) return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(p)) return false;
+  const parts = p.slice(1).split("/");
+  if (parts.some((c) => c === "" || c === "." || c === "..")) return false;
+  return /^[A-Za-z0-9._-]{1,64}$/.test(parts[0]);
+}
+
+/** "rwxr-xr-x" for permission bits, prefixed by the kind ("d", "l", "-", "?"). */
+export function permString(mode: number, kind: AgentFileKind): string {
+  const k = { dir: "d", symlink: "l", file: "-", other: "?" }[kind] ?? "?";
+  let s = "";
+  for (let shift = 6; shift >= 0; shift -= 3) {
+    const b = (mode >> shift) & 7;
+    s += (b & 4 ? "r" : "-") + (b & 2 ? "w" : "-") + (b & 1 ? "x" : "-");
+  }
+  return k + s;
+}
+
+/** Bytes per second as "50 MiB/s"; 0 means no cap. */
+export function bandwidth(bps: number): string {
+  if (!bps) return "∞";
+  const units = ["B", "KiB", "MiB", "GiB"];
+  let v = bps;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u++;
+  }
+  return `${Number.isInteger(v) ? v : v.toFixed(1)} ${units[u]}/s`;
+}
