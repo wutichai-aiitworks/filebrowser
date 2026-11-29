@@ -10,7 +10,7 @@ import html
 import pathlib
 import textwrap
 
-REV = "02f3203"
+REV = "2ebfb81"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "filebrowser-agent-flows.html"
 
 # ---------------------------------------------------------------- flow spec
@@ -52,7 +52,7 @@ flow("Core functions", "hub-startup", "fbhub startup (fbhub run)",
          (2, "end", "Remove control.sock; exit 0", {}),
      ],
      ["crates/hub/src/main.rs:329-367", "crates/hub/src/config.rs:96-140", "crates/core/src/file.rs:23-40",
-      "crates/core/src/identity.rs:164-180", "crates/hub/src/registry.rs:223-253", "crates/hub/src/control.rs:75-102"],
+      "crates/core/src/identity.rs:164-180", "crates/hub/src/registry.rs:223-253", "crates/hub/src/control.rs:76-103"],
      ["Both sockets are bound before anything is served: a bad control socket must not leave agents connected to a hub filebrowser can't reach."])
 
 flow("Core functions", "agent-run", "Agent run loop (filebrowser-agent run)",
@@ -72,7 +72,7 @@ flow("Core functions", "agent-run", "Agent run loop (filebrowser-agent run)",
          (3, "io", "Delete agent.key", {"edge": "Stopped::Revoked"}),
          (0, "end", "Exit 3: RestartPreventExitStatus=3 keeps it stopped", {}),
      ],
-     ["crates/agent/src/main.rs:277-324", "crates/agent/src/files.rs:227-268", "crates/agent/src/config.rs:204-254", "crates/agent/src/agent.rs:158-189", "crates/agent/src/agent.rs:293-302",
+     ["crates/agent/src/main.rs:277-324", "crates/agent/src/files.rs:241-284", "crates/agent/src/config.rs:219-286", "crates/agent/src/agent.rs:158-189", "crates/agent/src/agent.rs:293-302",
       "deploy/filebrowser-agent.service"],
      ["systemd restarts the agent on failure; the only exit it must not restart is 3 (revoked)."])
 
@@ -113,7 +113,7 @@ flow("Core functions", "session-open", "Session open (ALPN fbagent/1)",
          (0, "end", "Session live: client() usable until closed", {}),
      ],
      ["crates/hub/src/hub.rs:272-348", "crates/hub/src/hub.rs:400-445", "crates/hub/src/hub.rs:529-544",
-      "crates/agent/src/service.rs:265-284"],
+      "crates/agent/src/service.rs:335-354"],
      ["Self-reported Hello fields (hostname, os, version) are display only; identity comes from the TLS key."])
 
 flow("Core functions", "heartbeat", "Heartbeat and liveness",
@@ -128,7 +128,7 @@ flow("Core functions", "heartbeat", "Heartbeat and liveness",
          (0, "act", "Store last_heartbeat_unix_ms; wait for next", {}),
          (0, "end", "Repeat until the session closes", {}),
      ],
-     ["crates/hub/src/hub.rs:546-575", "crates/agent/src/service.rs:290-320"],
+     ["crates/hub/src/hub.rs:546-575", "crates/agent/src/service.rs:360-390"],
      ["HTTP/2 keepalive (15 s ping, 10 s timeout) on both ends is a second, transport-level liveness check."])
 
 flow("Core functions", "registry-save", "Registry mutation and persistence",
@@ -173,7 +173,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-status", "Hub.Status",
      CTLLANES, GATE + [
          (2, "act", "Read pin, VERSION, live session count", {"edge": "Status()"}),
          (0, "end", "StatusResponse{hub_pin, version, sessions}", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:230-236"])
+     ], ["crates/hub/src/control.rs:231-237"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-list-agents", "Hub.ListAgents",
      "Every live, authenticated session (not the registry: see ListEnrollments).",
@@ -181,7 +181,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-list-agents", "Hub.ListAgents",
          (2, "act", "Snapshot live sessions, sorted by agent ID", {"edge": "ListAgents()"}),
          (2, "act", "Per session: ID, pin, remote, Hello facts (display only), connected, last heartbeat", {}),
          (0, "end", "ListAgentsResponse{agents}", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:238-260", "crates/hub/src/hub.rs:447-457"])
+     ], ["crates/hub/src/control.rs:239-261", "crates/hub/src/hub.rs:447-457"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-disconnect", "Hub.Disconnect",
      "Drops a live session without changing the registry, so an active agent reconnects after its backoff.",
@@ -189,7 +189,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-disconnect", "Hub.Disconnect",
          (2, "dec", "Live session for agent_id?", {"no": "was_connected = false", "edge": "Disconnect(id)"}),
          (2, "act", "session.close(): cancel the connection task", {}),
          (0, "end", "was_connected = true", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:262-270", "crates/hub/src/hub.rs:459-462"])
+     ], ["crates/hub/src/control.rs:263-271", "crates/hub/src/hub.rs:459-462"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-issue-token", "Hub.IssueToken",
      "Creates the one-time enrollment string. It is returned once and never stored; the hub keeps only the secret's SHA-256.",
@@ -203,7 +203,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-issue-token", "Hub.IssueToken",
          (3, "io", "Store {id, sha256(secret), name, host, expiry}; persist", {}),
          (2, "act", "Format fbe1.<id>.<secret>.<hub pin>@<listen addr>; log at warn", {}),
          (0, "end", "IssueTokenResponse{token_id, enrollment, expires} (shown once)", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:272-290", "crates/hub/src/hub.rs:473-490", "crates/hub/src/registry.rs:360-402"],
+     ], ["crates/hub/src/control.rs:273-291", "crates/hub/src/hub.rs:473-490", "crates/hub/src/registry.rs:360-402"],
      ["While any token is outstanding, unknown keys may complete the TLS handshake, and nothing more than enroll."])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-cancel-token", "Hub.CancelToken",
@@ -211,7 +211,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-cancel-token", "Hub.CancelToken",
      CTLLANES, GATE + [
          (3, "act", "Prune expired; remove token with this id; persist", {"edge": "CancelToken(id)"}),
          (0, "end", "was_outstanding (true if it was removed); logged at warn", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:292-304", "crates/hub/src/registry.rs:404-411"])
+     ], ["crates/hub/src/control.rs:293-305", "crates/hub/src/registry.rs:404-411"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-list-enrollments", "Hub.ListEnrollments",
      "The registry view: every agent in any state plus outstanding tokens, never their secrets.",
@@ -220,7 +220,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-list-enrollments", "Hub.ListEnrollments"
          (2, "act", "connected = a live session exists for the ID", {}),
          (3, "act", "Live tokens sorted by expiry: id, name, expected host, issued, expires", {}),
          (0, "end", "ListEnrollmentsResponse{agents, tokens}", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:306-328", "crates/hub/src/registry.rs:524-550"])
+     ], ["crates/hub/src/control.rs:307-329", "crates/hub/src/registry.rs:524-550"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-approve", "Hub.Approve",
      "Activates a pending agent. The admin must type the fingerprint shown on the target, so the out-of-band comparison can't be skipped.",
@@ -232,7 +232,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-approve", "Hub.Approve",
          (3, "io", "state = active, approved_unix_ms = now; persist", {}),
          (2, "act", "Log 'agent approved' at warn", {}),
          (0, "end", "ApproveResponse{agent}; the agent's next reconnect gets a session", {"edge": "reply"}),
-     ], ["crates/hub/src/control.rs:330-341", "crates/hub/src/registry.rs:485-505"])
+     ], ["crates/hub/src/control.rs:331-342", "crates/hub/src/registry.rs:485-505"])
 
 flow("Control API (fbhub.v1.Hub)", "ctl-revoke", "Hub.Revoke (with Agent.Revoke)",
      "Ends an agent for good: the key is refused from now on, and a live agent is told, deletes its key and stops.",
@@ -246,7 +246,7 @@ flow("Control API (fbhub.v1.Hub)", "ctl-revoke", "Hub.Revoke (with Agent.Revoke)
          (0, "act", "RevokeResponse{agent, was_connected = true}", {"edge": "reply"}),
          (3, "act", "Connection closed (or 2 s grace over): run() returns Stopped::Revoked", {"edge": "meanwhile, on the target"}),
          (3, "end", "Delete agent.key; exit 3 (systemd does not restart it)", {}),
-     ], ["crates/hub/src/hub.rs:501-518", "crates/hub/src/registry.rs:507-522", "crates/agent/src/service.rs:362-369",
+     ], ["crates/hub/src/hub.rs:501-518", "crates/hub/src/registry.rs:507-522", "crates/agent/src/service.rs:432-439",
          "crates/agent/src/main.rs:307-321"],
      ["register() re-checks is_active after inserting a session, so a handshake racing with Revoke cannot keep a session.",
       "A revoked key stays in the registry: it can't use the enrollment window and can't enroll again."])
@@ -275,7 +275,7 @@ flow("Agent protocol (fbagent.v1.Agent)", "enroll", "Enrollment: filebrowser-age
          (0, "io", "Write agent.toml (create_new, 0644)", {}),
          (0, "end", "Print agent ID + fingerprint: PENDING approval", {}),
      ], ["crates/agent/src/main.rs:213-275", "crates/agent/src/agent.rs:203-228", "crates/hub/src/hub.rs:350-394",
-         "crates/hub/src/registry.rs:414-483", "crates/agent/src/service.rs:322-360"],
+         "crates/hub/src/registry.rs:414-483", "crates/agent/src/service.rs:392-430"],
      ["Every refusal reason is sent to the agent, but never whether a token ID exists.",
       "The whole attempt is bounded by 30 s; there are no retries, because the token is single-use.",
       "The agent still never calls the hub: Enroll and EnrollResult are hub-initiated calls it answers."])
@@ -288,7 +288,7 @@ flow("Agent protocol (fbagent.v1.Agent)", "agent-hello", "Agent.Hello",
          (1, "act", "Report ID (from own key), version, os, arch, hostname, wall clock", {}),
          (0, "dec", "agent_id == ID of the TLS key? version 1?", {"no": "Hub closes (Spoofed / Protocol)", "edge": "reply"}),
          (0, "end", "Hello facts kept for display only", {}),
-     ], ["crates/agent/src/service.rs:265-284", "crates/hub/src/hub.rs:529-544"])
+     ], ["crates/agent/src/service.rs:335-354", "crates/hub/src/hub.rs:529-544"])
 
 flow("Agent protocol (fbagent.v1.Agent)", "agent-modes", "Agent RPCs by connection mode",
      "The agent service refuses calls that don't belong to the connection's mode. Every call is initiated by the hub.",
@@ -299,7 +299,7 @@ flow("Agent protocol (fbagent.v1.Agent)", "agent-modes", "Agent RPCs by connecti
          (1, "dec", "Revoke: in session mode (not enrolling)?", {"no": "FAILED_PRECONDITION"}),
          (2, "act", "Emit event (EnrollResult / Revoked) to the connection loop", {}),
          (2, "end", "Keep serving 2 s so the answer reaches the hub, then end", {}),
-     ], ["crates/agent/src/service.rs:322-369", "crates/agent/src/agent.rs:230-289"])
+     ], ["crates/agent/src/service.rs:392-439", "crates/agent/src/agent.rs:230-289"])
 
 # ---- filebrowser integration (this fork) ------------------------------------
 FBL = ["Browser (Settings → Agents)", "filebrowser http/agents.go", "agents Go client", "fbhub"]
@@ -320,7 +320,7 @@ flow("filebrowser integration (this fork)", "fb-approve", "Admin action through 
          (3, "io", "state = active; persist state.json", {}),
          (1, "act", "Audit: agents: admin=… approved agent …; JSON reply, Cache-Control: no-store", {"edge": "reply"}),
          (0, "end", "Toast; the card turns Online when the agent next reconnects", {"edge": "200"}),
-     ], ["fork: http/agents.go", "fork: agents/client.go", "crates/hub/src/control.rs:330-341", "crates/hub/src/registry.rs:485-505"],
+     ], ["fork: http/agents.go", "fork: agents/client.go", "crates/hub/src/control.rs:331-342", "crates/hub/src/registry.rs:485-505"],
      ["Error codes: InvalidArgument → 400, NotFound → 404, AlreadyExists / FailedPrecondition → 409, ResourceExhausted → 429, Unavailable / timeout → 502.",
       "The approve call is refused before fbhub sees it if the password is wrong (test TestAgentsSensitiveActionsNeedPassword checks fbhub received no call)."])
 
@@ -358,7 +358,7 @@ flow("File access (P2)", "agent-jail", "Path resolution inside a root",
          (2, "act", "readlink (cap-std refuses absolute targets); push the target's components", {}),
          (1, "dec", "Resolved path not matched by a deny glob?", {"no": "PERMISSION_DENIED (a symlink can't route around a rule)"}),
          (0, "end", "Operate on the resolved path, last component not followed", {}),
-     ], ["crates/core/src/path.rs:66-98", "crates/agent/src/files.rs:513-545", "crates/agent/src/files.rs:549-562"],
+     ], ["crates/core/src/path.rs:66-98", "crates/agent/src/files.rs:535-567", "crates/agent/src/files.rs:571-584"],
      ["Dir::canonicalize is not used: without O_PATH it opens the final component, which blocks on a FIFO (found by the escape suite).",
       "A local writer inside a root can race intermediate components; the capability keeps the race inside the same root."])
 
@@ -377,8 +377,8 @@ flow("File access (P2)", "fb-browse", "Browse a directory (ReadDir)",
          (2, "act", "Re-validate every entry (name, kind, size); drop + count bad ones; cap 100 000; agent-op audit", {"edge": "stream"}),
          (1, "act", "Validate again; sort dirs first then by name; audit op=list", {"edge": "stream"}),
          (0, "end", "Table with breadcrumbs; symlinks are resolved with stat when clicked", {"edge": "JSON"}),
-     ], ["fork: http/agents_fs.go", "fork: agents/files.go", "crates/hub/src/files.rs:199-223", "crates/hub/src/files.rs:385-439",
-         "crates/agent/src/service.rs:129-148", "crates/agent/src/service.rs:393-430", "crates/agent/src/files.rs:384-456"],
+     ], ["fork: http/agents_fs.go", "fork: agents/files.go", "crates/hub/src/files.rs:206-230", "crates/hub/src/files.rs:392-446",
+         "crates/agent/src/service.rs:131-150", "crates/agent/src/service.rs:468-505", "crates/agent/src/files.rs:406-478"],
      ["Agent refusals keep their code with a sanitised message: PERMISSION_DENIED → 403, NOT_FOUND → 404, FAILED_PRECONDITION → 409, RESOURCE_EXHAUSTED → 429.",
       "The policy card on the roots page shows what the agent reported in Hello: roots, limits and deny globs. Display only."])
 
@@ -398,9 +398,44 @@ flow("File access (P2)", "fb-download", "Download a file (Open)",
           {"no": "Connection aborted: no complete file is ever saved", "edge": "stream"}),
          (1, "act", "octet-stream attachment, nosniff, CSP sandbox, no-store, Content-Length; audit op=download bytes=…", {}),
          (0, "end", "File saved; filebrowser, fbhub and the agent each log it under one request ID", {"edge": "200"}),
-     ], ["fork: http/agents_fs.go", "fork: agents/files.go", "crates/hub/src/files.rs:460-557",
-         "crates/agent/src/service.rs:437-501", "crates/agent/src/files.rs:460-491"],
+     ], ["fork: http/agents_fs.go", "fork: agents/files.go", "crates/hub/src/files.rs:467-564",
+         "crates/agent/src/service.rs:512-576", "crates/agent/src/files.rs:482-513"],
      ["Content from another host is never rendered by filebrowser: downloads only, no preview, in v1."])
+
+# ---- writes (P3) -------------------------------------------------------------
+flow("Writes (P3)", "agent-put", "Atomic upload on the agent (Put)",
+     "Every upload ends here. Only roots marked mode = \"rw\" in the local policy accept it; there is no delete RPC at all.",
+     ["fbhub", "Agent service", "Write jail", "Parent directory (capability)"], [
+         (0, "start", "Put stream: header {path, replace, limit, mtime}", {}),
+         (1, "dec", "Session connection with a free max_streams slot?", {"no": "FAILED_PRECONDITION / RESOURCE_EXHAUSTED", "edge": "client stream"}),
+         (2, "dec", "Path grammar; root listed and mode = rw; not / or the root itself?", {"no": "INVALID_ARGUMENT / PERMISSION_DENIED"}),
+         (2, "act", "Resolve the parent inside the root; deny globs on requested and resolved target", {}),
+         (3, "act", "Open the parent as its own capability; every later step names one component", {}),
+         (3, "dec", "Target absent, or replace and it is a file (not the agent's key or config)?", {"no": "ALREADY_EXISTS / FAILED_PRECONDITION / PERMISSION_DENIED"}),
+         (3, "io", "Create .fbagent-put-<random> exclusively, mode 0600", {}),
+         (1, "dec", "Each chunk ≤256 KiB and the total within min(limit, max_file_bytes)?", {"no": "OUT_OF_RANGE; temp file removed"}),
+         (1, "dec", "Trailer arrived and its byte count + SHA-256 match the data?", {"no": "DATA_LOSS / CANCELLED; temp file removed"}),
+         (3, "act", "Set mode (old file's or 0644) and mtime; fsync", {}),
+         (3, "dec", "renameat2 RENAME_NOREPLACE (macOS RENAME_EXCL) unless replace?", {"no": "ALREADY_EXISTS (a file appeared); temp removed"}),
+         (0, "end", "FileInfo of the new file; agent-op audit line", {"edge": "reply"}),
+     ], ["crates/agent/src/service.rs:578-615", "crates/agent/src/write.rs:88-102", "crates/agent/src/write.rs:112-153", "crates/agent/src/write.rs:326-369"],
+     ["Rename and MkdirAll use the same parent-handle pattern; Rename stays in one root and only replaces a file; Chmod needs chmod = true and takes 0-0777 only.",
+      "A live parent-swap race test (a directory swapped for a symlink out of the root during 1500 uploads) never wrote outside the root."])
+
+flow("Writes (P3)", "fb-upload", "Upload from the Browse page",
+     "Upload, New folder, Rename and Permissions appear only inside roots the agent reports as rw.",
+     ["Browser (Browse page)", "filebrowser (http + agents client)", "fbhub (forwarder)", "Agent"], [
+         (0, "start", "Admin picks files; XHR POST …/fs/upload?path=…&replace=false&mtime=… with X-Auth", {}),
+         (1, "dec", "Admin; path /<root>/…; mtime valid? (POST needs the header, so no CSRF)", {"no": "401 / 403 / 400", "edge": "HTTPS"}),
+         (1, "act", "Stream the body in 256 KiB chunks, hashing; trailer {bytes, sha256}", {}),
+         (2, "dec", "Agent connected; reported policy says rw and the size fits max_file_bytes?", {"no": "502 / 403 / 413", "edge": "client stream"}),
+         (2, "dec", "Chunks ≤256 KiB, total within the cap, recomputed trailer matches?", {"no": "DATA_LOSS: trailer withheld, agent discards"}),
+         (3, "act", "Atomic upload (see Put flow)", {"edge": "forwarded stream"}),
+         (1, "dec", "Answer valid (same name, known kind)?", {"no": "502: answer rejected", "edge": "FileInfo"}),
+         (0, "dec", "409: the file exists. Admin confirms Replace?", {"no": "Skipped; nothing changed", "edge": "JSON"}),
+         (0, "end", "Retried with replace=true; listing refreshes; audited in filebrowser, fbhub and the agent", {}),
+     ], ["fork: http/agents_write.go", "fork: agents/write.go", "crates/hub/src/write.rs:31-54", "crates/hub/src/write.rs:200-291"],
+     ["No delete exists anywhere: no RPC, no route, no button; agents.Tree.Remove returns ErrNoDelete."])
 
 # ---------------------------------------------------------------- rendering
 LANE_W, BOX_W, PAD_X = 200, 178, 10
@@ -525,7 +560,8 @@ AGENT_RPCS = [
     ("Stat · Lstat · RealPath", "session connection, a free slot", "one FileInfo / resolved virtual path; jailed, deny-checked", "P2"),
     ("ReadDir", "session connection, a free slot", "server stream: batches of 512 (lstat), cap 100 000, unsafe names skipped", "P2"),
     ("Open", "session connection, a free slot", "server stream: info, ≤256 KiB chunks (paced), trailer with byte count + SHA-256", "P2"),
-    ("Put · MkdirAll · Rename · Chmod", "—", "writes; no delete RPC exists in v1", "P3 (planned)"),
+    ("Put", "session connection, rw root", "client stream: header, ≤256 KiB chunks, trailer {bytes, sha256}; temp + fsync + RENAME_NOREPLACE", "P3"),
+    ("CreateExcl · MkdirAll · Rename · Chmod", "session connection, rw root", "through an opened parent directory; Chmod only with chmod = true (0-0777); no delete RPC exists in v1", "P3"),
 ]
 HUB_RPCS = [
     ("Status", "hub pin, version, live sessions", "—", "P0"),
@@ -539,6 +575,8 @@ HUB_RPCS = [
     ("Stat · Lstat · RealPath", "forwarded to one agent; answer re-validated", "INVALID_ARGUMENT, UNAVAILABLE, + agent's NOT_FOUND / PERMISSION_DENIED / FAILED_PRECONDITION / RESOURCE_EXHAUSTED, DATA_LOSS", "P2"),
     ("ReadDir", "forwarded stream; entries re-validated, capped", "as above", "P2"),
     ("Open", "forwarded stream; length + SHA-256 recomputed", "as above; DATA_LOSS on any mismatch", "P2"),
+    ("Put", "stream relayed; cap and SHA-256 re-checked before the trailer is forwarded", "+ ALREADY_EXISTS, OUT_OF_RANGE, DATA_LOSS", "P3"),
+    ("CreateExcl · MkdirAll · Rename · Chmod", "forwarded after the reported policy allows it (rw, chmod)", "+ ALREADY_EXISTS, PERMISSION_DENIED", "P3"),
 ]
 INVARIANTS = [
     ("The agent can never call the hub", "The agent is the HTTP/2 server on its own connection; its binary has no gRPC client code", "hub.rs agent_cannot_call_hub"),
@@ -557,6 +595,9 @@ INVARIANTS = [
     ("The agent never serves its own key", "Roots containing key/config refused at start; Open refuses them by device + inode", "special_files_and_the_agent_key_are_refused (mutation-checked) · dangerous_and_self_exporting_roots_are_refused"),
     ("A hostile agent can't feed the CP bad data", "fbhub re-validates names, kinds, RealPath root, counts, chunk sizes and the SHA-256 trailer; filebrowser re-checks", "hub_rejects_hostile_file_answers (mutation-checked) · TestClientRejectsHostileFileAnswers"),
     ("No cut or altered file is saved as complete", "Integrity failure after the headers aborts the HTTP connection", "TestAgentsFSDownloadAbortsOnMidStreamFailure"),
+    ("Writes only where the policy allows, never a delete", "mode = rw roots only (checked by fbhub and the agent); no delete RPC, route or button", "read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright"),
+    ("A write can't land outside its root", "Parent resolved and opened as a capability; one component per syscall", "symlinks_and_deny_globs_never_redirect_a_write · parent_swap_race_never_writes_outside"),
+    ("No upload is half-written or silently overwrites", "Temp file, verified trailer, fsync, RENAME_NOREPLACE; temp removed on any failure", "put_never_overwrites_by_accident · bad_trailers_sizes_and_abandoned_uploads_leave_nothing (both mutation-checked) · writes_over_the_control_api (fbhub check mutation-checked)"),
     ("No secrets at rest on the hub", "state.json holds pins + token hashes; 0600; validated on load", "persists_and_reloads · open_refuses_unsafe_or_corrupt_files"),
 ]
 
