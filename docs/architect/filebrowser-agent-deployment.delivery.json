@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "502dadc5-5eec-47ed-ba2d-74200d2072ab",
+  "receiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
   "output": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
   "specification": {
-    "sha256": "53bcab78cb190ecb4f098c4d0bcfcdd407750bfa87505c942df357f026ed134b",
-    "bytes": 11880
+    "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
+    "bytes": 12381
   },
   "artifact": {
-    "sha256": "8edaaffd95ec0020eb4f48ced64a857e48a43200b2b364541977d7fe66836ab9",
-    "bytes": 970108
+    "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
+    "bytes": 970621
   }
 }

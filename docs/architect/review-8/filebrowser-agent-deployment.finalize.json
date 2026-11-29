@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-29T10:06:23.183Z",
+  "startedAt": "2026-11-29T15:17:03.978Z",
   "specification": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
-    "sha256": "53bcab78cb190ecb4f098c4d0bcfcdd407750bfa87505c942df357f026ed134b",
-    "bytes": 11880
+    "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
+    "bytes": 12381
   },
   "artifact": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-    "sha256": "8edaaffd95ec0020eb4f48ced64a857e48a43200b2b364541977d7fe66836ab9",
-    "bytes": 970108
+    "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
+    "bytes": 970621
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "53bcab78cb190ecb4f098c4d0bcfcdd407750bfa87505c942df357f026ed134b",
-          "bytes": 11880
+          "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
+          "bytes": 12381
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 12659,
+      "durationMs": 12718,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "502dadc5-5eec-47ed-ba2d-74200d2072ab",
+        "receiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
         "output": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "specification": {
-          "sha256": "53bcab78cb190ecb4f098c4d0bcfcdd407750bfa87505c942df357f026ed134b",
-          "bytes": 11880
+          "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
+          "bytes": 12381
         },
         "artifact": {
-          "sha256": "8edaaffd95ec0020eb4f48ced64a857e48a43200b2b364541977d7fe66836ab9",
-          "bytes": 970108
+          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
+          "bytes": 970621
         },
         "validation": {
           "checksPassed": 9,
@@ -97,7 +97,7 @@
         "evidence": {
           "verified": true,
           "repository": "git@github-aiitworks:wutichai-aiitworks/filebrowser-agent.git",
-          "revision": "2ebfb81bb028409ce35ccda7479e4f0492b79065",
+          "revision": "15643e96ec17e248be9ee50ead373fde892274ba",
           "references": 22,
           "linkMode": "local-only"
         },
@@ -117,7 +117,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 109,
+      "durationMs": 115,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -129,8 +129,8 @@
         "ok": true,
         "file": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "artifact": {
-          "sha256": "8edaaffd95ec0020eb4f48ced64a857e48a43200b2b364541977d7fe66836ab9",
-          "bytes": 970108
+          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
+          "bytes": 970621
         },
         "checks": [
           {
@@ -253,13 +253,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "502dadc5-5eec-47ed-ba2d-74200d2072ab"
+        "deliveryReceiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1249,
+      "durationMs": 1807,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -268,7 +268,7 @@
         "--json",
         "--require-provenance",
         "--out-dir",
-        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-7"
+        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8"
       ],
       "execution": "in-process",
       "receipt": {
@@ -279,11 +279,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "502dadc5-5eec-47ed-ba2d-74200d2072ab",
+        "deliveryReceiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f",
         "artifact": {
           "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-          "sha256": "8edaaffd95ec0020eb4f48ced64a857e48a43200b2b364541977d7fe66836ab9",
-          "bytes": 970108
+          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
+          "bytes": 970621
         },
         "state": {
           "detail": "read",
@@ -964,7 +964,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-7",
+          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8",
           "receipt": "filebrowser-agent-deployment.browser-check.json",
           "files": []
         }
@@ -977,18 +977,18 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-7/filebrowser-agent-deployment.finalize.json",
-    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-7/filebrowser-agent-deployment.finalize-summary.json",
-    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-7/filebrowser-agent-deployment.browser-check.json"
+    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.finalize.json",
+    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.finalize-summary.json",
+    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.browser-check.json"
   },
   "visualReview": "not-requested",
   "repositoryReferences": {
     "status": "verified",
-    "revision": "2ebfb81bb028409ce35ccda7479e4f0492b79065",
+    "revision": "15643e96ec17e248be9ee50ead373fde892274ba",
     "count": 22
   },
-  "finishedAt": "2026-11-29T10:06:37.365Z",
-  "durationMs": 14182,
+  "finishedAt": "2026-11-29T15:17:18.807Z",
+  "durationMs": 14828,
   "update": {
     "status": "current",
     "installedVersion": "3.3.2",
