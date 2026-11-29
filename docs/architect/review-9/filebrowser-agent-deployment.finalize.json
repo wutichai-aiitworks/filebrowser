@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-29T15:17:03.978Z",
+  "startedAt": "2026-11-29T16:10:04.475Z",
   "specification": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
-    "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
-    "bytes": 12381
+    "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
+    "bytes": 16801
   },
   "artifact": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-    "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
-    "bytes": 970621
+    "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
+    "bytes": 976251
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
-          "bytes": 12381
+          "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
+          "bytes": 16801
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 12718,
+      "durationMs": 20688,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f",
+        "receiptId": "74d69110-9584-4822-b40d-3224de6fa8b5",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
         "output": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "specification": {
-          "sha256": "bc763c9ba26f6dd97d810342d6b6c1efceaedb5726ac689e0d150b5795cc6b15",
-          "bytes": 12381
+          "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
+          "bytes": 16801
         },
         "artifact": {
-          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
-          "bytes": 970621
+          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
+          "bytes": 976251
         },
         "validation": {
           "checksPassed": 9,
@@ -97,8 +97,8 @@
         "evidence": {
           "verified": true,
           "repository": "git@github-aiitworks:wutichai-aiitworks/filebrowser-agent.git",
-          "revision": "15643e96ec17e248be9ee50ead373fde892274ba",
-          "references": 22,
+          "revision": "e7ade2ba981852b6ca7f076407762c612e382db6",
+          "references": 26,
           "linkMode": "local-only"
         },
         "update": {
@@ -117,7 +117,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 115,
+      "durationMs": 113,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -129,8 +129,8 @@
         "ok": true,
         "file": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "artifact": {
-          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
-          "bytes": 970621
+          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
+          "bytes": 976251
         },
         "checks": [
           {
@@ -191,22 +191,22 @@
           },
           "metrics": {
             "properCrossings": 0,
-            "resolvedCrossovers": 0,
+            "resolvedCrossovers": 2,
             "ambiguousCorridors": 0,
             "arrowheadCollisions": 0,
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 8,
+            "minLabelRouteClearance": 13.3,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 7.5,
+            "minProjectedNodeTextPx": 6.3,
             "maxBends": 2,
             "routesOverSuggestedBends": 0,
-            "maxStretch": 1.177,
+            "maxStretch": 1.076,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 52,
-            "minInteriorSegmentPx": 58.1,
+            "minSegmentPx": 16,
+            "minInteriorSegmentPx": 274.9,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -219,16 +219,57 @@
             "microSegmentPx": 8
           },
           "routeReview": {
-            "crossings": [],
+            "crossings": [
+              {
+                "left": {
+                  "from": "wg",
+                  "to": "fbhub",
+                  "label": "mTLS 1.3, pinned both ways",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "from": "agent",
+                  "to": "agentcfg",
+                  "label": "read; delete key on Revoke",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "point": [
+                  484,
+                  1228
+                ]
+              },
+              {
+                "left": {
+                  "from": "wg",
+                  "to": "fbhub",
+                  "label": "mTLS 1.3, pinned both ways",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "from": "agent",
+                  "to": "ctl",
+                  "label": "read-only status",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  484,
+                  1280
+                ]
+              }
+            ],
             "detours": []
           },
           "leadingSpace": {
             "measured": true,
             "emptyTopPx": 48,
-            "emptyTopRatio": 0.034,
+            "emptyTopRatio": 0.031,
             "occupiedTop": 48,
             "viewBoxTop": 0,
-            "canvasHeight": 1394,
+            "canvasHeight": 1562,
             "typicalNodeHeight": 72,
             "reviewSuggested": false
           },
@@ -239,27 +280,27 @@
             "actualBudgetPx": 930,
             "limit": "legacy",
             "requestedTargetPx": 7.5,
-            "requestedTargetMet": true,
+            "requestedTargetMet": false,
             "hardFloorPx": 6,
             "hardFloorMet": true,
             "minimumOwner": {
               "kind": "node",
               "id": "fbhub"
             },
-            "minimumSourceTextPx": 7.5,
-            "minimumProjectedTextPx": 7.5,
-            "semanticTextCount": 37
+            "minimumSourceTextPx": 6.3,
+            "minimumProjectedTextPx": 6.3,
+            "semanticTextCount": 40
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f"
+        "deliveryReceiptId": "74d69110-9584-4822-b40d-3224de6fa8b5"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1807,
+      "durationMs": 1398,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -268,7 +309,7 @@
         "--json",
         "--require-provenance",
         "--out-dir",
-        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8"
+        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9"
       ],
       "execution": "in-process",
       "receipt": {
@@ -279,11 +320,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "01ff8765-1464-456e-96c5-9fc6841fa63f",
+        "deliveryReceiptId": "74d69110-9584-4822-b40d-3224de6fa8b5",
         "artifact": {
           "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-          "sha256": "15a8b4d3adf9e374de12a30c6a57a0e75eaf29045f55613dac9e01efc0cf7af9",
-          "bytes": 970621
+          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
+          "bytes": 976251
         },
         "state": {
           "detail": "read",
@@ -305,7 +346,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1553,
+              "scrollHeight": 1721,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -315,20 +356,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -355,7 +396,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -365,20 +406,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -405,7 +446,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -415,20 +456,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -455,7 +496,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1637,
+              "scrollHeight": 1805,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -465,20 +506,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -558,7 +599,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1553,
+              "scrollHeight": 1721,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -568,20 +609,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -608,7 +649,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -618,20 +659,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -658,7 +699,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -668,20 +709,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -708,7 +749,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1637,
+              "scrollHeight": 1805,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -718,20 +759,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -763,7 +804,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1553,
+              "scrollHeight": 1721,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -773,20 +814,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 68,
                 "diagramChromePx": 78,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -813,7 +854,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -823,20 +864,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -863,7 +904,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1619,
+              "scrollHeight": 1787,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -873,20 +914,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 76,
                 "diagramChromePx": 84,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -913,7 +954,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1637,
+              "scrollHeight": 1805,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -923,20 +964,20 @@
               "readerFit": "intrinsic-height",
               "ok": true,
               "readerWidth": 960,
-              "diagramWidth": 835,
+              "diagramWidth": 880,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 84,
                 "diagramChromePx": 94,
-                "svgPx": 1394,
+                "svgPx": 1562,
                 "cardsPx": 0,
-                "viewBoxHeight": 1394
+                "viewBoxHeight": 1562
               },
-              "viewBoxWidth": 835,
-              "minimumProjectedNodeTextPx": 7.5,
-              "minimumProjectedNonEdgeTextPx": 7.5,
+              "viewBoxWidth": 880,
+              "minimumProjectedNodeTextPx": 6.3,
+              "minimumProjectedNonEdgeTextPx": 6.3,
               "minimumProjectedEdgeTextPx": 8,
-              "minimumProjectedNodeText": "agent listener · sessions · enrollment · file forwarder",
+              "minimumProjectedNodeText": "agent listener · sessions · enrollment · forwarder · key rotation",
               "minimumProjectedNodeTextDetail": "context",
               "minimumProjectedNodeTextOwner": {
                 "kind": "node",
@@ -964,7 +1005,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8",
+          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9",
           "receipt": "filebrowser-agent-deployment.browser-check.json",
           "files": []
         }
@@ -977,18 +1018,18 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.finalize.json",
-    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.finalize-summary.json",
-    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-8/filebrowser-agent-deployment.browser-check.json"
+    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize.json",
+    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize-summary.json",
+    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.browser-check.json"
   },
   "visualReview": "not-requested",
   "repositoryReferences": {
     "status": "verified",
-    "revision": "15643e96ec17e248be9ee50ead373fde892274ba",
-    "count": 22
+    "revision": "e7ade2ba981852b6ca7f076407762c612e382db6",
+    "count": 26
   },
-  "finishedAt": "2026-11-29T15:17:18.807Z",
-  "durationMs": 14828,
+  "finishedAt": "2026-11-29T16:10:26.871Z",
+  "durationMs": 22395,
   "update": {
     "status": "current",
     "installedVersion": "3.3.2",

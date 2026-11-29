@@ -437,7 +437,7 @@ flow("Writes (P3)", "fb-upload", "Upload from the Browse page",
          (0, "dec", "409: the file exists. Admin confirms Replace?", {"no": "Skipped; nothing changed", "edge": "JSON"}),
          (0, "end", "Retried with replace=true; listing refreshes; audited in filebrowser, fbhub and the agent", {}),
      ], ["fork: http/agents_write.go", "fork: agents/write.go", "crates/hub/src/write.rs:31-54", "crates/hub/src/write.rs:200-291"],
-     ["No delete exists anywhere: no RPC, no route, no button; agents.Tree.Remove returns ErrNoDelete."])
+     ["Delete is a separate, passkey-approved flow (P5); agents.Tree.Remove still returns ErrNoDelete."])
 
 # ---- hardening (P4) ----------------------------------------------------------
 flow("Hardening (P4)", "key-rotation", "Agent key rotation (Rotate key / fbhub rotate)",
@@ -471,6 +471,45 @@ flow("Hardening (P4)", "release", "Signed release: build, verify, install",
          (2, "end", "Enroll, add roots, enable the unit", {}),
      ], ["scripts/package.sh", "deploy/verify-release.sh", "deploy/install.sh"],
      ["scripts/linux-check.sh package proves each refusal and the install in a clean container."])
+
+# ---- P5 ----------------------------------------------------------------------
+flow("P5", "passkey-delete", "Passkey-approved delete",
+     "Only on roots with delete = \"passkey\" in agent.toml. The agent verifies the approval, so filebrowser and fbhub can ask for a delete but never approve one.",
+     ["Browser (Browse page + passkey)", "filebrowser (http + agents client)", "fbhub (forwarder)", "Agent"], [
+         (0, "start", "Admin clicks Delete on an entry of a delete = passkey root", {}),
+         (1, "dec", "Admin; path valid?", {"no": "401 / 403 / 400", "edge": "POST …/fs/delete/begin"}),
+         (2, "dec", "Agent connected and its reported policy allows delete on this root?", {"no": "502 / 403", "edge": "BeginDelete"}),
+         (3, "act", "Single-use nonce (2 min, ≤32 pending); challenge = SHA-256(intent: agent, op, path, recursive, nonce, expiry); allowed credentials", {"edge": "reverse gRPC"}),
+         (2, "dec", "Answer well-formed (32-byte nonce and challenge, credentials listed)?", {"no": "502: answer rejected", "edge": "challenge"}),
+         (0, "act", "navigator.credentials.get(challenge, allowCredentials): user touches the passkey", {"edge": "JSON"}),
+         (1, "act", "Forward the assertion unchanged", {"edge": "POST …/fs/delete"}),
+         (3, "dec", "Nonce unspent and unexpired, for this path and recursion?", {"no": "PERMISSION_DENIED; nothing deleted", "edge": "Delete"}),
+         (3, "dec", "Listed approver; clientData type, challenge, origin, not cross-origin; RP ID hash; UP + UV; ES256/Ed25519 signature?", {"no": "PERMISSION_DENIED; nothing deleted"}),
+         (3, "dec", "Recursive walk: nothing denied, protected or over 100 000 entries?", {"no": "Refused whole; nothing removed"}),
+         (3, "act", "Remove (links as links); audit names the approver", {}),
+         (0, "end", "Listing refreshes; audited in filebrowser, fbhub and the agent", {"edge": "removed count + approver"}),
+     ], ["crates/agent/src/approve.rs:261-376", "crates/agent/src/write.rs:294-380", "crates/agent/src/service.rs:748-811", "crates/hub/src/write.rs:321-420", "fork: http/agents_write.go", "fork: frontend/src/views/settings/AgentFiles.vue"],
+     ["Approver passkeys are registered on Settings → Agents; root pastes the [[approvers]] snippet into agent.toml.",
+      "A forged or replayed approval is 403, and nothing is deleted (Playwright with Chromium's virtual authenticator)."])
+
+flow("P5", "hub-rotation", "fbhub key rotation (Rotate hub key / fbhub rotate-hub)",
+     "fbhub replaces its own key without re-enrolling agents. Agents never trust a retired hub key again.",
+     ["Admin (filebrowser or CLI)", "fbhub", "Registry (state.json)", "Agent"], [
+         (0, "start", "Rotate hub key; filebrowser asks for the admin's password first", {}),
+         (1, "act", "Generate the next key; write hub.key.next (0600), or reuse the pending one", {"edge": "BeginHubRotation"}),
+         (2, "io", "hub_rotation_begin: next_pin, acked = []", {}),
+         (3, "act", "TrustHubKey(next): recorded in agent.key.hubpins; accepts either key", {"edge": "live sessions + on connect"}),
+         (2, "io", "hub_rotation_ack(agent)", {}),
+         (0, "dec", "Finish: every active agent acked (or force)?", {"no": "409 naming the agents still to connect", "edge": "FinishHubRotation"}),
+         (3, "act", "TrustHubKey(new, exclusive): every other key retired, agent.toml pin included", {"edge": "connected agents"}),
+         (1, "act", "Rename hub.key.next over hub.key; fsync; swap the TLS identity; close sessions", {}),
+         (2, "io", "hub_rotation_finish: old pin retired; exclusive_due = agents not yet told", {}),
+         (3, "act", "Reconnect against the new key (trusted pins only)", {"edge": "TLS 1.3"}),
+         (0, "end", "Hub pin updated in Settings → Agents; set hub.pin in agent.toml for new enrollments", {}),
+     ], ["crates/hub/src/hub.rs:101-122", "crates/hub/src/hub.rs:534-548", "crates/hub/src/hub.rs:684-800", "crates/hub/src/registry.rs:649-722", "crates/agent/src/hubpins.rs:78-109", "crates/agent/src/service.rs:812-829"],
+     ["An agent offline at the finish but acked trusts both keys; on reconnect it gets the exclusive announcement (exclusive_due).",
+      "Restart: a pending rotation resumes; a finish that crashed after the rename is completed; one whose next key vanished is abandoned.",
+      "A forced finish strands unacked agents: they still trust only the old key and must re-enroll."])
 
 # ---------------------------------------------------------------- rendering
 LANE_W, BOX_W, PAD_X = 200, 178, 10
@@ -597,7 +636,9 @@ AGENT_RPCS = [
     ("Open", "session connection, a free slot", "server stream: info, ≤256 KiB chunks (paced), trailer with byte count + SHA-256", "P2"),
     ("Put", "session connection, rw root", "client stream: header, ≤256 KiB chunks, trailer {bytes, sha256}; temp + fsync + RENAME_NOREPLACE", "P3"),
     ("Rotate · RotateCommit", "session connection", "next key beside the current one (idempotent); commit renames it over the key and reconnects", "P4"),
-    ("CreateExcl · MkdirAll · Rename · Chmod", "session connection, rw root", "through an opened parent directory; Chmod only with chmod = true (0-0777); no delete RPC exists in v1", "P3"),
+    ("CreateExcl · MkdirAll · Rename · Chmod", "session connection, rw root", "through an opened parent directory; Chmod only with chmod = true (0-0777)", "P3"),
+    ("BeginDelete · Delete", "session connection, delete = passkey root", "single-use nonce + challenge; Delete verifies the WebAuthn assertion on the agent, then removes", "P5"),
+    ("TrustHubKey", "session connection (pinned to a trusted hub key)", "records fbhub's next key, or makes it exclusive (retires all others); a retired key is refused", "P5"),
 ]
 HUB_RPCS = [
     ("Status", "hub pin, version, live sessions", "—", "P0"),
@@ -614,6 +655,8 @@ HUB_RPCS = [
     ("Put", "stream relayed; cap and SHA-256 re-checked before the trailer is forwarded", "+ ALREADY_EXISTS, OUT_OF_RANGE, DATA_LOSS", "P3"),
     ("RotateKey", "rotates a connected agent's key; ID follows the key", "UNAVAILABLE (offline), FAILED_PRECONDITION (not active / abandoned)", "P4"),
     ("CreateExcl · MkdirAll · Rename · Chmod", "forwarded after the reported policy allows it (rw, chmod)", "+ ALREADY_EXISTS, PERMISSION_DENIED", "P3"),
+    ("BeginDelete · Delete", "forwarded when the reported policy allows delete; challenge re-validated", "PERMISSION_DENIED (approval refused), + agent errors", "P5"),
+    ("BeginHubRotation · FinishHubRotation", "next hub key announced; finish swaps keys and retires the old one", "FAILED_PRECONDITION (agents not acked, unless force; no rotation)", "P5"),
 ]
 INVARIANTS = [
     ("The agent can never call the hub", "The agent is the HTTP/2 server on its own connection; its binary has no gRPC client code", "hub.rs agent_cannot_call_hub"),
@@ -632,7 +675,7 @@ INVARIANTS = [
     ("The agent never serves its own key", "Roots containing key/config refused at start; Open refuses them by device + inode", "special_files_and_the_agent_key_are_refused (mutation-checked) · dangerous_and_self_exporting_roots_are_refused"),
     ("A hostile agent can't feed the CP bad data", "fbhub re-validates names, kinds, RealPath root, counts, chunk sizes and the SHA-256 trailer; filebrowser re-checks", "hub_rejects_hostile_file_answers (mutation-checked) · TestClientRejectsHostileFileAnswers"),
     ("No cut or altered file is saved as complete", "Integrity failure after the headers aborts the HTTP connection", "TestAgentsFSDownloadAbortsOnMidStreamFailure"),
-    ("Writes only where the policy allows, never a delete", "mode = rw roots only (checked by fbhub and the agent); no delete RPC, route or button", "read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright"),
+    ("Writes only where the policy allows; delete only with a passkey", "mode = rw roots only (checked by fbhub and the agent); delete only on delete = passkey roots, approved per delete", "read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright"),
     ("A write can't land outside its root", "Parent resolved and opened as a capability; one component per syscall", "symlinks_and_deny_globs_never_redirect_a_write · parent_swap_race_never_writes_outside"),
     ("No upload is half-written or silently overwrites", "Temp file, verified trailer, fsync, RENAME_NOREPLACE; temp removed on any failure", "put_never_overwrites_by_accident · bad_trailers_sizes_and_abandoned_uploads_leave_nothing (both mutation-checked) · writes_over_the_control_api (fbhub check mutation-checked)"),
     ("The kernel confines the agent even if its code is wrong", "Landlock from the jail's handles; hub port only; required mode fails closed", "sandbox.rs landlock_confines_the_agent_to_its_roots_key_config_and_hub (mutation-checked, Linux) · systemd smoke test"),
@@ -640,6 +683,8 @@ INVARIANTS = [
     ("A rotated-out key never comes back", "Retired pins are known and refused, even during enrollment", "rotation_switches_keys_and_retires_the_old_one (mutation-checked) · TestRealFbhub"),
     ("Only signed releases install", "SSH signature against an out-of-band allowed-signers file, checked before extraction; manifest on install", "scripts/ci/package-test.sh"),
     ("No secrets at rest on the hub", "state.json holds pins + token hashes; 0600; validated on load", "persists_and_reloads · open_refuses_unsafe_or_corrupt_files"),
+    ("Only a person's passkey approves a delete", "The agent verifies the WebAuthn assertion against approvers in its own agent.toml; single-use nonce bound to agent, path and recursion", "approve.rs verification suite (mutation-checked) · passkey_delete_over_the_control_api · Playwright (forged 403)"),
+    ("A retired hub key is never trusted again", "Exclusive announcement retires every other key, agent.toml pin included; trust() refuses retired pins", "rotation_then_exclusive_retires_the_old_keys · hub_rotate.rs (4 tests) · Playwright hub rotation"),
 ]
 
 CSS = """
