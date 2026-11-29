@@ -362,6 +362,25 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
                   <i class="material-icons">{{ healthBadge(a).icon }}</i
                   >{{ healthBadge(a).label }}
                 </span>
+                <span
+                  v-if="isolationOf(a)"
+                  class="badge"
+                  :class="isolationOf(a)!.ok ? 'ok' : 'warn'"
+                  :title="isolationOf(a)!.detail"
+                >
+                  <i class="material-icons" aria-hidden="true">{{
+                    isolationOf(a)!.ok ? "shield" : "gpp_maybe"
+                  }}</i
+                  >{{
+                    isolationOf(a)!.ok
+                      ? t("agents.isolationLandlock")
+                      : t("agents.isolationReduced")
+                  }}
+                </span>
+                <span v-if="a.rotationPending" class="badge warn">
+                  <i class="material-icons" aria-hidden="true">sync</i
+                  >{{ t("agents.rotationPending") }}
+                </span>
               </div>
             </div>
             <div class="health-line">
@@ -434,6 +453,16 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
               >
                 <i class="material-icons">link_off</i
                 >{{ t("agents.disconnect") }}
+              </button>
+              <button
+                v-if="a.connected"
+                class="button button--flat"
+                type="button"
+                :title="t('agents.rotateHint')"
+                @click="rotate(a)"
+              >
+                <i class="material-icons" aria-hidden="true">key</i
+                >{{ t("agents.rotate") }}
               </button>
               <button
                 class="button button--flat agents-danger"
@@ -512,6 +541,7 @@ import {
   countdown,
   enrollCommand,
   groupAgents,
+  isolation,
   normalizePin,
   validAgentName,
   validExpectedHost,
@@ -688,6 +718,20 @@ const revoke = (a: AgentRecord) => {
     );
   });
 };
+
+/** P4: the agent replaces its key; its ID changes with it. */
+const rotate = (a: AgentRecord) => {
+  withPassword(t("agents.reauthRotate", { name: a.name }), async (pw) => {
+    const r = await api.rotateKey(a.agentId, pw);
+    $showSuccess(
+      r.completed
+        ? t("agents.rotated", { name: a.name, id: r.newAgentId })
+        : t("agents.rotationStarted", { name: a.name })
+    );
+  });
+};
+
+const isolationOf = (a: AgentRecord) => isolation(a.session?.policy);
 
 const disconnect = async (a: AgentRecord) => {
   busy.value = true;

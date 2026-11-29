@@ -45,6 +45,7 @@ const (
 	Hub_MkdirAll_FullMethodName        = "/fbhub.v1.Hub/MkdirAll"
 	Hub_Rename_FullMethodName          = "/fbhub.v1.Hub/Rename"
 	Hub_Chmod_FullMethodName           = "/fbhub.v1.Hub/Chmod"
+	Hub_RotateKey_FullMethodName       = "/fbhub.v1.Hub/RotateKey"
 )
 
 // HubClient is the client API for Hub service.
@@ -102,6 +103,12 @@ type HubClient interface {
 	MkdirAll(ctx context.Context, in *FileRequest, opts ...grpc.CallOption) (*FileInfo, error)
 	Rename(ctx context.Context, in *RenameFileRequest, opts ...grpc.CallOption) (*FileInfo, error)
 	Chmod(ctx context.Context, in *ChmodFileRequest, opts ...grpc.CallOption) (*FileInfo, error)
+	// --- P4 --------------------------------------------------------------
+	// RotateKey has a connected, active agent replace its key. The agent's ID
+	// changes with its key (IDs are derived from keys); the record keeps its
+	// name and history, and the old key is refused once the agent has
+	// reconnected with the new one. UNAVAILABLE if the agent is offline.
+	RotateKey(ctx context.Context, in *RotateKeyRequest, opts ...grpc.CallOption) (*RotateKeyResponse, error)
 }
 
 type hubClient struct {
@@ -313,6 +320,16 @@ func (c *hubClient) Chmod(ctx context.Context, in *ChmodFileRequest, opts ...grp
 	return out, nil
 }
 
+func (c *hubClient) RotateKey(ctx context.Context, in *RotateKeyRequest, opts ...grpc.CallOption) (*RotateKeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RotateKeyResponse)
+	err := c.cc.Invoke(ctx, Hub_RotateKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HubServer is the server API for Hub service.
 // All implementations must embed UnimplementedHubServer
 // for forward compatibility.
@@ -368,6 +385,12 @@ type HubServer interface {
 	MkdirAll(context.Context, *FileRequest) (*FileInfo, error)
 	Rename(context.Context, *RenameFileRequest) (*FileInfo, error)
 	Chmod(context.Context, *ChmodFileRequest) (*FileInfo, error)
+	// --- P4 --------------------------------------------------------------
+	// RotateKey has a connected, active agent replace its key. The agent's ID
+	// changes with its key (IDs are derived from keys); the record keeps its
+	// name and history, and the old key is refused once the agent has
+	// reconnected with the new one. UNAVAILABLE if the agent is offline.
+	RotateKey(context.Context, *RotateKeyRequest) (*RotateKeyResponse, error)
 	mustEmbedUnimplementedHubServer()
 }
 
@@ -431,6 +454,9 @@ func (UnimplementedHubServer) Rename(context.Context, *RenameFileRequest) (*File
 }
 func (UnimplementedHubServer) Chmod(context.Context, *ChmodFileRequest) (*FileInfo, error) {
 	return nil, status.Error(codes.Unimplemented, "method Chmod not implemented")
+}
+func (UnimplementedHubServer) RotateKey(context.Context, *RotateKeyRequest) (*RotateKeyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RotateKey not implemented")
 }
 func (UnimplementedHubServer) mustEmbedUnimplementedHubServer() {}
 func (UnimplementedHubServer) testEmbeddedByValue()             {}
@@ -752,6 +778,24 @@ func _Hub_Chmod_Handler(srv interface{}, ctx context.Context, dec func(interface
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Hub_RotateKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RotateKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServer).RotateKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Hub_RotateKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServer).RotateKey(ctx, req.(*RotateKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Hub_ServiceDesc is the grpc.ServiceDesc for Hub service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -818,6 +862,10 @@ var Hub_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Chmod",
 			Handler:    _Hub_Chmod_Handler,
+		},
+		{
+			MethodName: "RotateKey",
+			Handler:    _Hub_RotateKey_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

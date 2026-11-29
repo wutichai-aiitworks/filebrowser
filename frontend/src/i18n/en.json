@@ -597,6 +597,14 @@
     "uploading": "Uploading {name}… {pct}%",
     "uploaded": "Uploaded {n} file(s).",
     "replaceConfirm": "\"{name}\" already exists on the agent. Replace it?",
-    "rootLimits": "writable · files up to {max}"
+    "rootLimits": "writable · files up to {max}",
+    "rotate": "Rotate key",
+    "rotateHint": "The agent creates a new key and reconnects with it; the old key is refused from then on. Its ID changes with the key.",
+    "reauthRotate": "Enter your password to rotate the key of {name}.",
+    "rotated": "{name} now uses a new key (ID {id}).",
+    "rotationStarted": "Rotation of {name} started; it completes when the agent reconnects.",
+    "rotationPending": "rotation pending",
+    "isolationLandlock": "Landlock",
+    "isolationReduced": "reduced isolation"
   }
 }

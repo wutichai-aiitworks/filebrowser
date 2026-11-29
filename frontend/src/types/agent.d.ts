@@ -43,7 +43,18 @@ interface AgentRecord {
   approvedUnixMs: number;
   revokedUnixMs: number;
   connected: boolean;
+  /** P4: when the key last rotated (0 = never). */
+  rotatedUnixMs: number;
+  /** A rotation is waiting for the agent to reconnect with its new key. */
+  rotationPending: boolean;
   session?: AgentSession;
+}
+
+/** P4: the outcome of a key rotation; the ID follows the new key. */
+interface AgentRotated {
+  newAgentId: string;
+  newPin: string;
+  completed: boolean;
 }
 
 interface AgentToken {
@@ -108,4 +119,6 @@ interface AgentPolicy {
   maxBandwidthBps: number;
   rpcTimeoutSecs: number;
   denyGlobs: string[];
+  /** P4: "landlock (…)" or "none: …" (reduced isolation), as reported. */
+  isolation: string;
 }

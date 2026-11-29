@@ -252,6 +252,26 @@ func TestRealFbhub(t *testing.T) {
 	}
 	waitFor(t, "reconnect", live)
 
+	// P4: rotate the agent's key. Its ID follows the key; the old key is
+	// retired and the key file on the target now holds the new one.
+	oldID := id
+	rot, err := c.RotateKey(ctx, id)
+	if err != nil || !rot.Completed || rot.NewAgentID == oldID || !ValidAgentID(rot.NewAgentID) {
+		t.Fatalf("RotateKey = %+v, %v", rot, err)
+	}
+	id = rot.NewAgentID
+	if got := field(run(t, agentBin, "fingerprint", "--key", p("a.key")), "agent id:"); got != id {
+		t.Fatalf("key file holds %s, want %s", got, id)
+	}
+	waitFor(t, "session under the new key", live)
+	recs, _, _ = c.Enrollments(ctx)
+	if len(recs) != 1 || recs[0].AgentID != id || recs[0].RotatedUnixMs == 0 || recs[0].RotationPending {
+		t.Fatalf("after rotation: %+v", recs)
+	}
+	if _, err := c.RotateKey(ctx, oldID); kindOf(err) != KindUnavailable {
+		t.Fatalf("rotating the retired ID: %v", err)
+	}
+
 	rec, was, err := c.Revoke(ctx, id)
 	if err != nil || !was || rec.State != StateRevoked {
 		t.Fatalf("Revoke = %+v %t, %v", rec, was, err)

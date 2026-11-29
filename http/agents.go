@@ -67,6 +67,7 @@ func (a *agentsAPI) register(api *mux.Router, monkey func(handleFunc, string) ht
 	r.Handle("/{id:[a-z2-7]{26}}/approve", monkey(a.admin(a.approve), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/revoke", monkey(a.admin(a.revoke), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/disconnect", monkey(a.admin(a.disconnect), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/rotate", monkey(a.admin(a.rotate), "")).Methods("POST")
 	// P2: read-only browsing (agents_fs.go).
 	r.Handle("/{id:[a-z2-7]{26}}/fs", monkey(a.admin(a.fsList), "")).Methods("GET")
 	r.Handle("/{id:[a-z2-7]{26}}/fs/stat", monkey(a.admin(a.fsStat), "")).Methods("GET")
@@ -236,6 +237,28 @@ func (a *agentsAPI) revoke(w http.ResponseWriter, r *http.Request, d *data) (int
 	}
 	log.Printf("agents: admin=%s revoked agent %s name=%q connected=%t", d.user.Username, id, rec.Name, was)
 	return renderJSON(w, r, map[string]any{"agent": rec, "wasConnected": was})
+}
+
+// rotate has a live agent replace its key (P4). Like revoke, it changes
+// who the hub trusts, so it needs the admin's password.
+func (a *agentsAPI) rotate(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	id := mux.Vars(r)["id"]
+	rot, err := a.hub.RotateKey(r.Context(), id)
+	if err != nil {
+		log.Printf("agents: admin=%s rotate agent %s refused: %s", d.user.Username, id, hubMessage(err))
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s rotated key of agent %s -> %s completed=%t", d.user.Username, id, rot.NewAgentID, rot.Completed)
+	return renderJSON(w, r, rot)
 }
 
 func (a *agentsAPI) disconnect(w http.ResponseWriter, r *http.Request, d *data) (int, error) {

@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -88,6 +89,17 @@ func (f *fakeHub) Approve(_ context.Context, r *hubpb.ApproveRequest) (*hubpb.Ap
 		return nil, f.fail
 	}
 	return &hubpb.ApproveResponse{Agent: &hubpb.Enrollment{AgentId: r.GetAgentId(), State: hubpb.AgentState_AGENT_STATE_ACTIVE}}, nil
+}
+
+func (f *fakeHub) RotateKey(_ context.Context, r *hubpb.RotateKeyRequest) (*hubpb.RotateKeyResponse, error) {
+	f.got = append(f.got, "rotate:"+r.GetAgentId())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	if r.GetAgentId() == "bad-answer" {
+		return &hubpb.RotateKeyResponse{NewAgentId: "x", NewPin: "y"}, nil
+	}
+	return &hubpb.RotateKeyResponse{NewAgentId: "bbbbbbbbbbbbbbbbbbbbbbbbbb", NewPin: "sha256:" + strings.Repeat("A", 43), Completed: true}, nil
 }
 
 func (f *fakeHub) Revoke(_ context.Context, r *hubpb.RevokeRequest) (*hubpb.RevokeResponse, error) {
@@ -177,7 +189,14 @@ func TestClientCallsEveryRPC(t *testing.T) {
 	if err != nil || rec.State != StateRevoked || !was {
 		t.Fatalf("Revoke = %+v %t, %v", rec, was, err)
 	}
-	wantCalls := []string{"disconnect:a1", "issue:web-2/web-2.example", "cancel:t2", "approve:a2/sha256:x", "revoke:a1"}
+	rot, err := c.RotateKey(ctx, "a1")
+	if err != nil || rot.NewAgentID != "bbbbbbbbbbbbbbbbbbbbbbbbbb" || !rot.Completed {
+		t.Fatalf("RotateKey = %+v, %v", rot, err)
+	}
+	if _, err := c.RotateKey(ctx, "bad-answer"); err == nil {
+		t.Fatal("malformed rotation answer accepted")
+	}
+	wantCalls := []string{"disconnect:a1", "issue:web-2/web-2.example", "cancel:t2", "approve:a2/sha256:x", "revoke:a1", "rotate:a1", "rotate:bad-answer"}
 	if len(f.got) != len(wantCalls) {
 		t.Fatalf("calls = %v", f.got)
 	}
@@ -216,6 +235,7 @@ func TestClientMapsErrors(t *testing.T) {
 			func() error { _, err := cl.CancelToken(ctx, "t"); return err },
 			func() error { _, err := cl.Approve(ctx, "a", "p"); return err },
 			func() error { _, _, err := cl.Revoke(ctx, "a"); return err },
+			func() error { _, err := cl.RotateKey(ctx, "a"); return err },
 		}
 		for i, call := range calls {
 			e, ok := AsError(call())

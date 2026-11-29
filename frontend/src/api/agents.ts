@@ -45,6 +45,13 @@ export const revoke = (agentId: string, currentPassword: string) =>
     json("POST", { currentPassword })
   );
 
+/** P4: the agent replaces its key (needs the admin's password). */
+export const rotateKey = (agentId: string, currentPassword: string) =>
+  fetchJSON<AgentRotated>(
+    `${base}/${encodeURIComponent(agentId)}/rotate`,
+    json("POST", { currentPassword })
+  );
+
 export const disconnect = (agentId: string) =>
   fetchJSON<{ wasConnected: boolean }>(
     `${base}/${encodeURIComponent(agentId)}/disconnect`,

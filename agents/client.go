@@ -174,6 +174,18 @@ type Enrollment struct {
 	ApprovedUnixMs int64  `json:"approvedUnixMs"`
 	RevokedUnixMs  int64  `json:"revokedUnixMs"`
 	Connected      bool   `json:"connected"`
+	// P4: when the key last rotated (0 = never), and whether a rotation is
+	// waiting for the agent to reconnect with its new key.
+	RotatedUnixMs   int64 `json:"rotatedUnixMs"`
+	RotationPending bool  `json:"rotationPending"`
+}
+
+// Rotated is the outcome of a key rotation. The agent's ID changes with
+// its key; Completed says whether it already reconnected with the new one.
+type Rotated struct {
+	NewAgentID string `json:"newAgentId"`
+	NewPin     string `json:"newPin"`
+	Completed  bool   `json:"completed"`
 }
 
 // Token is an outstanding enrollment token (never its secret).
@@ -203,6 +215,8 @@ type Hub interface {
 	CancelToken(ctx context.Context, tokenID string) (bool, error)
 	Approve(ctx context.Context, agentID, pin string) (*Enrollment, error)
 	Revoke(ctx context.Context, agentID string) (*Enrollment, bool, error)
+	// RotateKey has a live agent replace its key (P4).
+	RotateKey(ctx context.Context, agentID string) (*Rotated, error)
 	// P2 read-only file access (see files.go).
 	Stat(ctx context.Context, agentID, p string) (*FileInfo, error)
 	Lstat(ctx context.Context, agentID, p string) (*FileInfo, error)
@@ -283,6 +297,7 @@ func enrollment(e *hubpb.Enrollment) *Enrollment {
 		ExpectedHost: e.GetExpectedHost(), ReportedHost: e.GetReportedHost(), EnrolledFrom: e.GetEnrolledFrom(),
 		CreatedUnixMs: e.GetCreatedUnixMs(), ApprovedUnixMs: e.GetApprovedUnixMs(),
 		RevokedUnixMs: e.GetRevokedUnixMs(), Connected: e.GetConnected(),
+		RotatedUnixMs: e.GetRotatedUnixMs(), RotationPending: e.GetRotationPending(),
 	}
 }
 
@@ -361,6 +376,23 @@ func (c *Client) Revoke(ctx context.Context, agentID string) (*Enrollment, bool,
 		return nil, false, &Error{Kind: KindInternal, Msg: "fbhub returned no agent"}
 	}
 	return enrollment(r.GetAgent()), r.GetWasConnected(), nil
+}
+
+// rotateTimeout covers fbhub waiting up to 10 s for the agent to
+// reconnect with its new key, plus its two agent round trips.
+const rotateTimeout = 45 * time.Second
+
+func (c *Client) RotateKey(ctx context.Context, agentID string) (*Rotated, error) {
+	ctx, cancel := bounded(ctx, rotateTimeout)
+	defer cancel()
+	r, err := c.hub.RotateKey(ctx, &hubpb.RotateKeyRequest{AgentId: agentID})
+	if err != nil {
+		return nil, classify(err)
+	}
+	if !ValidAgentID(r.GetNewAgentId()) || !ValidPin(r.GetNewPin()) {
+		return nil, errBadAnswer
+	}
+	return &Rotated{NewAgentID: r.GetNewAgentId(), NewPin: r.GetNewPin(), Completed: r.GetCompleted()}, nil
 }
 
 // AsError extracts an *Error (or reports false).

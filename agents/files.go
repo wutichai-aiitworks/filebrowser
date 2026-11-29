@@ -129,6 +129,9 @@ type Policy struct {
 	MaxBandwidthBps uint64       `json:"maxBandwidthBps"`
 	RPCTimeoutSecs  uint32       `json:"rpcTimeoutSecs"`
 	DenyGlobs       []string     `json:"denyGlobs"`
+	// Isolation is what confines the agent process: "landlock (…)" or
+	// "none: …" (reduced isolation). As the agent reports it.
+	Isolation string `json:"isolation"`
 }
 
 func policyOf(p *hubpb.Policy) *Policy {
@@ -138,7 +141,7 @@ func policyOf(p *hubpb.Policy) *Policy {
 	out := &Policy{
 		Roots:      make([]PolicyRoot, 0, len(p.GetRoots())),
 		MaxStreams: p.GetMaxStreams(), MaxBandwidthBps: p.GetMaxBandwidthBps(),
-		RPCTimeoutSecs: p.GetRpcTimeoutSecs(), DenyGlobs: p.GetDenyGlobs(),
+		RPCTimeoutSecs: p.GetRpcTimeoutSecs(), DenyGlobs: p.GetDenyGlobs(), Isolation: p.GetIsolation(),
 	}
 	for _, r := range p.GetRoots() {
 		out.Roots = append(out.Roots, PolicyRoot{

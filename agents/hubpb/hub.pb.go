@@ -395,8 +395,10 @@ type Policy struct {
 	MaxBandwidthBps uint64                 `protobuf:"varint,3,opt,name=max_bandwidth_bps,json=maxBandwidthBps,proto3" json:"max_bandwidth_bps,omitempty"`
 	RpcTimeoutSecs  uint32                 `protobuf:"varint,4,opt,name=rpc_timeout_secs,json=rpcTimeoutSecs,proto3" json:"rpc_timeout_secs,omitempty"`
 	DenyGlobs       []string               `protobuf:"bytes,5,rep,name=deny_globs,json=denyGlobs,proto3" json:"deny_globs,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// What confines the agent process ("landlock (…)" or "none: …").
+	Isolation     string `protobuf:"bytes,6,opt,name=isolation,proto3" json:"isolation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Policy) Reset() {
@@ -462,6 +464,13 @@ func (x *Policy) GetDenyGlobs() []string {
 		return x.DenyGlobs
 	}
 	return nil
+}
+
+func (x *Policy) GetIsolation() string {
+	if x != nil {
+		return x.Isolation
+	}
+	return ""
 }
 
 type RootInfo struct {
@@ -901,8 +910,12 @@ type Enrollment struct {
 	ApprovedUnixMs int64  `protobuf:"varint,9,opt,name=approved_unix_ms,json=approvedUnixMs,proto3" json:"approved_unix_ms,omitempty"`
 	RevokedUnixMs  int64  `protobuf:"varint,10,opt,name=revoked_unix_ms,json=revokedUnixMs,proto3" json:"revoked_unix_ms,omitempty"`
 	Connected      bool   `protobuf:"varint,11,opt,name=connected,proto3" json:"connected,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// P4: when the key last rotated (0 = never), and whether a rotation is
+	// waiting for the agent to reconnect with its new key.
+	RotatedUnixMs   int64 `protobuf:"varint,12,opt,name=rotated_unix_ms,json=rotatedUnixMs,proto3" json:"rotated_unix_ms,omitempty"`
+	RotationPending bool  `protobuf:"varint,13,opt,name=rotation_pending,json=rotationPending,proto3" json:"rotation_pending,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Enrollment) Reset() {
@@ -1008,6 +1021,20 @@ func (x *Enrollment) GetRevokedUnixMs() int64 {
 func (x *Enrollment) GetConnected() bool {
 	if x != nil {
 		return x.Connected
+	}
+	return false
+}
+
+func (x *Enrollment) GetRotatedUnixMs() int64 {
+	if x != nil {
+		return x.RotatedUnixMs
+	}
+	return 0
+}
+
+func (x *Enrollment) GetRotationPending() bool {
+	if x != nil {
+		return x.RotationPending
 	}
 	return false
 }
@@ -2176,6 +2203,114 @@ func (x *ChmodFileRequest) GetMode() uint32 {
 	return 0
 }
 
+type RotateKeyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RotateKeyRequest) Reset() {
+	*x = RotateKeyRequest{}
+	mi := &file_hub_v1_hub_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateKeyRequest) ProtoMessage() {}
+
+func (x *RotateKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateKeyRequest.ProtoReflect.Descriptor instead.
+func (*RotateKeyRequest) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RotateKeyRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+type RotateKeyResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The agent's ID and fingerprint after the rotation.
+	NewAgentId string `protobuf:"bytes,1,opt,name=new_agent_id,json=newAgentId,proto3" json:"new_agent_id,omitempty"`
+	NewPin     string `protobuf:"bytes,2,opt,name=new_pin,json=newPin,proto3" json:"new_pin,omitempty"`
+	// True once the agent has reconnected with the new key (usually within
+	// a second); false while it is still pending (fbhub finishes it when
+	// the agent next connects).
+	Completed     bool `protobuf:"varint,3,opt,name=completed,proto3" json:"completed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RotateKeyResponse) Reset() {
+	*x = RotateKeyResponse{}
+	mi := &file_hub_v1_hub_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateKeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateKeyResponse) ProtoMessage() {}
+
+func (x *RotateKeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hub_v1_hub_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateKeyResponse.ProtoReflect.Descriptor instead.
+func (*RotateKeyResponse) Descriptor() ([]byte, []int) {
+	return file_hub_v1_hub_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *RotateKeyResponse) GetNewAgentId() string {
+	if x != nil {
+		return x.NewAgentId
+	}
+	return ""
+}
+
+func (x *RotateKeyResponse) GetNewPin() string {
+	if x != nil {
+		return x.NewPin
+	}
+	return ""
+}
+
+func (x *RotateKeyResponse) GetCompleted() bool {
+	if x != nil {
+		return x.Completed
+	}
+	return false
+}
+
 var File_hub_v1_hub_proto protoreflect.FileDescriptor
 
 const file_hub_v1_hub_proto_rawDesc = "" +
@@ -2199,7 +2334,7 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x11connected_unix_ms\x18\b \x01(\x03R\x0fconnectedUnixMs\x123\n" +
 	"\x16last_heartbeat_unix_ms\x18\t \x01(\x03R\x13lastHeartbeatUnixMs\x12(\n" +
 	"\x06policy\x18\n" +
-	" \x01(\v2\x10.fbhub.v1.PolicyR\x06policy\"\xc8\x01\n" +
+	" \x01(\v2\x10.fbhub.v1.PolicyR\x06policy\"\xe6\x01\n" +
 	"\x06Policy\x12(\n" +
 	"\x05roots\x18\x01 \x03(\v2\x12.fbhub.v1.RootInfoR\x05roots\x12\x1f\n" +
 	"\vmax_streams\x18\x02 \x01(\rR\n" +
@@ -2207,7 +2342,8 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x11max_bandwidth_bps\x18\x03 \x01(\x04R\x0fmaxBandwidthBps\x12(\n" +
 	"\x10rpc_timeout_secs\x18\x04 \x01(\rR\x0erpcTimeoutSecs\x12\x1d\n" +
 	"\n" +
-	"deny_globs\x18\x05 \x03(\tR\tdenyGlobs\"\x82\x01\n" +
+	"deny_globs\x18\x05 \x03(\tR\tdenyGlobs\x12\x1c\n" +
+	"\tisolation\x18\x06 \x01(\tR\tisolation\"\x82\x01\n" +
 	"\bRootInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -2233,7 +2369,7 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x12CancelTokenRequest\x12\x19\n" +
 	"\btoken_id\x18\x01 \x01(\tR\atokenId\">\n" +
 	"\x13CancelTokenResponse\x12'\n" +
-	"\x0fwas_outstanding\x18\x01 \x01(\bR\x0ewasOutstanding\"\x80\x03\n" +
+	"\x0fwas_outstanding\x18\x01 \x01(\bR\x0ewasOutstanding\"\xd3\x03\n" +
 	"\n" +
 	"Enrollment\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x10\n" +
@@ -2247,7 +2383,9 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x10approved_unix_ms\x18\t \x01(\x03R\x0eapprovedUnixMs\x12&\n" +
 	"\x0frevoked_unix_ms\x18\n" +
 	" \x01(\x03R\rrevokedUnixMs\x12\x1c\n" +
-	"\tconnected\x18\v \x01(\bR\tconnected\"\xad\x01\n" +
+	"\tconnected\x18\v \x01(\bR\tconnected\x12&\n" +
+	"\x0frotated_unix_ms\x18\f \x01(\x03R\rrotatedUnixMs\x12)\n" +
+	"\x10rotation_pending\x18\r \x01(\bR\x0frotationPending\"\xad\x01\n" +
 	"\tTokenInfo\x12\x19\n" +
 	"\btoken_id\x18\x01 \x01(\tR\atokenId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
@@ -2319,7 +2457,14 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x10ChmodFileRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
-	"\x04mode\x18\x03 \x01(\rR\x04mode*s\n" +
+	"\x04mode\x18\x03 \x01(\rR\x04mode\"-\n" +
+	"\x10RotateKeyRequest\x12\x19\n" +
+	"\bagent_id\x18\x01 \x01(\tR\aagentId\"l\n" +
+	"\x11RotateKeyResponse\x12 \n" +
+	"\fnew_agent_id\x18\x01 \x01(\tR\n" +
+	"newAgentId\x12\x17\n" +
+	"\anew_pin\x18\x02 \x01(\tR\x06newPin\x12\x1c\n" +
+	"\tcompleted\x18\x03 \x01(\bR\tcompleted*s\n" +
 	"\n" +
 	"AgentState\x12\x1b\n" +
 	"\x17AGENT_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -2331,7 +2476,7 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x0eFILE_KIND_FILE\x10\x01\x12\x11\n" +
 	"\rFILE_KIND_DIR\x10\x02\x12\x15\n" +
 	"\x11FILE_KIND_SYMLINK\x10\x03\x12\x13\n" +
-	"\x0fFILE_KIND_OTHER\x10\x042\xed\b\n" +
+	"\x0fFILE_KIND_OTHER\x10\x042\xb3\t\n" +
 	"\x03Hub\x12;\n" +
 	"\x06Status\x12\x17.fbhub.v1.StatusRequest\x1a\x18.fbhub.v1.StatusResponse\x12G\n" +
 	"\n" +
@@ -2354,7 +2499,8 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"CreateExcl\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.FileInfo\x125\n" +
 	"\bMkdirAll\x12\x15.fbhub.v1.FileRequest\x1a\x12.fbhub.v1.FileInfo\x129\n" +
 	"\x06Rename\x12\x1b.fbhub.v1.RenameFileRequest\x1a\x12.fbhub.v1.FileInfo\x127\n" +
-	"\x05Chmod\x12\x1a.fbhub.v1.ChmodFileRequest\x1a\x12.fbhub.v1.FileInfob\x06proto3"
+	"\x05Chmod\x12\x1a.fbhub.v1.ChmodFileRequest\x1a\x12.fbhub.v1.FileInfo\x12D\n" +
+	"\tRotateKey\x12\x1a.fbhub.v1.RotateKeyRequest\x1a\x1b.fbhub.v1.RotateKeyResponseb\x06proto3"
 
 var (
 	file_hub_v1_hub_proto_rawDescOnce sync.Once
@@ -2369,7 +2515,7 @@ func file_hub_v1_hub_proto_rawDescGZIP() []byte {
 }
 
 var file_hub_v1_hub_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_hub_v1_hub_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_hub_v1_hub_proto_goTypes = []any{
 	(AgentState)(0),                 // 0: fbhub.v1.AgentState
 	(FileKind)(0),                   // 1: fbhub.v1.FileKind
@@ -2406,6 +2552,8 @@ var file_hub_v1_hub_proto_goTypes = []any{
 	(*PutFileMsg)(nil),              // 32: fbhub.v1.PutFileMsg
 	(*RenameFileRequest)(nil),       // 33: fbhub.v1.RenameFileRequest
 	(*ChmodFileRequest)(nil),        // 34: fbhub.v1.ChmodFileRequest
+	(*RotateKeyRequest)(nil),        // 35: fbhub.v1.RotateKeyRequest
+	(*RotateKeyResponse)(nil),       // 36: fbhub.v1.RotateKeyResponse
 }
 var file_hub_v1_hub_proto_depIdxs = []int32{
 	6,  // 0: fbhub.v1.AgentInfo.policy:type_name -> fbhub.v1.Policy
@@ -2440,26 +2588,28 @@ var file_hub_v1_hub_proto_depIdxs = []int32{
 	23, // 29: fbhub.v1.Hub.MkdirAll:input_type -> fbhub.v1.FileRequest
 	33, // 30: fbhub.v1.Hub.Rename:input_type -> fbhub.v1.RenameFileRequest
 	34, // 31: fbhub.v1.Hub.Chmod:input_type -> fbhub.v1.ChmodFileRequest
-	3,  // 32: fbhub.v1.Hub.Status:output_type -> fbhub.v1.StatusResponse
-	8,  // 33: fbhub.v1.Hub.ListAgents:output_type -> fbhub.v1.ListAgentsResponse
-	10, // 34: fbhub.v1.Hub.Disconnect:output_type -> fbhub.v1.DisconnectResponse
-	12, // 35: fbhub.v1.Hub.IssueToken:output_type -> fbhub.v1.IssueTokenResponse
-	14, // 36: fbhub.v1.Hub.CancelToken:output_type -> fbhub.v1.CancelTokenResponse
-	18, // 37: fbhub.v1.Hub.ListEnrollments:output_type -> fbhub.v1.ListEnrollmentsResponse
-	20, // 38: fbhub.v1.Hub.Approve:output_type -> fbhub.v1.ApproveResponse
-	22, // 39: fbhub.v1.Hub.Revoke:output_type -> fbhub.v1.RevokeResponse
-	25, // 40: fbhub.v1.Hub.Stat:output_type -> fbhub.v1.FileInfo
-	25, // 41: fbhub.v1.Hub.Lstat:output_type -> fbhub.v1.FileInfo
-	26, // 42: fbhub.v1.Hub.RealPath:output_type -> fbhub.v1.RealPathResponse
-	27, // 43: fbhub.v1.Hub.ReadDir:output_type -> fbhub.v1.DirChunk
-	28, // 44: fbhub.v1.Hub.Open:output_type -> fbhub.v1.OpenChunk
-	25, // 45: fbhub.v1.Hub.Put:output_type -> fbhub.v1.FileInfo
-	25, // 46: fbhub.v1.Hub.CreateExcl:output_type -> fbhub.v1.FileInfo
-	25, // 47: fbhub.v1.Hub.MkdirAll:output_type -> fbhub.v1.FileInfo
-	25, // 48: fbhub.v1.Hub.Rename:output_type -> fbhub.v1.FileInfo
-	25, // 49: fbhub.v1.Hub.Chmod:output_type -> fbhub.v1.FileInfo
-	32, // [32:50] is the sub-list for method output_type
-	14, // [14:32] is the sub-list for method input_type
+	35, // 32: fbhub.v1.Hub.RotateKey:input_type -> fbhub.v1.RotateKeyRequest
+	3,  // 33: fbhub.v1.Hub.Status:output_type -> fbhub.v1.StatusResponse
+	8,  // 34: fbhub.v1.Hub.ListAgents:output_type -> fbhub.v1.ListAgentsResponse
+	10, // 35: fbhub.v1.Hub.Disconnect:output_type -> fbhub.v1.DisconnectResponse
+	12, // 36: fbhub.v1.Hub.IssueToken:output_type -> fbhub.v1.IssueTokenResponse
+	14, // 37: fbhub.v1.Hub.CancelToken:output_type -> fbhub.v1.CancelTokenResponse
+	18, // 38: fbhub.v1.Hub.ListEnrollments:output_type -> fbhub.v1.ListEnrollmentsResponse
+	20, // 39: fbhub.v1.Hub.Approve:output_type -> fbhub.v1.ApproveResponse
+	22, // 40: fbhub.v1.Hub.Revoke:output_type -> fbhub.v1.RevokeResponse
+	25, // 41: fbhub.v1.Hub.Stat:output_type -> fbhub.v1.FileInfo
+	25, // 42: fbhub.v1.Hub.Lstat:output_type -> fbhub.v1.FileInfo
+	26, // 43: fbhub.v1.Hub.RealPath:output_type -> fbhub.v1.RealPathResponse
+	27, // 44: fbhub.v1.Hub.ReadDir:output_type -> fbhub.v1.DirChunk
+	28, // 45: fbhub.v1.Hub.Open:output_type -> fbhub.v1.OpenChunk
+	25, // 46: fbhub.v1.Hub.Put:output_type -> fbhub.v1.FileInfo
+	25, // 47: fbhub.v1.Hub.CreateExcl:output_type -> fbhub.v1.FileInfo
+	25, // 48: fbhub.v1.Hub.MkdirAll:output_type -> fbhub.v1.FileInfo
+	25, // 49: fbhub.v1.Hub.Rename:output_type -> fbhub.v1.FileInfo
+	25, // 50: fbhub.v1.Hub.Chmod:output_type -> fbhub.v1.FileInfo
+	36, // 51: fbhub.v1.Hub.RotateKey:output_type -> fbhub.v1.RotateKeyResponse
+	33, // [33:52] is the sub-list for method output_type
+	14, // [14:33] is the sub-list for method input_type
 	14, // [14:14] is the sub-list for extension type_name
 	14, // [14:14] is the sub-list for extension extendee
 	0,  // [0:14] is the sub-list for field type_name
@@ -2486,7 +2636,7 @@ func file_hub_v1_hub_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hub_v1_hub_proto_rawDesc), len(file_hub_v1_hub_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   33,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

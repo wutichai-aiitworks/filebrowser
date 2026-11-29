@@ -165,3 +165,21 @@ export function validEntryName(n: string): boolean {
 export function validMode(m: string): boolean {
   return /^[0-7]{3}$/.test(m);
 }
+
+// ── P4: isolation ──────────────────────────────────────────────────────
+
+/** What the isolation badge shows; null when the agent reported nothing. */
+export interface Isolation {
+  ok: boolean;
+  detail: string;
+}
+
+/**
+ * An agent is fully isolated when Landlock confines it; anything else
+ * ("none: …", missing) is reduced isolation: the path jail only.
+ */
+export function isolation(p?: AgentPolicy): Isolation | null {
+  if (!p) return null;
+  const detail = p.isolation || "not reported";
+  return { ok: detail.startsWith("landlock"), detail };
+}

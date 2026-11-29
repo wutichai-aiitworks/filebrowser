@@ -8,6 +8,7 @@ import {
   countdown,
   enrollCommand,
   groupAgents,
+  isolation,
   normalizePin,
   parentPath,
   permString,
@@ -218,5 +219,28 @@ describe("write helpers", () => {
       expect(validMode(ok)).toBe(true);
     for (const bad of ["", "64", "4755", "888", "rwx", "0o644"])
       expect(validMode(bad)).toBe(false);
+  });
+});
+
+describe("isolation", () => {
+  const base = {
+    roots: [],
+    maxStreams: 4,
+    maxBandwidthBps: 0,
+    rpcTimeoutSecs: 120,
+    denyGlobs: [],
+  };
+  it("trusts only a Landlock report", () => {
+    expect(isolation(undefined)).toBeNull();
+    expect(isolation({ ...base, isolation: "landlock (abi 6, full)" })).toEqual(
+      { ok: true, detail: "landlock (abi 6, full)" }
+    );
+    expect(
+      isolation({ ...base, isolation: "none: Landlock is Linux-only" })?.ok
+    ).toBe(false);
+    expect(isolation({ ...base, isolation: "" })).toEqual({
+      ok: false,
+      detail: "not reported",
+    });
   });
 });
