@@ -122,6 +122,11 @@ type PolicyRoot struct {
 	MaxFileBytes uint64 `json:"maxFileBytes"`
 	// Delete is "never" or "passkey" (P5).
 	Delete string `json:"delete"`
+	// Overwrite and Rename are "allow" or "passkey" (P5): replacing a file,
+	// or any rename, needs a passkey approval. Empty from an older agent:
+	// treat as "allow".
+	Overwrite string `json:"overwrite"`
+	Rename    string `json:"rename"`
 }
 
 // Policy is the agent's effective local policy (display only).
@@ -152,6 +157,7 @@ func policyOf(p *hubpb.Policy) *Policy {
 		out.Roots = append(out.Roots, PolicyRoot{
 			Name: r.GetName(), Path: r.GetPath(), Mode: r.GetMode(),
 			Chmod: r.GetChmod(), MaxFileBytes: r.GetMaxFileBytes(), Delete: r.GetDelete(),
+			Overwrite: r.GetOverwrite(), Rename: r.GetRename(),
 		})
 	}
 	return out

@@ -123,7 +123,7 @@ func (t *Tree) Put(p string, r io.Reader, limit int64, replace bool, mtime time.
 	if err := t.check(p); err != nil {
 		return err
 	}
-	_, err := t.hub.Put(t.ctx, t.agentID, p, r, limit, replace, mtime)
+	_, err := t.hub.Put(t.ctx, t.agentID, p, r, PutOptions{Limit: limit, Replace: replace, Mtime: mtime})
 	return mapWrite(err)
 }
 
@@ -153,7 +153,7 @@ func (t *Tree) Rename(from, to string, replace bool) error {
 	if err := t.check(to); err != nil {
 		return err
 	}
-	_, err := t.hub.Rename(t.ctx, t.agentID, from, to, replace)
+	_, err := t.hub.Rename(t.ctx, t.agentID, from, to, replace, nil)
 	return mapWrite(err)
 }
 

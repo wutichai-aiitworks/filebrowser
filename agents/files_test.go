@@ -25,6 +25,8 @@ type fileHub struct {
 	lie  string
 	user string
 	put  string
+	// approved records the approval a Put or Rename carried (P5).
+	approved string
 }
 
 func info(name string, kind hubpb.FileKind, size uint64) *hubpb.FileInfo {

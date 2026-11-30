@@ -123,6 +123,10 @@ interface AgentPolicyRoot {
   maxFileBytes: number;
   /** P5: "never" or "passkey". */
   delete: string;
+  /** P5: "allow" or "passkey": replacing an existing file needs approval. */
+  overwrite?: string;
+  /** P5: "allow" or "passkey": every rename needs approval. */
+  rename?: string;
 }
 
 /** The agent's effective local policy, as it reported it. */
@@ -138,16 +142,36 @@ interface AgentPolicy {
   approvers: string[];
 }
 
-/** P5: a passkey the agent accepts for a delete. */
+/** P5: a passkey the agent accepts for an approval. */
 interface AgentAllowedCredential {
   rpId: string;
   credentialId: string;
 }
 
-/** P5: the agent's one-time challenge for a delete. */
-interface AgentDeleteChallenge {
+/** P5: the agent's one-time challenge for one gated operation. */
+interface AgentChallenge {
   nonce: string;
   challenge: string;
   expiresUnixMs: number;
   allow: AgentAllowedCredential[];
+}
+
+/** P5: an operation a passkey approves. */
+type AgentApprovalOp =
+  | { op: "delete"; path: string; recursive: boolean }
+  | { op: "overwrite"; path: string }
+  | { op: "rename"; from: string; to: string; replace: boolean };
+
+/** P5: a WebAuthn assertion (base64url fields). */
+interface AgentApproval {
+  credentialId: string;
+  authenticatorData: string;
+  clientDataJSON: string;
+  signature: string;
+}
+
+/** P5: an assertion with its challenge's nonce, sent with the operation. */
+interface AgentApproved {
+  nonce: string;
+  approval: AgentApproval;
 }

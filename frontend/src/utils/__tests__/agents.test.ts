@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   STALE_AFTER_MS,
   agentHealth,
+  approvalHeader,
   approverSnippet,
   b64url,
   credentialsFor,
@@ -288,5 +289,20 @@ describe("passkey helpers", () => {
       credentialsFor(allow, "files.example.com").map((c) => c.credentialId)
     ).toEqual(["a", "b"]);
     expect(credentialsFor(allow, "x.org")).toEqual([]);
+  });
+
+  it("encodes an upload's approval header as unpadded base64url JSON", () => {
+    const a = {
+      nonce: "bm9uY2U",
+      approval: {
+        credentialId: "Y3JlZA",
+        authenticatorData: "YQ",
+        clientDataJSON: "Yg",
+        signature: "c2ln",
+      },
+    };
+    const h = approvalHeader(a);
+    expect(h).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(JSON.parse(new TextDecoder().decode(fromB64url(h)))).toEqual(a);
   });
 });

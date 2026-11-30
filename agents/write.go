@@ -12,10 +12,11 @@ import (
 	"github.com/filebrowser/filebrowser/v2/agents/hubpb"
 )
 
-// P3: writes to an agent's "rw" roots, through fbhub. There is no delete.
-// The agent's local policy decides which roots are writable, whether chmod
-// is allowed and the per-file size cap; fbhub and this client only check
-// what they can before the data moves.
+// P3: writes to an agent's "rw" roots, through fbhub (delete is P5, in
+// approve.go). The agent's local policy decides which roots are writable,
+// whether chmod is allowed, the per-file size cap and (P5) whether
+// replacing a file or renaming needs a passkey approval; fbhub and this
+// client only check what they can before the data moves.
 
 // putAnswerTimeout bounds the wait for an upload's answer after the
 // trailer: fbhub waits up to 2 min for the agent's fsync and rename.
@@ -33,13 +34,27 @@ func (c *Client) writeAnswer(i *hubpb.FileInfo, p string) (*FileInfo, error) {
 	return &fi, nil
 }
 
-// Put streams r to p on the agent. limit > 0 caps the size (the root's
-// max_file_bytes applies regardless); replace allows overwriting an
-// existing file, which is otherwise KindExists. A non-zero mtime is set on
-// the new file. The upload is atomic: on any error nothing is left behind.
-func (c *Client) Put(ctx context.Context, agentID, p string, r io.Reader, limit int64, replace bool, mtime time.Time) (*FileInfo, error) {
-	if limit < 0 {
-		limit = 0
+// PutOptions are an upload's optional settings.
+type PutOptions struct {
+	// Limit > 0 caps the size (the root's max_file_bytes applies
+	// regardless).
+	Limit int64
+	// Replace allows overwriting an existing file (otherwise KindExists).
+	Replace bool
+	// Mtime, if set, is the new file's modification time.
+	Mtime time.Time
+	// Approved (P5) approves replacing the file on a root with
+	// overwrite = "passkey"; without it such a replace is KindDenied.
+	Approved *Approved
+}
+
+// Put streams r to p on the agent. The upload is atomic: on any error
+// nothing is left behind.
+func (c *Client) Put(ctx context.Context, agentID, p string, r io.Reader, o PutOptions) (*FileInfo, error) {
+	limit := max(o.Limit, 0)
+	nonce, ap, err := o.Approved.wire()
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithCancel(outgoing(ctx))
 	defer cancel()
@@ -48,11 +63,12 @@ func (c *Client) Put(ctx context.Context, agentID, p string, r io.Reader, limit 
 		return nil, classify(err)
 	}
 	var ms int64
-	if !mtime.IsZero() {
-		ms = mtime.UnixMilli()
+	if !o.Mtime.IsZero() {
+		ms = o.Mtime.UnixMilli()
 	}
 	header := &hubpb.PutFileMsg{Part: &hubpb.PutFileMsg_Header{Header: &hubpb.PutFileHeader{
-		AgentId: agentID, Path: p, Replace: replace, Limit: uint64(limit), MtimeUnixMs: ms,
+		AgentId: agentID, Path: p, Replace: o.Replace, Limit: uint64(limit), MtimeUnixMs: ms,
+		Nonce: nonce, Approval: ap,
 	}}}
 	if err := st.Send(header); err != nil {
 		return nil, c.putFailed(st, err)
@@ -154,11 +170,20 @@ func (c *Client) MkdirAll(ctx context.Context, agentID, p string) (*FileInfo, er
 }
 
 // Rename moves from to within one root. Without replace an existing
-// target is KindExists; with it, only a file is replaced.
-func (c *Client) Rename(ctx context.Context, agentID, from, to string, replace bool) (*FileInfo, error) {
+// target is KindExists; with it, only a file is replaced. P5: approved
+// (nil for none) approves exactly this rename, needed on a root with
+// rename = "passkey" and to replace a file on one with overwrite =
+// "passkey"; without it those are KindDenied.
+func (c *Client) Rename(ctx context.Context, agentID, from, to string, replace bool, approved *Approved) (*FileInfo, error) {
+	nonce, ap, err := approved.wire()
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := bounded(outgoing(ctx), fileTimeout)
 	defer cancel()
-	i, err := c.hub.Rename(ctx, &hubpb.RenameFileRequest{AgentId: agentID, From: from, To: to, Replace: replace})
+	i, err := c.hub.Rename(ctx, &hubpb.RenameFileRequest{
+		AgentId: agentID, From: from, To: to, Replace: replace, Nonce: nonce, Approval: ap,
+	})
 	if err != nil {
 		return nil, classify(err)
 	}

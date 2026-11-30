@@ -140,10 +140,16 @@ func TestRealFbhub(t *testing.T) {
 	must(t, os.Symlink(p("outside.txt"), filepath.Join(data, "escape")))
 	f, err := os.OpenFile(p("agent.toml"), os.O_APPEND|os.O_WRONLY, 0)
 	must(t, err)
-	up := p("up")
+	up, gate := p("up"), p("gate")
 	must(t, os.MkdirAll(up, 0o755))
+	must(t, os.MkdirAll(gate, 0o755))
+	must(t, os.WriteFile(filepath.Join(gate, "g.txt"), []byte("old"), 0o644))
+	must(t, os.WriteFile(filepath.Join(gate, "h.txt"), []byte("hhh"), 0o644))
+	pk := newTestPasskey(t)
 	_, err = fmt.Fprintf(f, "\n[[roots]]\nname = \"data\"\npath = %q\n"+
-		"\n[[roots]]\nname = \"up\"\npath = %q\nmode = \"rw\"\nchmod = true\nmax_file_bytes = 1000\n", data, up)
+		"\n[[roots]]\nname = \"up\"\npath = %q\nmode = \"rw\"\nchmod = true\nmax_file_bytes = 1000\n"+
+		"\n[[roots]]\nname = \"gate\"\npath = %q\nmode = \"rw\"\noverwrite = \"passkey\"\nrename = \"passkey\"\n%s",
+		data, up, gate, pk.approverTOML(t))
 	_ = f.Close()
 	must(t, err)
 
@@ -160,12 +166,13 @@ func TestRealFbhub(t *testing.T) {
 	waitFor(t, "session with heartbeat", live)
 
 	ss, _ := c.Sessions(ctx)
-	if pol := ss[0].Policy; pol == nil || len(pol.Roots) != 2 || pol.Roots[0].Name != "data" || pol.Roots[0].Mode != "ro" || pol.Roots[1].Mode != "rw" || !pol.Roots[1].Chmod || pol.Roots[1].MaxFileBytes != 1000 {
+	if pol := ss[0].Policy; pol == nil || len(pol.Roots) != 3 || pol.Roots[0].Name != "data" || pol.Roots[0].Mode != "ro" || pol.Roots[1].Mode != "rw" || !pol.Roots[1].Chmod || pol.Roots[1].MaxFileBytes != 1000 ||
+		pol.Roots[1].Overwrite != "allow" || pol.Roots[2].Overwrite != "passkey" || pol.Roots[2].Rename != "passkey" {
 		t.Fatalf("policy = %+v", ss[0].Policy)
 	}
 	fctx := WithCaller(ctx, "admin", "it-1")
 	top, err := c.ReadDir(fctx, id, "/")
-	failIf(t, err != nil || len(top.Entries) != 2, "ReadDir / = %+v, %v", top, err)
+	failIf(t, err != nil || len(top.Entries) != 3, "ReadDir / = %+v, %v", top, err)
 	ls, err := c.ReadDir(fctx, id, "/data")
 	names := map[string]FileKind{}
 	for _, e := range ls.Entries {
@@ -194,6 +201,7 @@ func TestRealFbhub(t *testing.T) {
 		t.Fatal("symlink out of the root opened through the tree")
 	}
 	realWrites(t, tree, up)
+	realApprovals(fctx, t, c, id, gate, pk)
 
 	if was, err := c.Disconnect(ctx, id); err != nil || !was {
 		t.Fatalf("Disconnect = %t, %v", was, err)

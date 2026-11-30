@@ -16,6 +16,12 @@
             <span class="badge" :class="writable ? 'warn' : 'ok'">{{
               writable ? t("agents.readWrite") : t("agents.readOnly")
             }}</span>
+            <template v-if="writable && gatedOps">
+              ·
+              <span class="badge ok" :title="t('agents.gatedHint')">{{
+                t("agents.gated", { ops: gatedOps })
+              }}</span>
+            </template>
           </template>
         </p>
       </div>
@@ -347,6 +353,20 @@ const rootPolicy = computed(
   () => policy.value?.roots.find((r) => r.name === rootName(path.value)) ?? null
 );
 const writable = computed(() => rootPolicy.value?.mode === "rw");
+/** P5: the root gates replacing files and/or renames behind a passkey. */
+const overwriteGated = computed(
+  () => rootPolicy.value?.overwrite === "passkey"
+);
+const renameGated = computed(() => rootPolicy.value?.rename === "passkey");
+const gatedOps = computed(() =>
+  [
+    rootPolicy.value?.delete === "passkey" ? t("agents.opDelete") : "",
+    overwriteGated.value ? t("agents.opOverwrite") : "",
+    renameGated.value ? t("agents.opRename") : "",
+  ]
+    .filter(Boolean)
+    .join(", ")
+);
 const busy = ref(false);
 const progress = ref("");
 const pick = ref<HTMLInputElement | null>(null);
@@ -463,7 +483,12 @@ const commitEdit = async () => {
       await api.mkdir(agentId.value, join(e.path, e.value));
     } else if (e.kind === "rename") {
       const to = join(parentPath(e.path), e.value);
-      if (to !== e.path) await api.rename(agentId.value, e.path, to);
+      if (to !== e.path) {
+        const approved = renameGated.value
+          ? await approve({ op: "rename", from: e.path, to, replace: false })
+          : undefined;
+        await api.rename(agentId.value, e.path, to, false, approved);
+      }
     } else {
       await api.chmod(agentId.value, e.path, Number.parseInt(e.value, 8));
     }
@@ -477,9 +502,39 @@ const commitEdit = async () => {
 };
 
 /**
- * Uploads each picked file into the current directory. An existing file
- * is replaced only after the admin confirms; the agent refuses otherwise.
+ * Uploads one file into the current directory; false if it was skipped.
+ * An existing file is replaced only after the admin confirms (and, on a
+ * root with overwrite = "passkey", a passkey approves it); the agent
+ * refuses otherwise.
  */
+const uploadOne = async (f: File): Promise<boolean> => {
+  if (!validEntryName(f.name)) {
+    $showError(t("agents.badName") + `: ${f.name}`);
+    return false;
+  }
+  const target = join(path.value, f.name);
+  const onProgress = (pct: number) => {
+    progress.value = t("agents.uploading", { name: f.name, pct });
+  };
+  try {
+    await api.upload(agentId.value, target, f, false, onProgress);
+    return true;
+  } catch (err) {
+    if (api.statusOf(err) !== 409) throw err;
+  }
+  const gated = overwriteGated.value;
+  const ask = gated
+    ? t("agents.replacePasskeyConfirm", { name: f.name })
+    : t("agents.replaceConfirm", { name: f.name });
+  if (!window.confirm(ask)) return false;
+  const approved = gated
+    ? await approve({ op: "overwrite", path: target })
+    : undefined;
+  await api.upload(agentId.value, target, f, true, onProgress, approved);
+  return true;
+};
+
+/** Uploads each picked file (see uploadOne); stops at the first error. */
 const uploadPicked = async (ev: Event) => {
   const input = ev.target as HTMLInputElement;
   const picked = Array.from(input.files ?? []);
@@ -489,23 +544,7 @@ const uploadPicked = async (ev: Event) => {
   let done = 0;
   try {
     for (const f of picked) {
-      if (!validEntryName(f.name)) {
-        $showError(t("agents.badName") + `: ${f.name}`);
-        continue;
-      }
-      const target = join(path.value, f.name);
-      const onProgress = (pct: number) => {
-        progress.value = t("agents.uploading", { name: f.name, pct });
-      };
-      try {
-        await api.upload(agentId.value, target, f, false, onProgress);
-      } catch (err) {
-        if (api.statusOf(err) !== 409) throw err;
-        if (!window.confirm(t("agents.replaceConfirm", { name: f.name })))
-          continue;
-        await api.upload(agentId.value, target, f, true, onProgress);
-      }
-      done++;
+      if (await uploadOne(f)) done++;
     }
     if (done) $showSuccess(t("agents.uploaded", { n: done }));
   } catch (err) {
@@ -518,22 +557,23 @@ const uploadPicked = async (ev: Event) => {
 };
 
 /**
- * P5: deletes with a passkey approval. The agent issues a one-time
- * challenge for exactly this path; the browser signs it with a passkey the
- * agent lists as an approver; the agent verifies it and only then deletes.
+ * P5: a passkey approval for exactly `op`. The agent issues a one-time
+ * challenge; the browser signs it with a passkey the agent lists as an
+ * approver; the operation then carries the assertion, and the agent
+ * verifies it before doing anything.
  */
-const remove = async (e: AgentEntry) => {
-  const recursive = e.kind === "dir";
-  const ask = recursive
-    ? t("agents.deleteDirConfirm", { name: e.name })
-    : t("agents.deleteConfirm", { name: e.name });
-  if (!window.confirm(ask)) return;
-  busy.value = true;
-  try {
-    const ch = await api.deleteBegin(agentId.value, e.path, recursive);
-    const mine = credentialsFor(ch.allow, location.hostname);
-    if (!mine.length) throw new Error(t("agents.noApproverHere"));
-    const cred = (await navigator.credentials.get({
+const approve = async (op: AgentApprovalOp): Promise<AgentApproved> => {
+  const ch = await api.approveBegin(agentId.value, op);
+  const mine = credentialsFor(ch.allow, location.hostname);
+  if (!mine.length) throw new Error(t("agents.noApproverHere"));
+  // A cancelled, timed-out or unanswerable ceremony is NotAllowedError.
+  const cancelled = (e: unknown) => {
+    throw e instanceof DOMException && e.name === "NotAllowedError"
+      ? new Error(t("agents.approvalCancelled"))
+      : e;
+  };
+  const cred = (await navigator.credentials
+    .get({
       publicKey: {
         challenge: fromB64url(ch.challenge),
         rpId: mine[0].rpId,
@@ -544,20 +584,36 @@ const remove = async (e: AgentEntry) => {
         userVerification: "required",
         timeout: 60000,
       },
-    })) as PublicKeyCredential | null;
-    const r = cred?.response as AuthenticatorAssertionResponse | undefined;
-    if (!cred || !r) throw new Error(t("agents.deleteCancelled"));
+    })
+    .catch(cancelled)) as PublicKeyCredential | null;
+  const r = cred?.response as AuthenticatorAssertionResponse | undefined;
+  if (!cred || !r) throw new Error(t("agents.approvalCancelled"));
+  return {
+    nonce: ch.nonce,
+    approval: {
+      credentialId: b64url(cred.rawId),
+      authenticatorData: b64url(r.authenticatorData),
+      clientDataJSON: b64url(r.clientDataJSON),
+      signature: b64url(r.signature),
+    },
+  };
+};
+
+/** P5: deletes with a passkey approval (see approve). */
+const remove = async (e: AgentEntry) => {
+  const recursive = e.kind === "dir";
+  const ask = recursive
+    ? t("agents.deleteDirConfirm", { name: e.name })
+    : t("agents.deleteConfirm", { name: e.name });
+  if (!window.confirm(ask)) return;
+  busy.value = true;
+  try {
+    const approved = await approve({ op: "delete", path: e.path, recursive });
     const res = await api.deleteApproved(
       agentId.value,
       e.path,
       recursive,
-      ch.nonce,
-      {
-        credentialId: b64url(cred.rawId),
-        authenticatorData: b64url(r.authenticatorData),
-        clientDataJSON: b64url(r.clientDataJSON),
-        signature: b64url(r.signature),
-      }
+      approved
     );
     $showSuccess(t("agents.deleted", { name: e.name, by: res.approvedBy }));
   } catch (err) {

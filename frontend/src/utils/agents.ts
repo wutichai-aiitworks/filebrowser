@@ -207,6 +207,10 @@ export function b64url(bytes: ArrayBuffer | Uint8Array): string {
 }
 
 /** Bytes of (padded or unpadded) base64url. */
+/** P5: the X-Agent-Approval header of an upload: base64url of the JSON. */
+export const approvalHeader = (a: AgentApproved): string =>
+  b64url(new TextEncoder().encode(JSON.stringify(a)));
+
 export function fromB64url(s: string): Uint8Array<ArrayBuffer> {
   const std = unpad(s).replaceAll("-", "+").replaceAll("_", "/");
   const bin = atob(std + "=".repeat((4 - (std.length % 4)) % 4));

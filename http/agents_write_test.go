@@ -1,6 +1,7 @@
 package fbhttp
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -101,30 +102,102 @@ func TestAgentsWritesMapErrors(t *testing.T) {
 	}
 }
 
+const testApproval = `"nonce":"bm9uY2U","approval":{"credentialId":"Y3JlZA","authenticatorData":"YQ","clientDataJSON":"Yg","signature":"c2ln"}`
+
 func TestAgentsPasskeyDelete(t *testing.T) {
 	hub := &stubHub{}
 	f := agentsFixture(t, true, hub)
-	for _, op := range []string{"delete/begin", "delete"} {
-		if code, _, _ := f.do(f.user, "POST", wURL(op), `{"path":"/r/x"}`); code != http.StatusForbidden {
+	for _, op := range []string{"approve", "delete"} {
+		if code, _, _ := f.do(f.user, "POST", wURL(op), `{"op":"delete","path":"/r/x"}`); code != http.StatusForbidden {
 			t.Errorf("%s as non-admin = %d", op, code)
 		}
-		for _, body := range []string{`{"path":"/r"}`, `{"path":"/r/../x"}`, `{"path":"/"}`, `{"path":"/r/x","bogus":1}`} {
-			if code, _, _ := f.do(f.admin, "POST", wURL(op), body); code != http.StatusBadRequest {
-				t.Errorf("%s %s = %d", op, body, code)
-			}
+	}
+	for _, c := range []struct{ op, body string }{
+		{"delete", `{"path":"/r"}`},
+		{"delete", `{"path":"/r/../x"}`},
+		{"delete", `{"path":"/"}`},
+		{"delete", `{"path":"/r/x","bogus":1}`},
+		{"approve", `{"op":"delete","path":"/r"}`},
+		{"approve", `{"op":"delete","path":"/r/../x"}`},
+		{"approve", `{"op":"delete","path":"/"}`},
+		{"approve", `{"op":"delete","path":"/r/x","bogus":1}`},
+	} {
+		if code, _, _ := f.do(f.admin, "POST", wURL(c.op), c.body); code != http.StatusBadRequest {
+			t.Errorf("%s %s = %d", c.op, c.body, code)
 		}
 	}
 	if code, body, _ := f.do(f.admin, "POST", wURL("delete"), `{"path":"/r/x"}`); code != http.StatusBadRequest || !strings.Contains(body["error"].(string), "passkey") {
 		t.Errorf("delete without an approval = %d %v", code, body)
 	}
 	failIf(t, len(hub.calls) != 0, "hub called for refused requests: %v", hub.calls)
-	code, body, _ := f.do(f.admin, "POST", wURL("delete/begin"), `{"path":"/r/dir","recursive":true}`)
+	code, body, _ := f.do(f.admin, "POST", wURL("approve"), `{"op":"delete","path":"/r/dir","recursive":true}`)
 	failIf(t, code != 200 || body["nonce"] != "bm9uY2U" || body["allow"].([]any)[0].(map[string]any)["rpId"] != "localhost", "begin = %d %v", code, body)
-	code, body, _ = f.do(f.admin, "POST", wURL("delete"), `{"path":"/r/dir","recursive":true,"nonce":"bm9uY2U","approval":{"credentialId":"Y3JlZA","authenticatorData":"YQ","clientDataJSON":"Yg","signature":"c2ln"}}`)
+	code, body, _ = f.do(f.admin, "POST", wURL("delete"), `{"path":"/r/dir","recursive":true,`+testApproval+`}`)
 	failIf(t, code != 200 || body["approvedBy"] != "alice", "delete = %d %v", code, body)
 	failIf(t, strings.Join(hub.calls, "|") != "delete-begin:/r/dir:true|delete:/r/dir:true:bm9uY2U:c2ln", "calls = %v", hub.calls)
 	g := agentsFixture(t, true, &stubHub{err: &agents.Error{Kind: agents.KindDenied, Msg: "agent: passkey approval rejected"}})
 	if code, _, _ := g.do(g.admin, "POST", wURL("delete"), `{"path":"/r/x","nonce":"n","approval":{"signature":"x"}}`); code != http.StatusForbidden {
 		t.Errorf("rejected approval = %d", code)
+	}
+}
+
+// P5: overwrite and rename approvals: the challenge for one operation,
+// then the operation carrying it (upload in its header, rename in its
+// body). filebrowser only relays; refusals never reach the hub.
+func TestAgentsPasskeyOverwriteAndRename(t *testing.T) {
+	hub := &stubHub{}
+	f := agentsFixture(t, true, hub)
+	for _, body := range []string{
+		`{"op":"chmod","path":"/r/x"}`,
+		`{"path":"/r/x"}`,
+		`{"op":"overwrite","path":"/r"}`,
+		`{"op":"overwrite","path":"/r/x","recursive":true}`,
+		`{"op":"overwrite","path":"/r/x","to":"/r/y"}`,
+		`{"op":"rename","from":"/r/a","to":"/other/a"}`,
+		`{"op":"rename","from":"/r/a"}`,
+		`{"op":"rename","from":"/r/a","to":"/r/b","path":"/r/a"}`,
+	} {
+		if code, _, _ := f.do(f.admin, "POST", wURL("approve"), body); code != http.StatusBadRequest {
+			t.Errorf("approve %s = %d", body, code)
+		}
+	}
+	upload := func(header string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", wURL("upload?path=%2Fr%2Fa.txt&replace=true&mtime=7"), strings.NewReader("new"))
+		req.Header.Set("X-Auth", f.admin)
+		if header != "" {
+			req.Header.Set("X-Agent-Approval", header)
+		}
+		rec := httptest.NewRecorder()
+		f.router.ServeHTTP(rec, req)
+		return rec
+	}
+	enc := base64.RawURLEncoding.EncodeToString
+	for _, bad := range []string{"not base64!", enc([]byte(`{"nonce":""}`)), enc([]byte(`{` + testApproval + `,"x":1}`)), strings.Repeat("A", 17<<10)} {
+		if rec := upload(bad); rec.Code != http.StatusBadRequest {
+			t.Errorf("upload with approval header %.20q = %d", bad, rec.Code)
+		}
+	}
+	failIf(t, len(hub.calls) != 0, "hub called for refused requests: %v", hub.calls)
+
+	for _, body := range []string{
+		`{"op":"overwrite","path":"/r/a.txt"}`,
+		`{"op":"rename","from":"/r/a","to":"/r/sub/b","replace":true}`,
+	} {
+		code, ch, _ := f.do(f.admin, "POST", wURL("approve"), body)
+		failIf(t, code != 200 || ch["challenge"] != "Y2hhbGxlbmdl", "approve %s = %d %v", body, code, ch)
+	}
+	rec := upload(enc([]byte(`{` + testApproval + `}`)))
+	failIf(t, rec.Code != 200, "approved upload = %d %s", rec.Code, rec.Body.String())
+	code, body, _ := f.do(f.admin, "POST", wURL("rename"), `{"from":"/r/a","to":"/r/sub/b","replace":true,`+testApproval+`}`)
+	failIf(t, code != 200 || body["name"] != "b", "approved rename = %d %v", code, body)
+	want := []string{
+		"overwrite-begin:/r/a.txt:false", "rename-begin:/r/a->/r/sub/b:true",
+		"put(true,0,7,new)+approved:bm9uY2U:c2ln:/r/a.txt", "rename(/r/a,true)+approved:bm9uY2U:c2ln:/r/sub/b",
+	}
+	failIf(t, strings.Join(hub.calls, "|") != strings.Join(want, "|"), "calls = %v", hub.calls)
+
+	g := agentsFixture(t, true, &stubHub{err: &agents.Error{Kind: agents.KindDenied, Msg: "agent: replacing an existing file needs a passkey approval"}})
+	if code, body, _ := g.do(g.admin, "POST", wURL("rename"), `{"from":"/r/a","to":"/r/b","replace":true}`); code != http.StatusForbidden || !strings.Contains(body["error"].(string), "passkey") {
+		t.Errorf("gated rename without approval = %d %v", code, body)
 	}
 }

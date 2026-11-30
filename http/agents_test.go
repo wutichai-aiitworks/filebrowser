@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/filebrowser/filebrowser/v2/agents"
 	"github.com/filebrowser/filebrowser/v2/remote"
@@ -83,17 +82,29 @@ func (s *stubHub) Revoke(_ context.Context, id string) (*agents.Enrollment, bool
 
 func (s *stubHub) Close() error { return nil }
 
-func (s *stubHub) BeginDelete(_ context.Context, _, p string, rec bool) (*agents.DeleteChallenge, error) {
-	s.calls = append(s.calls, fmt.Sprintf("delete-begin:%s:%t", p, rec))
+func (s *stubHub) BeginApproval(_ context.Context, _ string, op agents.ApprovalOp) (*agents.Challenge, error) {
+	if op.Op == agents.OpRename {
+		s.calls = append(s.calls, fmt.Sprintf("rename-begin:%s->%s:%t", op.From, op.To, op.Replace))
+	} else {
+		s.calls = append(s.calls, fmt.Sprintf("%s-begin:%s:%t", op.Op, op.Path, op.Recursive))
+	}
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &agents.DeleteChallenge{Nonce: "bm9uY2U", Challenge: "Y2hhbGxlbmdl", ExpiresUnixMs: 9,
+	return &agents.Challenge{Nonce: "bm9uY2U", Challenge: "Y2hhbGxlbmdl", ExpiresUnixMs: 9,
 		Allow: []agents.AllowedCredential{{RPID: "localhost", CredentialID: "Y3JlZA"}}}, nil
 }
 
-func (s *stubHub) Delete(_ context.Context, _, p string, rec bool, nonce string, a agents.Approval) (string, error) {
-	s.calls = append(s.calls, fmt.Sprintf("delete:%s:%t:%s:%s", p, rec, nonce, a.Signature))
+// approvedTag shows an approval in a recorded call ("" for none).
+func approvedTag(a *agents.Approved) string {
+	if a == nil {
+		return ""
+	}
+	return "+approved:" + a.Nonce + ":" + a.Approval.Signature
+}
+
+func (s *stubHub) Delete(_ context.Context, _, p string, rec bool, a agents.Approved) (string, error) {
+	s.calls = append(s.calls, fmt.Sprintf("delete:%s:%t:%s:%s", p, rec, a.Nonce, a.Approval.Signature))
 	if s.err != nil {
 		return "", s.err
 	}
@@ -181,9 +192,9 @@ func (s *stubHub) write(op, p string, kind agents.FileKind) (*agents.FileInfo, e
 	return &agents.FileInfo{Name: agents.BaseName(p), Kind: kind}, nil
 }
 
-func (s *stubHub) Put(_ context.Context, _, p string, r io.Reader, limit int64, replace bool, mtime time.Time) (*agents.FileInfo, error) {
+func (s *stubHub) Put(_ context.Context, _, p string, r io.Reader, o agents.PutOptions) (*agents.FileInfo, error) {
 	b, _ := io.ReadAll(r)
-	fi, err := s.write(fmt.Sprintf("put(%t,%d,%d,%s)", replace, limit, mtime.UnixMilli(), b), p, agents.KindFile)
+	fi, err := s.write(fmt.Sprintf("put(%t,%d,%d,%s)%s", o.Replace, o.Limit, o.Mtime.UnixMilli(), b, approvedTag(o.Approved)), p, agents.KindFile)
 	if fi != nil {
 		fi.Size = int64(len(b))
 	}
@@ -198,8 +209,8 @@ func (s *stubHub) MkdirAll(_ context.Context, _, p string) (*agents.FileInfo, er
 	return s.write("mkdir", p, agents.KindDir)
 }
 
-func (s *stubHub) Rename(_ context.Context, _, from, to string, replace bool) (*agents.FileInfo, error) {
-	return s.write(fmt.Sprintf("rename(%s,%t)", from, replace), to, agents.KindFile)
+func (s *stubHub) Rename(_ context.Context, _, from, to string, replace bool, a *agents.Approved) (*agents.FileInfo, error) {
+	return s.write(fmt.Sprintf("rename(%s,%t)%s", from, replace, approvedTag(a)), to, agents.KindFile)
 }
 
 func (s *stubHub) Chmod(_ context.Context, _, p string, mode uint32) (*agents.FileInfo, error) {

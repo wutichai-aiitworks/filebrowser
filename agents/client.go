@@ -224,20 +224,20 @@ type Hub interface {
 	// P5: rotate fbhub's own key (see hubkey.go).
 	BeginHubRotation(ctx context.Context) (*HubRotation, error)
 	FinishHubRotation(ctx context.Context, force bool) (*HubRotation, error)
-	// P5: passkey-approved delete (see delete.go).
-	BeginDelete(ctx context.Context, agentID, p string, recursive bool) (*DeleteChallenge, error)
-	Delete(ctx context.Context, agentID, p string, recursive bool, nonce string, a Approval) (string, error)
+	// P5: passkey approvals for delete, overwrite and rename (approve.go).
+	BeginApproval(ctx context.Context, agentID string, op ApprovalOp) (*Challenge, error)
+	Delete(ctx context.Context, agentID, p string, recursive bool, a Approved) (string, error)
 	// P2 read-only file access (see files.go).
 	Stat(ctx context.Context, agentID, p string) (*FileInfo, error)
 	Lstat(ctx context.Context, agentID, p string) (*FileInfo, error)
 	RealPath(ctx context.Context, agentID, p string) (string, error)
 	ReadDir(ctx context.Context, agentID, p string) (*Listing, error)
 	Open(ctx context.Context, agentID, p string, offset, limit int64) (FileStream, error)
-	// P3 writes (see write.go). There is no delete.
-	Put(ctx context.Context, agentID, p string, r io.Reader, limit int64, replace bool, mtime time.Time) (*FileInfo, error)
+	// P3 writes (see write.go); approved is P5 (nil for none).
+	Put(ctx context.Context, agentID, p string, r io.Reader, o PutOptions) (*FileInfo, error)
 	CreateExcl(ctx context.Context, agentID, p string) (*FileInfo, error)
 	MkdirAll(ctx context.Context, agentID, p string) (*FileInfo, error)
-	Rename(ctx context.Context, agentID, from, to string, replace bool) (*FileInfo, error)
+	Rename(ctx context.Context, agentID, from, to string, replace bool, approved *Approved) (*FileInfo, error)
 	Chmod(ctx context.Context, agentID, p string, mode uint32) (*FileInfo, error)
 	Close() error
 }

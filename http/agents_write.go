@@ -1,6 +1,8 @@
 package fbhttp
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -15,10 +17,16 @@ import (
 
 // P3 writes to an agent's "rw" roots. Admin only, like every agents route.
 // The agent's local policy is the authority (read-only roots, chmod,
-// max_file_bytes); fbhub and the agent refuse anything it doesn't allow.
-// There is no delete. Writes are POSTs, which filebrowser authenticates
-// only by the X-Auth header (never the cookie), so they can't be forged
+// max_file_bytes, P5 passkey gates); fbhub and the agent refuse anything
+// it doesn't allow. Writes are POSTs, which filebrowser authenticates only
+// by the X-Auth header (never the cookie), so they can't be forged
 // cross-site.
+//
+// P5: delete, and overwrite or rename on roots that gate them, carry a
+// passkey approval the agent verifies: POST …/fs/approve returns the
+// agent's challenge for one operation, and the operation then carries the
+// signed assertion (rename and delete in their JSON body, upload in the
+// X-Agent-Approval header, since its body is the file).
 
 // adminStream is admin() without the JSON body cap, for uploads: the body
 // streams straight to fbhub, and the agent enforces the size cap.
@@ -66,12 +74,57 @@ func rootOf(p string) string {
 
 var errWritePath = errors.New("path must be /<root>/… (a root itself can't be written)")
 
+// approvalHeader carries an upload's passkey approval: unpadded base64url
+// of the JSON {"nonce": …, "approval": {…}}.
+const approvalHeader = "X-Agent-Approval"
+
+// maxApprovalHeader bounds the header (an assertion is well under 4 KiB).
+const maxApprovalHeader = 16 << 10
+
+var errApprovalHeader = errors.New(approvalHeader + " must be base64url JSON {nonce, approval}")
+
+// headerApproval reads an upload's approval; nil when there is none.
+func headerApproval(r *http.Request) (*agents.Approved, error) {
+	v := r.Header.Get(approvalHeader)
+	if v == "" {
+		return nil, nil
+	}
+	if len(v) > maxApprovalHeader {
+		return nil, errApprovalHeader
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(v)
+	if err != nil {
+		return nil, errApprovalHeader
+	}
+	var a agents.Approved
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&a) != nil || a.Nonce == "" {
+		return nil, errApprovalHeader
+	}
+	return &a, nil
+}
+
+// bodyApproval is the approval sent in a JSON body, nil when there is none.
+func bodyApproval(nonce string, a *agents.Approval) *agents.Approved {
+	if nonce == "" || a == nil {
+		return nil
+	}
+	return &agents.Approved{Nonce: nonce, Approval: *a}
+}
+
 // fsUpload streams the request body to the agent:
-// POST …/fs/upload?path=/<root>/…&replace=true&mtime=<unix ms>.
+// POST …/fs/upload?path=/<root>/…&replace=true&mtime=<unix ms>, with an
+// X-Agent-Approval header to replace a file on an overwrite = "passkey"
+// root.
 func (a *agentsAPI) fsUpload(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
 	q, err := agentPath(r)
 	if err != nil || !writablePath(q.path) {
 		return writeError(w, http.StatusBadRequest, errWritePath)
+	}
+	approved, err := headerApproval(r)
+	if err != nil {
+		return writeError(w, http.StatusBadRequest, err)
 	}
 	replace := r.URL.Query().Get("replace") == "true"
 	var mtime time.Time
@@ -83,11 +136,15 @@ func (a *agentsAPI) fsUpload(w http.ResponseWriter, r *http.Request, d *data) (i
 		mtime = time.UnixMilli(ms)
 	}
 	ctx := agents.WithCaller(r.Context(), d.user.Username, q.reqID)
-	fi, err := a.hub.Put(ctx, q.id, q.path, r.Body, 0, replace, mtime)
+	fi, err := a.hub.Put(ctx, q.id, q.path, r.Body, agents.PutOptions{Replace: replace, Mtime: mtime, Approved: approved})
 	if errors.Is(err, agents.ErrTooLarge) {
 		err = &agents.Error{Kind: agents.KindTooLarge, Msg: err.Error()}
 	}
-	return a.writeDone(w, r, d, q, "upload", fi, err)
+	op := "upload"
+	if approved != nil {
+		op = "overwrite"
+	}
+	return a.writeDone(w, r, d, q, op, fi, err)
 }
 
 type agentPathBody struct {
@@ -129,6 +186,20 @@ type agentRenameBody struct {
 	From    string `json:"from"`
 	To      string `json:"to"`
 	Replace bool   `json:"replace"`
+	// P5: on roots that gate renames (or replacing a file).
+	Nonce    string           `json:"nonce"`
+	Approval *agents.Approval `json:"approval"`
+}
+
+// renameOK checks a rename's paths: both below one root.
+func renameOK(from, to string) error {
+	if !writablePath(from) || !writablePath(to) {
+		return errWritePath
+	}
+	if rootOf(from) != rootOf(to) {
+		return errors.New("rename must stay within one root")
+	}
+	return nil
 }
 
 func (a *agentsAPI) fsRename(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
@@ -136,14 +207,12 @@ func (a *agentsAPI) fsRename(w http.ResponseWriter, r *http.Request, d *data) (i
 	if err := decodeAgentsBody(r, &b); err != nil {
 		return writeError(w, http.StatusBadRequest, err)
 	}
-	if !writablePath(b.From) || !writablePath(b.To) {
-		return writeError(w, http.StatusBadRequest, errWritePath)
-	}
-	if rootOf(b.From) != rootOf(b.To) {
-		return writeError(w, http.StatusBadRequest, errors.New("rename must stay within one root"))
+	if err := renameOK(b.From, b.To); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
 	}
 	q := agentFSRequest{id: mux.Vars(r)["id"], path: b.From + " -> " + b.To, reqID: newReqID()}
-	fi, err := a.hub.Rename(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, b.From, b.To, b.Replace)
+	ctx := agents.WithCaller(r.Context(), d.user.Username, q.reqID)
+	fi, err := a.hub.Rename(ctx, q.id, b.From, b.To, b.Replace, bodyApproval(b.Nonce, b.Approval))
 	q.audit(d, "rename", auditWrite(err), 0)
 	if err != nil {
 		return a.hubError(w, err)
@@ -190,15 +259,36 @@ func (a *agentsAPI) deleteBody(w http.ResponseWriter, r *http.Request) (agentDel
 	return b, agentFSRequest{id: mux.Vars(r)["id"], path: b.Path, reqID: newReqID()}, true
 }
 
-// fsDeleteBegin returns the agent's one-time WebAuthn challenge for
-// deleting a path. Nothing is deleted yet.
-func (a *agentsAPI) fsDeleteBegin(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
-	b, q, ok := a.deleteBody(w, r)
-	if !ok {
-		return 0, nil
+// fsApproveBegin returns the agent's one-time WebAuthn challenge for one
+// gated operation: {"op":"delete","path","recursive"},
+// {"op":"overwrite","path"} or {"op":"rename","from","to","replace"}.
+// Nothing changes yet; the agent refuses a challenge for an operation its
+// policy forbids or doesn't gate.
+func (a *agentsAPI) fsApproveBegin(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var op agents.ApprovalOp
+	if err := decodeAgentsBody(r, &op); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
 	}
-	ch, err := a.hub.BeginDelete(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, q.path, b.Recursive)
-	q.audit(d, "delete-begin", auditResult(err), 0)
+	shown := op.Path
+	switch op.Op {
+	case agents.OpDelete, agents.OpOverwrite:
+		if !writablePath(op.Path) || op.From != "" || op.To != "" || op.Replace {
+			return writeError(w, http.StatusBadRequest, errWritePath)
+		}
+		if op.Op == agents.OpOverwrite && op.Recursive {
+			return writeError(w, http.StatusBadRequest, errors.New("recursive is for delete only"))
+		}
+	case agents.OpRename:
+		if err := renameOK(op.From, op.To); err != nil || op.Path != "" || op.Recursive {
+			return writeError(w, http.StatusBadRequest, errors.New("rename needs from and to below one root"))
+		}
+		shown = op.From + " -> " + op.To
+	default:
+		return writeError(w, http.StatusBadRequest, errors.New(`op must be "delete", "overwrite" or "rename"`))
+	}
+	q := agentFSRequest{id: mux.Vars(r)["id"], path: shown, reqID: newReqID()}
+	ch, err := a.hub.BeginApproval(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, op)
+	q.audit(d, op.Op+"-begin", auditResult(err), 0)
 	if err != nil {
 		return a.hubError(w, err)
 	}
@@ -215,7 +305,8 @@ func (a *agentsAPI) fsDelete(w http.ResponseWriter, r *http.Request, d *data) (i
 	if b.Nonce == "" || b.Approval == nil {
 		return writeError(w, http.StatusBadRequest, errors.New("a passkey approval is required"))
 	}
-	who, err := a.hub.Delete(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, q.path, b.Recursive, b.Nonce, *b.Approval)
+	who, err := a.hub.Delete(agents.WithCaller(r.Context(), d.user.Username, q.reqID), q.id, q.path, b.Recursive,
+		agents.Approved{Nonce: b.Nonce, Approval: *b.Approval})
 	q.audit(d, "delete", auditResult(err), 0)
 	if err != nil {
 		return a.hubError(w, err)

@@ -619,7 +619,7 @@
     "isolationLandlock": "Landlock",
     "isolationReduced": "reduced isolation",
     "passkeyTitle": "Approver passkeys",
-    "passkeyIntro": "Deletes on agents need a passkey approval, and the agent checks it itself: filebrowser and fbhub can't approve one. Register a passkey here, then have root paste the snippet into /etc/filebrowser-agent/agent.toml on each agent that should accept it, and set delete = \"passkey\" on the roots that allow delete.",
+    "passkeyIntro": "Deletes on agents, and overwrites or renames on roots that gate them, need a passkey approval, and the agent checks it itself: filebrowser and fbhub can't approve one. Register a passkey here, then have root paste the snippet into /etc/filebrowser-agent/agent.toml on each agent that should accept it, and set delete, overwrite or rename = \"passkey\" on the roots that need it.",
     "passkeyRegister": "Register a passkey",
     "passkeyPaste": "Add this to agent.toml (as root) on each agent, then restart the agent:",
     "passkeyUnsupported": "This browser can't create a passkey with an exportable public key (ES256 or Ed25519).",
@@ -627,7 +627,13 @@
     "deleteConfirm": "Delete \"{name}\"? Your passkey will be asked to approve exactly this delete.",
     "deleteDirConfirm": "Delete the folder \"{name}\" and everything in it? Your passkey will be asked to approve exactly this delete.",
     "noApproverHere": "No approver passkey on this agent is registered for this site. Register one under Settings > Agents and add it to agent.toml.",
-    "deleteCancelled": "The passkey approval was cancelled; nothing was deleted.",
+    "approvalCancelled": "The passkey approval was cancelled; nothing was changed.",
+    "replacePasskeyConfirm": "\"{name}\" already exists on the agent. Replace it? Your passkey will be asked to approve exactly this overwrite.",
+    "gated": "Passkey for: {ops}",
+    "gatedHint": "The agent's policy requires a passkey approval for these operations on this root, and checks it itself.",
+    "opDelete": "delete",
+    "opOverwrite": "overwrite",
+    "opRename": "rename",
     "deleted": "Deleted \"{name}\" (approved by {by})."
   }
 }

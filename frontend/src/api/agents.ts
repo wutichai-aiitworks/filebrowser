@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/stores/auth";
+import { approvalHeader } from "@/utils/agents";
 import { createURL, fetchJSON, StatusError } from "./utils";
 
 const base = "/api/agents";
@@ -104,12 +105,14 @@ export const mkdir = (agentId: string, path: string) =>
 export const createFile = (agentId: string, path: string) =>
   post(`${fsBase(agentId)}/create`, { path });
 
+/** P5: `approved` for roots that gate renames (or replacing a file). */
 export const rename = (
   agentId: string,
   from: string,
   to: string,
-  replace = false
-) => post(`${fsBase(agentId)}/rename`, { from, to, replace });
+  replace = false,
+  approved?: AgentApproved
+) => post(`${fsBase(agentId)}/rename`, { from, to, replace, ...approved });
 
 export const chmod = (agentId: string, path: string, mode: number) =>
   post(`${fsBase(agentId)}/chmod`, { path, mode });
@@ -120,14 +123,16 @@ export const statusOf = (e: unknown): number =>
 
 /**
  * Streams a file to the agent with upload progress. The agent writes it
- * atomically and, unless `replace`, refuses an existing file (409).
+ * atomically and, unless `replace`, refuses an existing file (409). P5:
+ * `approved` approves replacing it on a root with overwrite = "passkey".
  */
 export function upload(
   agentId: string,
   path: string,
   file: File,
   replace: boolean,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  approved?: AgentApproved
 ): Promise<AgentEntry> {
   const url = createURL(`api/agents/${agentId}/fs/upload`, {
     path,
@@ -139,6 +144,8 @@ export function upload(
     xhr.open("POST", url);
     xhr.setRequestHeader("X-Auth", useAuthStore().jwt);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    if (approved)
+      xhr.setRequestHeader("X-Agent-Approval", approvalHeader(approved));
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) {
         onProgress(Math.round((e.loaded / e.total) * 100));
@@ -158,31 +165,19 @@ export function upload(
   });
 }
 
-// ── P5: passkey-approved delete (the agent verifies the approval) ────────
+// ── P5: passkey approvals (the agent verifies them) ─────────────────────
 
-export const deleteBegin = (
-  agentId: string,
-  path: string,
-  recursive: boolean
-) =>
-  fetchJSON<AgentDeleteChallenge>(
-    `${fsBase(agentId)}/delete/begin`,
-    json("POST", { path, recursive })
-  );
+/** The agent's one-time challenge for one delete, overwrite or rename. */
+export const approveBegin = (agentId: string, op: AgentApprovalOp) =>
+  fetchJSON<AgentChallenge>(`${fsBase(agentId)}/approve`, json("POST", op));
 
 export const deleteApproved = (
   agentId: string,
   path: string,
   recursive: boolean,
-  nonce: string,
-  approval: {
-    credentialId: string;
-    authenticatorData: string;
-    clientDataJSON: string;
-    signature: string;
-  }
+  approved: AgentApproved
 ) =>
   fetchJSON<{ approvedBy: string }>(
     `${fsBase(agentId)}/delete`,
-    json("POST", { path, recursive, nonce, approval })
+    json("POST", { path, recursive, ...approved })
   );
