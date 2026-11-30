@@ -7,13 +7,13 @@
   "quality": "showcase",
   "specification": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
-    "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
-    "bytes": 16801
+    "sha256": "9ed58947cab80abd57dfe0a6f3c2161e2e2ce7eee3395082a94da5a40333a1c3",
+    "bytes": 17149
   },
   "artifact": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-    "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
-    "bytes": 976251
+    "sha256": "5dc3fef0c09e04af22d1eb4e7e9314f8d9bc71998592892722865ea8b79a9286",
+    "bytes": 976150
   },
   "gates": {
     "validate": "pass",
@@ -28,13 +28,13 @@
     "truncated": false
   },
   "evidence": {
-    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize.json",
-    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize-summary.json",
-    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.browser-check.json"
+    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.finalize.json",
+    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.finalize-summary.json",
+    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.browser-check.json"
   },
   "repositoryReferences": {
     "status": "verified",
-    "revision": "e7ade2ba981852b6ca7f076407762c612e382db6",
+    "revision": "c4a6456806c566336be7fb58a1b5755c6192d166",
     "count": 26
   },
   "update": {
@@ -48,7 +48,7 @@
     "noticeText": null
   },
   "visualReview": "not-requested",
-  "durationMs": 22395,
+  "durationMs": 14748,
   "browserCheck": {
     "requested": true,
     "ran": true
@@ -56,7 +56,7 @@
   "visualReviewRecommendation": {
     "action": "inspect-route-readability",
     "signals": {
-      "resolvedCrossovers": 2
+      "resolvedCrossovers": 3
     },
     "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
     "affectedRoutes": {
@@ -77,8 +77,28 @@
             "artifactIndex": 11
           },
           "point": [
-            484,
-            1228
+            444,
+            964
+          ]
+        },
+        {
+          "left": {
+            "from": "wg",
+            "to": "fbhub",
+            "label": "mTLS 1.3, pinned both ways",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "right": {
+            "from": "agent",
+            "to": "roots",
+            "label": "jailed reads; writes on rw; passkey-gated ops",
+            "collectionIndex": 11,
+            "artifactIndex": 12
+          },
+          "point": [
+            444,
+            1112
           ]
         },
         {
@@ -97,8 +117,8 @@
             "artifactIndex": 13
           },
           "point": [
-            484,
-            1280
+            444,
+            1287.3333333333333
           ]
         }
       ],
@@ -106,7 +126,9 @@
       "truncated": false
     },
     "hints": [
+      "agent has 4 relationships facing its right side, which fits 3 ports: make that side at least 74px, or move some of those neighbours so they face another side of agent.",
       "wg → fbhub crosses agent → agentcfg: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "wg → fbhub crosses agent → roots: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
       "wg → fbhub crosses agent → ctl: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor."
     ],
     "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."

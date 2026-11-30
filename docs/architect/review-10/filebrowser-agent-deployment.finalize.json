@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-11-29T16:10:04.475Z",
+  "startedAt": "2026-11-30T04:33:10.358Z",
   "specification": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
-    "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
-    "bytes": 16801
+    "sha256": "9ed58947cab80abd57dfe0a6f3c2161e2e2ce7eee3395082a94da5a40333a1c3",
+    "bytes": 17149
   },
   "artifact": {
     "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-    "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
-    "bytes": 976251
+    "sha256": "5dc3fef0c09e04af22d1eb4e7e9314f8d9bc71998592892722865ea8b79a9286",
+    "bytes": 976150
   },
   "stages": {
     "validate": {
@@ -40,8 +40,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
-          "bytes": 16801
+          "sha256": "9ed58947cab80abd57dfe0a6f3c2161e2e2ce7eee3395082a94da5a40333a1c3",
+          "bytes": 17149
         },
         "validation": {
           "checksPassed": 9,
@@ -56,7 +56,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 20688,
+      "durationMs": 12698,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -72,19 +72,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "74d69110-9584-4822-b40d-3224de6fa8b5",
+        "receiptId": "3ba68ad3-db4a-47db-a2dd-8bada9eb6f59",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.candidate.json",
         "output": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "specification": {
-          "sha256": "6750a8a2d31a693b2ccd14272d9841108c1fadee65c8a3bf66e1ebe415808c33",
-          "bytes": 16801
+          "sha256": "9ed58947cab80abd57dfe0a6f3c2161e2e2ce7eee3395082a94da5a40333a1c3",
+          "bytes": 17149
         },
         "artifact": {
-          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
-          "bytes": 976251
+          "sha256": "5dc3fef0c09e04af22d1eb4e7e9314f8d9bc71998592892722865ea8b79a9286",
+          "bytes": 976150
         },
         "validation": {
           "checksPassed": 9,
@@ -97,7 +97,7 @@
         "evidence": {
           "verified": true,
           "repository": "git@github-aiitworks:wutichai-aiitworks/filebrowser-agent.git",
-          "revision": "e7ade2ba981852b6ca7f076407762c612e382db6",
+          "revision": "c4a6456806c566336be7fb58a1b5755c6192d166",
           "references": 26,
           "linkMode": "local-only"
         },
@@ -117,7 +117,7 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 113,
+      "durationMs": 114,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -129,8 +129,8 @@
         "ok": true,
         "file": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
         "artifact": {
-          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
-          "bytes": 976251
+          "sha256": "5dc3fef0c09e04af22d1eb4e7e9314f8d9bc71998592892722865ea8b79a9286",
+          "bytes": 976150
         },
         "checks": [
           {
@@ -191,22 +191,22 @@
           },
           "metrics": {
             "properCrossings": 0,
-            "resolvedCrossovers": 2,
+            "resolvedCrossovers": 3,
             "ambiguousCorridors": 0,
             "arrowheadCollisions": 0,
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 13.3,
+            "minLabelRouteClearance": 6.1,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
             "minProjectedNodeTextPx": 6.3,
             "maxBends": 2,
             "routesOverSuggestedBends": 0,
-            "maxStretch": 1.076,
+            "maxStretch": 1.04,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 16,
-            "minInteriorSegmentPx": 274.9,
+            "minSegmentPx": 29,
+            "minInteriorSegmentPx": 62.1,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -236,8 +236,28 @@
                   "artifactIndex": 11
                 },
                 "point": [
-                  484,
-                  1228
+                  444,
+                  964
+                ]
+              },
+              {
+                "left": {
+                  "from": "wg",
+                  "to": "fbhub",
+                  "label": "mTLS 1.3, pinned both ways",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "from": "agent",
+                  "to": "roots",
+                  "label": "jailed reads; writes on rw; passkey-gated ops",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  444,
+                  1112
                 ]
               },
               {
@@ -256,9 +276,19 @@
                   "artifactIndex": 13
                 },
                 "point": [
-                  484,
-                  1280
+                  444,
+                  1287.3333333333333
                 ]
+              }
+            ],
+            "crowdedSides": [
+              {
+                "node": "agent",
+                "label": "filebrowser-agent (Rust)",
+                "side": "right",
+                "relationships": 4,
+                "sidePx": 72,
+                "neededPx": 74
               }
             ],
             "detours": []
@@ -294,13 +324,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "74d69110-9584-4822-b40d-3224de6fa8b5"
+        "deliveryReceiptId": "3ba68ad3-db4a-47db-a2dd-8bada9eb6f59"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1398,
+      "durationMs": 1744,
       "command": [
         "/Users/wutichai/.hermes/node/bin/node",
         "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
@@ -309,7 +339,7 @@
         "--json",
         "--require-provenance",
         "--out-dir",
-        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9"
+        "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10"
       ],
       "execution": "in-process",
       "receipt": {
@@ -320,11 +350,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "74d69110-9584-4822-b40d-3224de6fa8b5",
+        "deliveryReceiptId": "3ba68ad3-db4a-47db-a2dd-8bada9eb6f59",
         "artifact": {
           "path": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/filebrowser-agent-deployment.html",
-          "sha256": "d751bfc851c1b97cb7c10018ae0d19f7e4bb454cecebdddd876f39a43b441e6b",
-          "bytes": 976251
+          "sha256": "5dc3fef0c09e04af22d1eb4e7e9314f8d9bc71998592892722865ea8b79a9286",
+          "bytes": 976150
         },
         "state": {
           "detail": "read",
@@ -346,7 +376,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1721,
+              "scrollHeight": 1720,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -396,7 +426,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -446,7 +476,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -496,7 +526,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1805,
+              "scrollHeight": 1804,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -599,7 +629,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1721,
+              "scrollHeight": 1720,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -649,7 +679,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -699,7 +729,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -749,7 +779,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1805,
+              "scrollHeight": 1804,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -804,7 +834,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1721,
+              "scrollHeight": 1720,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -854,7 +884,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -904,7 +934,7 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1787,
+              "scrollHeight": 1786,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -954,7 +984,7 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1805,
+              "scrollHeight": 1804,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -1005,7 +1035,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9",
+          "directory": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10",
           "receipt": "filebrowser-agent-deployment.browser-check.json",
           "files": []
         }
@@ -1018,18 +1048,18 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize.json",
-    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.finalize-summary.json",
-    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-9/filebrowser-agent-deployment.browser-check.json"
+    "receipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.finalize.json",
+    "summaryReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.finalize-summary.json",
+    "browserCheckReceipt": "/private/tmp/claude-502/-Users-wutichai-workspace-b-quik-supertokens-webui/283d62f4-21df-4f3c-9691-3238bab04d61/scratchpad/fbwt/docs/architect/review-10/filebrowser-agent-deployment.browser-check.json"
   },
   "visualReview": "not-requested",
   "repositoryReferences": {
     "status": "verified",
-    "revision": "e7ade2ba981852b6ca7f076407762c612e382db6",
+    "revision": "c4a6456806c566336be7fb58a1b5755c6192d166",
     "count": 26
   },
-  "finishedAt": "2026-11-29T16:10:26.871Z",
-  "durationMs": 22395,
+  "finishedAt": "2026-11-30T04:33:25.107Z",
+  "durationMs": 14748,
   "update": {
     "status": "current",
     "installedVersion": "3.3.2",

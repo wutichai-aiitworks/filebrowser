@@ -477,8 +477,8 @@ flow("P5", "passkey-delete", "Passkey-approved delete",
      "Only on roots with delete = \"passkey\" in agent.toml. The agent verifies the approval, so filebrowser and fbhub can ask for a delete but never approve one.",
      ["Browser (Browse page + passkey)", "filebrowser (http + agents client)", "fbhub (forwarder)", "Agent"], [
          (0, "start", "Admin clicks Delete on an entry of a delete = passkey root", {}),
-         (1, "dec", "Admin; path valid?", {"no": "401 / 403 / 400", "edge": "POST …/fs/delete/begin"}),
-         (2, "dec", "Agent connected and its reported policy allows delete on this root?", {"no": "502 / 403", "edge": "BeginDelete"}),
+         (1, "dec", "Admin; path valid?", {"no": "401 / 403 / 400", "edge": "POST …/fs/approve {op: delete}"}),
+         (2, "dec", "Agent connected and its reported policy allows delete on this root?", {"no": "502 / 403", "edge": "BeginApproval(delete)"}),
          (3, "act", "Single-use nonce (2 min, ≤32 pending); challenge = SHA-256(intent: agent, op, path, recursive, nonce, expiry); allowed credentials", {"edge": "reverse gRPC"}),
          (2, "dec", "Answer well-formed (32-byte nonce and challenge, credentials listed)?", {"no": "502: answer rejected", "edge": "challenge"}),
          (0, "act", "navigator.credentials.get(challenge, allowCredentials): user touches the passkey", {"edge": "JSON"}),
@@ -488,9 +488,29 @@ flow("P5", "passkey-delete", "Passkey-approved delete",
          (3, "dec", "Recursive walk: nothing denied, protected or over 100 000 entries?", {"no": "Refused whole; nothing removed"}),
          (3, "act", "Remove (links as links); audit names the approver", {}),
          (0, "end", "Listing refreshes; audited in filebrowser, fbhub and the agent", {"edge": "removed count + approver"}),
-     ], ["crates/agent/src/approve.rs:261-376", "crates/agent/src/write.rs:294-380", "crates/agent/src/service.rs:748-811", "crates/hub/src/write.rs:321-420", "fork: http/agents_write.go", "fork: frontend/src/views/settings/AgentFiles.vue"],
+     ], ["crates/agent/src/approve.rs:185-390", "crates/agent/src/write.rs:380-452", "crates/agent/src/service.rs:795-884", "crates/hub/src/write.rs:318-498", "fork: http/agents_write.go", "fork: frontend/src/views/settings/AgentFiles.vue"],
      ["Approver passkeys are registered on Settings → Agents; root pastes the [[approvers]] snippet into agent.toml.",
       "A forged or replayed approval is 403, and nothing is deleted (Playwright with Chromium's virtual authenticator)."])
+
+flow("P5", "passkey-overwrite-rename", "Passkey-gated overwrite and rename",
+     "Only on roots with overwrite = \"passkey\" (replacing an existing file, by upload or by rename onto it) or rename = \"passkey\" (every rename). Both default to \"allow\". The agent verifies the approval for exactly that operation.",
+     ["Browser (Browse page + passkey)", "filebrowser (http + agents client)", "fbhub (forwarder)", "Agent"], [
+         (0, "start", "Upload over an existing file (409, admin confirms) on an overwrite = passkey root, or Rename on a rename = passkey root", {}),
+         (1, "dec", "Admin; op, paths valid (rename within one root)?", {"no": "401 / 403 / 400", "edge": "POST …/fs/approve {op: overwrite | rename}"}),
+         (2, "dec", "Agent connected; reported policy gates this op on this root?", {"no": "502 / 400 (not gated)", "edge": "BeginApproval"}),
+         (3, "dec", "Gated and allowed: a file to replace (overwrite), source present, not protected?", {"no": "No challenge issued", "edge": "reverse gRPC"}),
+         (3, "act", "Single-use nonce; challenge = SHA-256(intent: agent, op, path | from, to, replace, nonce, expiry)", {}),
+         (0, "act", "navigator.credentials.get: user touches the passkey (cancel → nothing changed)", {"edge": "challenge"}),
+         (1, "act", "Upload: X-Agent-Approval header (base64url JSON); rename: nonce + approval in the body", {"edge": "POST …/fs/upload · …/fs/rename"}),
+         (2, "dec", "Rename on a rename = passkey root carries an approval?", {"no": "PERMISSION_DENIED before any agent round trip", "edge": "Put header · Rename"}),
+         (3, "dec", "Assertion verifies for exactly this op (nonce, every argument, approver, origin, RP, UP + UV, signature)?", {"no": "PERMISSION_DENIED; file untouched"}),
+         (3, "dec", "No approval on a gated root: replace downgraded to RENAME_NOREPLACE; target exists?", {"no": "Created, never clobbers a file that appears meanwhile"}),
+         (3, "act", "Replace / rename; audit line names the approver", {}),
+         (0, "end", "Listing refreshes; audited in filebrowser, fbhub and the agent", {"edge": "FileInfo"}),
+     ], ["crates/agent/src/write.rs:120-380", "crates/agent/src/service.rs:358-389", "crates/hub/src/write.rs:126-342", "fork: agents/approve.go", "fork: frontend/src/views/settings/AgentFiles.vue"],
+     ["agents.Tree (transfers) never carries an approval, so a gated overwrite or rename fails there as denied.",
+      "An overwrite approval names the target file, not the new content.",
+      "Real binaries from Go (TestRealFbhub, P-256 assertions signed in Go) and Playwright with the virtual authenticator."])
 
 flow("P5", "hub-rotation", "fbhub key rotation (Rotate hub key / fbhub rotate-hub)",
      "fbhub replaces its own key without re-enrolling agents. Agents never trust a retired hub key again.",
@@ -634,10 +654,10 @@ AGENT_RPCS = [
     ("Stat · Lstat · RealPath", "session connection, a free slot", "one FileInfo / resolved virtual path; jailed, deny-checked", "P2"),
     ("ReadDir", "session connection, a free slot", "server stream: batches of 512 (lstat), cap 100 000, unsafe names skipped", "P2"),
     ("Open", "session connection, a free slot", "server stream: info, ≤256 KiB chunks (paced), trailer with byte count + SHA-256", "P2"),
-    ("Put", "session connection, rw root", "client stream: header, ≤256 KiB chunks, trailer {bytes, sha256}; temp + fsync + RENAME_NOREPLACE", "P3"),
+    ("Put", "session connection, rw root", "client stream: header, ≤256 KiB chunks, trailer {bytes, sha256}; temp + fsync + RENAME_NOREPLACE; P5: header carries the overwrite approval", "P3"),
     ("Rotate · RotateCommit", "session connection", "next key beside the current one (idempotent); commit renames it over the key and reconnects", "P4"),
     ("CreateExcl · MkdirAll · Rename · Chmod", "session connection, rw root", "through an opened parent directory; Chmod only with chmod = true (0-0777)", "P3"),
-    ("BeginDelete · Delete", "session connection, delete = passkey root", "single-use nonce + challenge; Delete verifies the WebAuthn assertion on the agent, then removes", "P5"),
+    ("BeginApproval · Delete", "session connection; delete / overwrite / rename = passkey root", "single-use nonce + challenge for one op; Delete, Put and Rename carry the assertion, verified on the agent first", "P5"),
     ("TrustHubKey", "session connection (pinned to a trusted hub key)", "records fbhub's next key, or makes it exclusive (retires all others); a retired key is refused", "P5"),
 ]
 HUB_RPCS = [
@@ -655,7 +675,7 @@ HUB_RPCS = [
     ("Put", "stream relayed; cap and SHA-256 re-checked before the trailer is forwarded", "+ ALREADY_EXISTS, OUT_OF_RANGE, DATA_LOSS", "P3"),
     ("RotateKey", "rotates a connected agent's key; ID follows the key", "UNAVAILABLE (offline), FAILED_PRECONDITION (not active / abandoned)", "P4"),
     ("CreateExcl · MkdirAll · Rename · Chmod", "forwarded after the reported policy allows it (rw, chmod)", "+ ALREADY_EXISTS, PERMISSION_DENIED", "P3"),
-    ("BeginDelete · Delete", "forwarded when the reported policy allows delete; challenge re-validated", "PERMISSION_DENIED (approval refused), + agent errors", "P5"),
+    ("BeginApproval · Delete", "forwarded when the reported policy gates the op; challenge re-validated; approvals relayed untouched", "INVALID_ARGUMENT (not gated), PERMISSION_DENIED (approval refused or missing), + agent errors", "P5"),
     ("BeginHubRotation · FinishHubRotation", "next hub key announced; finish swaps keys and retires the old one", "FAILED_PRECONDITION (agents not acked, unless force; no rotation)", "P5"),
 ]
 INVARIANTS = [
@@ -675,7 +695,7 @@ INVARIANTS = [
     ("The agent never serves its own key", "Roots containing key/config refused at start; Open refuses them by device + inode", "special_files_and_the_agent_key_are_refused (mutation-checked) · dangerous_and_self_exporting_roots_are_refused"),
     ("A hostile agent can't feed the CP bad data", "fbhub re-validates names, kinds, RealPath root, counts, chunk sizes and the SHA-256 trailer; filebrowser re-checks", "hub_rejects_hostile_file_answers (mutation-checked) · TestClientRejectsHostileFileAnswers"),
     ("No cut or altered file is saved as complete", "Integrity failure after the headers aborts the HTTP connection", "TestAgentsFSDownloadAbortsOnMidStreamFailure"),
-    ("Writes only where the policy allows; delete only with a passkey", "mode = rw roots only (checked by fbhub and the agent); delete only on delete = passkey roots, approved per delete", "read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright"),
+    ("Writes only where the policy allows; delete only with a passkey", "mode = rw roots only (checked by fbhub and the agent); delete only on delete = passkey roots, approved per delete; overwrite / rename approved per op where gated", "read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright"),
     ("A write can't land outside its root", "Parent resolved and opened as a capability; one component per syscall", "symlinks_and_deny_globs_never_redirect_a_write · parent_swap_race_never_writes_outside"),
     ("No upload is half-written or silently overwrites", "Temp file, verified trailer, fsync, RENAME_NOREPLACE; temp removed on any failure", "put_never_overwrites_by_accident · bad_trailers_sizes_and_abandoned_uploads_leave_nothing (both mutation-checked) · writes_over_the_control_api (fbhub check mutation-checked)"),
     ("The kernel confines the agent even if its code is wrong", "Landlock from the jail's handles; hub port only; required mode fails closed", "sandbox.rs landlock_confines_the_agent_to_its_roots_key_config_and_hub (mutation-checked, Linux) · systemd smoke test"),
@@ -683,7 +703,8 @@ INVARIANTS = [
     ("A rotated-out key never comes back", "Retired pins are known and refused, even during enrollment", "rotation_switches_keys_and_retires_the_old_one (mutation-checked) · TestRealFbhub"),
     ("Only signed releases install", "SSH signature against an out-of-band allowed-signers file, checked before extraction; manifest on install", "scripts/ci/package-test.sh"),
     ("No secrets at rest on the hub", "state.json holds pins + token hashes; 0600; validated on load", "persists_and_reloads · open_refuses_unsafe_or_corrupt_files"),
-    ("Only a person's passkey approves a delete", "The agent verifies the WebAuthn assertion against approvers in its own agent.toml; single-use nonce bound to agent, path and recursion", "approve.rs verification suite (mutation-checked) · passkey_delete_over_the_control_api · Playwright (forged 403)"),
+    ("Only a person's passkey approves a delete, or a gated overwrite or rename", "The agent verifies the WebAuthn assertion against approvers in its own agent.toml; single-use nonce bound to the agent, the op and every argument", "approve.rs verification suite (mutation-checked) · approvals_bind_the_operation_and_its_arguments (mutation-checked) · passkey_approvals_over_the_control_api · TestRealFbhub · Playwright (forged 403)"),
+    ("A gated root never clobbers without an approval", "Unapproved replace downgraded to RENAME_NOREPLACE, so a file that appears mid-upload is refused atomically", "gates.rs an_unapproved_upload_never_replaces_a_file_that_appears (mutation-checked) · overwrite_needs_an_approval_new_files_dont"),
     ("A retired hub key is never trusted again", "Exclusive announcement retires every other key, agent.toml pin included; trust() refuses retired pins", "rotation_then_exclusive_retires_the_old_keys · hub_rotate.rs (4 tests) · Playwright hub rotation"),
 ]
 
