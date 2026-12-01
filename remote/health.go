@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"strings"
 	"sync"
 	"time"
@@ -162,7 +163,7 @@ func (m *Monitor) Check(ctx context.Context, t *Target, kp *KeyProfile) Health {
 
 func (m *Monitor) probe(ctx context.Context, t *Target, kp *KeyProfile) Health {
 	h := Health{TargetID: t.ID}
-	if t.HostKey == "" {
+	if !t.Ready() {
 		h.State = HealthUnverified
 		return h
 	}
@@ -170,7 +171,7 @@ func (m *Monitor) probe(ctx context.Context, t *Target, kp *KeyProfile) Health {
 	defer cancel()
 
 	start := time.Now()
-	sess, err := m.cfg.Connect(ctx, t, kp)
+	sess, err := m.cfg.Open(ctx, t, kp)
 	h.LatencyMs = time.Since(start).Milliseconds()
 	now := time.Now().UTC()
 	h.CheckedAt = &now
@@ -179,7 +180,7 @@ func (m *Monitor) probe(ctx context.Context, t *Target, kp *KeyProfile) Health {
 		return h
 	}
 	defer sess.Close()
-	if fi, err := sess.SFTP.Stat(t.BasePath); err == nil && fi.IsDir() {
+	if fi, err := sess.Tree().Stat(t.BasePath); err == nil && fi.IsDir() {
 		h.BasePathExists = true
 	}
 	h.State = HealthOK
@@ -196,9 +197,10 @@ func classify(err error) HealthState {
 	switch {
 	case errors.Is(err, ErrHostKeyMismatch):
 		return HealthHostKey
-	case errors.Is(err, ErrNotAllowed):
+	case errors.Is(err, ErrNotAllowed), errors.Is(err, ErrDriveDisabled):
 		return HealthBlocked
 	case errors.Is(err, ErrNoProfile), errors.Is(err, ErrNoCredential), errors.Is(err, ErrUnseal),
+		errors.Is(err, ErrDriveAuth), errors.Is(err, fs.ErrPermission),
 		strings.Contains(err.Error(), "unable to authenticate"):
 		return HealthAuth
 	default:

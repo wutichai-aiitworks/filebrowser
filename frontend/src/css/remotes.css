@@ -621,10 +621,6 @@
   max-width: 34em;
 }
 
-.remote-prompt select.input {
-  appearance: auto;
-}
-
 /* Remote browser */
 .rbrowser {
   margin-bottom: 0.9rem;
@@ -1280,4 +1276,238 @@
 
 .conn-table tr.diag-row:hover td {
   background: var(--ds-surface-2);
+}
+
+/* ───────────────────────── Remote explorer ───────────────────────── */
+
+.mono {
+  font-family: var(--ds-font-mono);
+}
+
+.remote-explorer__title {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.remote-explorer__title i {
+  color: var(--ds-accent);
+  font-size: 1.25rem;
+}
+
+.remote-explorer__title .muted {
+  font-size: 0.8rem;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-crumbs a i {
+  color: var(--ds-accent);
+}
+
+.remote-uploads {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-xs);
+}
+
+.remote-uploads__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  font-size: 0.86rem;
+}
+
+.remote-uploads__row i {
+  font-size: 1.05rem;
+  color: var(--ds-muted);
+}
+
+.remote-uploads__row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-truncated {
+  padding: 0.75rem 1rem;
+  margin: 0;
+}
+
+.remote-overlay {
+  visibility: visible;
+  opacity: 1;
+  animation: none;
+}
+
+.card.floating.remote-dialog {
+  max-width: 30em;
+  z-index: 10000;
+}
+
+.remote-delete-list {
+  list-style: none;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  max-height: 14rem;
+  overflow: auto;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+}
+
+.remote-delete-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0;
+  font-size: 0.85rem;
+}
+
+.remote-delete-list i {
+  font-size: 1.05rem;
+  color: var(--ds-muted);
+}
+
+.remote-delete-list code {
+  word-break: break-all;
+}
+
+/* Remote editor (reuses #editor-container layout) */
+.remote-editor__dirty {
+  margin-left: 0.35rem;
+  color: var(--ds-accent);
+  font-size: 0.8em;
+}
+
+.remote-editor__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+}
+
+.remote-editor__where {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+.remote-editor__where i {
+  font-size: 1.05rem;
+  color: var(--ds-accent);
+}
+
+.remote-editor__where .muted {
+  font-family: var(--ds-font-mono);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-editor__conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1rem;
+  background: var(--ds-warning-soft);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--ds-warning) 30%, transparent);
+  color: var(--ds-warning);
+  font-size: 0.88rem;
+}
+
+.remote-editor__conflict span {
+  flex: 1;
+}
+
+.remote-editor__conflict .button {
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+}
+
+.remote-editor__ace {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Sidebar: remote servers group */
+nav .sidebar-group-label {
+  display: block;
+  padding: 0.2em 0.7em 0.35em;
+  font-size: 0.68em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ds-subtle);
+}
+
+nav .sidebar-remotes .action i {
+  color: var(--ds-accent);
+}
+
+nav .action.active {
+  background: var(--ds-brand-soft);
+  color: var(--ds-ink);
+}
+
+.remote-explorer__title > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 736px) {
+  .remote-explorer__title .muted {
+    display: none;
+  }
+}
+
+/* ───── Google Drive targets ───── */
+
+.remote-export {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  vertical-align: middle;
+  color: var(--ds-muted);
+}
+
+.sa-json {
+  width: 100%;
+  min-height: 7rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  resize: vertical;
+}
+
+.sa-json-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+  flex-wrap: wrap;
 }

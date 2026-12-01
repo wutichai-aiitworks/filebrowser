@@ -20,6 +20,10 @@ const tusSettings = window.FileBrowser.TusSettings;
 const origin = window.location.origin;
 const tusEndpoint = `/api/tus`;
 const hideLoginButton = window.FileBrowser.HideLoginButton;
+// Spreadsheet editor (FB_SHEETS_ENABLE / FB_SHEETS_MAX_BYTES on the server).
+const enableSheets: boolean = window.FileBrowser.EnableSheets === true;
+const sheetsMaxBytes: number =
+  Number(window.FileBrowser.SheetsMaxBytes) || 20 * 1024 * 1024;
 
 export {
   name,
@@ -43,4 +47,6 @@ export {
   origin,
   tusEndpoint,
   hideLoginButton,
+  enableSheets,
+  sheetsMaxBytes,
 };

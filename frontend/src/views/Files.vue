@@ -6,7 +6,7 @@
       showLogo
     />
 
-    <breadcrumbs base="/files" />
+    <breadcrumbs base="/files"><repo-chip /></breadcrumbs>
     <errors v-if="error" :errorCode="error.status" />
     <component v-else-if="currentView" :is="currentView"></component>
     <div v-else>
@@ -39,14 +39,19 @@ import { useLayoutStore } from "@/stores/layout";
 
 import HeaderBar from "@/components/header/HeaderBar.vue";
 import Breadcrumbs from "@/components/Breadcrumbs.vue";
+import RepoChip from "@/components/scm/RepoChip.vue";
 import Errors from "@/views/Errors.vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import FileListing from "@/views/files/FileListing.vue";
 import { StatusError } from "@/api/utils";
-import { name } from "../utils/constants";
+import { enableSheets, name, sheetsMaxBytes } from "../utils/constants";
+import { sheetFormatOf } from "@/sheets/model";
 
 const Editor = defineAsyncComponent(() => import("@/views/files/Editor.vue"));
+const SpreadsheetEditor = defineAsyncComponent(
+  () => import("@/views/files/SpreadsheetEditor.vue")
+);
 const Preview = defineAsyncComponent(() => import("@/views/files/Preview.vue"));
 
 const layoutStore = useLayoutStore();
@@ -69,6 +74,14 @@ const currentView = computed(() => {
 
   if (fileStore.req.isDir) {
     return FileListing;
+  } else if (
+    enableSheets &&
+    route.query.edit !== "true" &&
+    sheetFormatOf(fileStore.req.name) !== null &&
+    fileStore.req.size <= sheetsMaxBytes
+  ) {
+    // Spreadsheet editor; ?edit=true keeps the raw text editor reachable.
+    return SpreadsheetEditor;
   } else if (fileStore.req.extension.toLowerCase() === ".csv") {
     // CSV files use Preview for table view, unless ?edit=true
     if (route.query.edit === "true") {

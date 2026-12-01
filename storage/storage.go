@@ -3,6 +3,7 @@ package storage
 import (
 	"github.com/filebrowser/filebrowser/v2/auth"
 	"github.com/filebrowser/filebrowser/v2/remote"
+	"github.com/filebrowser/filebrowser/v2/scm"
 	"github.com/filebrowser/filebrowser/v2/settings"
 	"github.com/filebrowser/filebrowser/v2/share"
 	"github.com/filebrowser/filebrowser/v2/users"
@@ -17,4 +18,6 @@ type Storage struct {
 	Settings *settings.Storage
 	Remotes  *remote.Storage
 	Keys     *remote.Profiles
+	Repos    *scm.Repos
+	Tokens   *scm.Tokens
 }

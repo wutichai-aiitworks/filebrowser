@@ -81,9 +81,7 @@
 import { files as api } from "@/api";
 import buttons from "@/utils/buttons";
 import url from "@/utils/url";
-import ace, { Ace, version as ace_version } from "ace-builds";
-import "ace-builds/src-noconflict/ext-language_tools";
-import modelist from "ace-builds/src-noconflict/ext-modelist";
+import ace, { bundledEditorOptions, modelist, type Ace } from "@/utils/ace";
 import DOMPurify from "dompurify";
 
 import Breadcrumbs from "@/components/Breadcrumbs.vue";
@@ -172,11 +170,6 @@ onMounted(() => {
     }
   });
 
-  ace.config.set(
-    "basePath",
-    `https://cdn.jsdelivr.net/npm/ace-builds@${ace_version}/src-min-noconflict/`
-  );
-
   if (!layoutStore.loading) {
     initEditor(fileContent);
   } else {
@@ -228,7 +221,7 @@ const initEditor = (fileContent: string) => {
     wrap: true,
     enableBasicAutocompletion: true,
     enableLiveAutocompletion: true,
-    enableSnippets: true,
+    ...bundledEditorOptions,
   });
 
   editor.value.setFontSize(fontSize.value);

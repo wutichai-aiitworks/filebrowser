@@ -21,6 +21,7 @@ const (
 	envSecretKeyFile = "FB_REMOTES_SECRET_KEY_FILE"
 	envMaxConcurrent = "FB_REMOTES_MAX_CONCURRENT"
 	envHealth        = "FB_REMOTES_HEALTH_INTERVAL"
+	envDrive         = "FB_REMOTES_GDRIVE"
 
 	defaultMaxConcurrent = 2
 	maxMaxConcurrent     = 16
@@ -32,7 +33,12 @@ type Config struct {
 	Allow          *Allowlist
 	MaxConcurrent  int
 	HealthInterval time.Duration // 0 disables background health checks
-	sealer         *Sealer
+	// Drive enables Google Drive targets (FB_REMOTES_GDRIVE). They talk to
+	// fixed Google endpoints over HTTPS, outside FB_REMOTES_ALLOW, so they
+	// are a separate opt-in.
+	Drive  bool
+	sealer *Sealer
+	drive  *driveEndpoints // nil = Google's production endpoints (tests override)
 }
 
 // Sealer returns the secret sealer. It is nil when the feature is disabled.
@@ -74,12 +80,15 @@ func configFrom(getenv func(string) string, readFile func(string) ([]byte, error
 		return cfg, nil
 	}
 
+	drive, _ := strconv.ParseBool(strings.TrimSpace(getenv(envDrive)))
 	allow, err := ParseAllowlist(getenv(envAllow))
 	if err != nil {
 		return Disabled(), fmt.Errorf("%s: %w", envAllow, err)
 	}
-	if allow.Empty() {
-		return Disabled(), fmt.Errorf("%s is empty: refusing to enable remotes without a destination allowlist", envAllow)
+	// An empty allowlist denies every SSH host, which is only useful for a
+	// Drive-only deployment. Without Drive it is almost certainly a mistake.
+	if allow.Empty() && !drive {
+		return Disabled(), fmt.Errorf("%s is empty: refusing to enable remotes without a destination allowlist (or set %s=true for Drive only)", envAllow, envDrive)
 	}
 
 	keyFile := strings.TrimSpace(getenv(envSecretKeyFile))
@@ -120,6 +129,7 @@ func configFrom(getenv func(string) string, readFile func(string) ([]byte, error
 	}
 
 	cfg.Enabled = true
+	cfg.Drive = drive
 	cfg.Allow = allow
 	cfg.MaxConcurrent = maxConc
 	cfg.sealer = sealer
@@ -139,4 +149,15 @@ func decodeKey(raw []byte) ([]byte, error) {
 		return b, nil
 	}
 	return nil, errors.New("secret key must be 32 bytes (raw, 64 hex chars, or base64)")
+}
+
+// LoadKeyFile reads and decodes a 32-byte secret key file (raw, hex or
+// base64), the same format FB_REMOTES_SECRET_KEY_FILE uses. Other features
+// (source control tokens) share the key through this helper.
+func LoadKeyFile(path string) ([]byte, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return decodeKey(raw)
 }

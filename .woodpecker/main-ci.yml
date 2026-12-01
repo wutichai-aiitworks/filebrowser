@@ -19,6 +19,7 @@ steps:
         corepack enable
         cd frontend
         pnpm install --frozen-lockfile
+        pnpm audit --prod --audit-level=high
         pnpm run lint
         pnpm run typecheck
         pnpm run test
@@ -34,9 +35,8 @@ steps:
         go vet ./...
         # -race needs cgo (gcc ships in the bookworm image). Coverage feeds the sonar step.
         go test -race -coverprofile=coverage.out -covermode=atomic ./...
-        # Dependency + stdlib CVEs. Report-only until Phase 0 of
-        # docs/security/fork-remediation-plan.md lands; then drop `|| true`.
-        go run golang.org/x/vuln/cmd/govulncheck@latest ./... || true
+        # Dependency + stdlib CVEs: any reachable vulnerability fails the build.
+        go run golang.org/x/vuln/cmd/govulncheck@latest ./...
         echo success > .ci-status/test
 
   sonar:

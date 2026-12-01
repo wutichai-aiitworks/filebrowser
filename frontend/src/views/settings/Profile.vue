@@ -97,6 +97,24 @@
           />
         </div>
       </form>
+
+      <div class="card">
+        <div class="card-title">
+          <h2>{{ t("settings.sessions") }}</h2>
+        </div>
+        <div class="card-content">
+          <p class="small">{{ t("settings.signOutEverywhereHint") }}</p>
+        </div>
+        <div class="card-action">
+          <button
+            class="button button--flat button--red"
+            type="button"
+            @click="signOutEverywhere"
+          >
+            {{ t("settings.signOutEverywhere") }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -110,6 +128,12 @@ import Languages from "@/components/settings/Languages.vue";
 import { computed, inject, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { authMethod, noAuth } from "@/utils/constants";
+import { logoutEverywhere } from "@/utils/auth";
+
+const signOutEverywhere = async () => {
+  if (!window.confirm(t("settings.signOutEverywhereConfirm"))) return;
+  await logoutEverywhere();
+};
 
 const layoutStore = useLayoutStore();
 const authStore = useAuthStore();

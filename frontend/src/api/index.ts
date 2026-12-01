@@ -6,5 +6,18 @@ import * as pub from "./pub";
 import search from "./search";
 import commands from "./commands";
 import * as remotes from "./remotes";
+import * as remotefs from "./remotefs";
+import * as scm from "./scm";
 
-export { files, share, users, settings, pub, commands, search, remotes };
+export {
+  files,
+  share,
+  users,
+  settings,
+  pub,
+  commands,
+  search,
+  remotes,
+  remotefs,
+  scm,
+};

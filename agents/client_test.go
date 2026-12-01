@@ -1,0 +1,238 @@
+package agents
+
+import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/filebrowser/filebrowser/v2/agents/hubpb"
+)
+
+// fakeHub is an in-process fbhub control API. fail, when set, is returned
+// by every call.
+type fakeHub struct {
+	hubpb.UnimplementedHubServer
+	fail error
+	got  []string
+}
+
+func (f *fakeHub) Status(context.Context, *hubpb.StatusRequest) (*hubpb.StatusResponse, error) {
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.StatusResponse{HubPin: "sha256:hub", Version: "1.2.3", Sessions: 1}, nil
+}
+
+func (f *fakeHub) ListAgents(context.Context, *hubpb.ListAgentsRequest) (*hubpb.ListAgentsResponse, error) {
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.ListAgentsResponse{Agents: []*hubpb.AgentInfo{{
+		AgentId: "a1", Pin: "p1", RemoteAddr: "10.8.0.7:4000", AgentVersion: "0.1.0",
+		Os: "linux", Arch: "x86_64", Hostname: "web-1", ConnectedUnixMs: 10, LastHeartbeatUnixMs: 20,
+	}}}, nil
+}
+
+func (f *fakeHub) ListEnrollments(context.Context, *hubpb.ListEnrollmentsRequest) (*hubpb.ListEnrollmentsResponse, error) {
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.ListEnrollmentsResponse{
+		Agents: []*hubpb.Enrollment{
+			{AgentId: "a1", Pin: "p1", Name: "web-1", State: hubpb.AgentState_AGENT_STATE_ACTIVE, Connected: true},
+			{AgentId: "a2", Pin: "p2", Name: "db-1", State: hubpb.AgentState_AGENT_STATE_PENDING},
+			{AgentId: "a3", Pin: "p3", Name: "old", State: hubpb.AgentState_AGENT_STATE_REVOKED},
+			{AgentId: "a4", Name: "odd", State: hubpb.AgentState_AGENT_STATE_UNSPECIFIED},
+		},
+		Tokens: []*hubpb.TokenInfo{{TokenId: "t1", Name: "next", ExpiresUnixMs: 99}},
+	}, nil
+}
+
+func (f *fakeHub) Disconnect(_ context.Context, r *hubpb.DisconnectRequest) (*hubpb.DisconnectResponse, error) {
+	f.got = append(f.got, "disconnect:"+r.GetAgentId())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.DisconnectResponse{WasConnected: true}, nil
+}
+
+func (f *fakeHub) IssueToken(_ context.Context, r *hubpb.IssueTokenRequest) (*hubpb.IssueTokenResponse, error) {
+	f.got = append(f.got, "issue:"+r.GetName()+"/"+r.GetExpectedHost())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.IssueTokenResponse{TokenId: "t2", Enrollment: "fbe1.secret", ExpiresUnixMs: 5}, nil
+}
+
+func (f *fakeHub) CancelToken(_ context.Context, r *hubpb.CancelTokenRequest) (*hubpb.CancelTokenResponse, error) {
+	f.got = append(f.got, "cancel:"+r.GetTokenId())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.CancelTokenResponse{WasOutstanding: true}, nil
+}
+
+func (f *fakeHub) Approve(_ context.Context, r *hubpb.ApproveRequest) (*hubpb.ApproveResponse, error) {
+	f.got = append(f.got, "approve:"+r.GetAgentId()+"/"+r.GetPin())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.ApproveResponse{Agent: &hubpb.Enrollment{AgentId: r.GetAgentId(), State: hubpb.AgentState_AGENT_STATE_ACTIVE}}, nil
+}
+
+func (f *fakeHub) Revoke(_ context.Context, r *hubpb.RevokeRequest) (*hubpb.RevokeResponse, error) {
+	f.got = append(f.got, "revoke:"+r.GetAgentId())
+	if f.fail != nil {
+		return nil, f.fail
+	}
+	return &hubpb.RevokeResponse{Agent: &hubpb.Enrollment{AgentId: r.GetAgentId(), State: hubpb.AgentState_AGENT_STATE_REVOKED}, WasConnected: true}, nil
+}
+
+// serve starts f on a fresh Unix socket (short path: macOS limits sun_path
+// to 104 bytes) and returns a client for it.
+func serve(t *testing.T, f *fakeHub) *Client {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "fbh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	sock := filepath.Join(dir, "c.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer()
+	hubpb.RegisterHubServer(srv, f)
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(srv.Stop)
+	c, err := Dial(sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
+func TestClientCallsEveryRPC(t *testing.T) {
+	f := &fakeHub{}
+	c := serve(t, f)
+	ctx := context.Background()
+
+	st, err := c.Status(ctx)
+	if err != nil || st.HubPin != "sha256:hub" || st.Version != "1.2.3" || st.Sessions != 1 {
+		t.Fatalf("Status = %+v, %v", st, err)
+	}
+	ss, err := c.Sessions(ctx)
+	if err != nil || len(ss) != 1 || ss[0].Hostname != "web-1" || ss[0].LastHeartbeatUnixMs != 20 {
+		t.Fatalf("Sessions = %+v, %v", ss, err)
+	}
+	recs, toks, err := c.Enrollments(ctx)
+	if err != nil || len(recs) != 4 || len(toks) != 1 || toks[0].TokenID != "t1" {
+		t.Fatalf("Enrollments = %+v %+v, %v", recs, toks, err)
+	}
+	want := []State{StateActive, StatePending, StateRevoked, StateUnknown}
+	for i, s := range want {
+		if recs[i].State != s {
+			t.Errorf("record %d state = %s, want %s", i, recs[i].State, s)
+		}
+	}
+	if !recs[0].Connected {
+		t.Error("connected flag lost")
+	}
+	if was, err := c.Disconnect(ctx, "a1"); err != nil || !was {
+		t.Fatalf("Disconnect = %t, %v", was, err)
+	}
+	iss, err := c.IssueToken(ctx, "web-2", "web-2.example", 60)
+	if err != nil || iss.Enrollment != "fbe1.secret" || iss.TokenID != "t2" {
+		t.Fatalf("IssueToken = %+v, %v", iss, err)
+	}
+	if was, err := c.CancelToken(ctx, "t2"); err != nil || !was {
+		t.Fatalf("CancelToken = %t, %v", was, err)
+	}
+	rec, err := c.Approve(ctx, "a2", "sha256:x")
+	if err != nil || rec.State != StateActive {
+		t.Fatalf("Approve = %+v, %v", rec, err)
+	}
+	rec, was, err := c.Revoke(ctx, "a1")
+	if err != nil || rec.State != StateRevoked || !was {
+		t.Fatalf("Revoke = %+v %t, %v", rec, was, err)
+	}
+	wantCalls := []string{"disconnect:a1", "issue:web-2/web-2.example", "cancel:t2", "approve:a2/sha256:x", "revoke:a1"}
+	if len(f.got) != len(wantCalls) {
+		t.Fatalf("calls = %v", f.got)
+	}
+	for i := range wantCalls {
+		if f.got[i] != wantCalls[i] {
+			t.Errorf("call %d = %s, want %s", i, f.got[i], wantCalls[i])
+		}
+	}
+}
+
+func TestClientMapsErrors(t *testing.T) {
+	cases := []struct {
+		code codes.Code
+		msg  string
+		kind Kind
+		show string
+	}{
+		{codes.InvalidArgument, "name must be 1-64", KindInvalid, "name must be 1-64"},
+		{codes.NotFound, "no agent x", KindNotFound, "no agent x"},
+		{codes.AlreadyExists, "name taken", KindConflict, "name taken"},
+		{codes.FailedPrecondition, "fingerprint does not match", KindConflict, "fingerprint does not match"},
+		{codes.ResourceExhausted, "too many tokens", KindExhausted, "too many tokens"},
+		{codes.Unavailable, "the agent listener is not serving yet", KindUnavailable, "the agent listener is not serving yet"},
+		{codes.Internal, "registry failure", KindInternal, "fbhub error: registry failure"},
+	}
+	for _, c := range cases {
+		cl := serve(t, &fakeHub{fail: status.Error(c.code, c.msg)})
+		ctx := context.Background()
+		calls := []func() error{
+			func() error { _, err := cl.Status(ctx); return err },
+			func() error { _, err := cl.Sessions(ctx); return err },
+			func() error { _, _, err := cl.Enrollments(ctx); return err },
+			func() error { _, err := cl.Disconnect(ctx, "a"); return err },
+			func() error { _, err := cl.IssueToken(ctx, "n", "", 0); return err },
+			func() error { _, err := cl.CancelToken(ctx, "t"); return err },
+			func() error { _, err := cl.Approve(ctx, "a", "p"); return err },
+			func() error { _, _, err := cl.Revoke(ctx, "a"); return err },
+		}
+		for i, call := range calls {
+			e, ok := AsError(call())
+			if !ok || e.Kind != c.kind || e.Msg != c.show {
+				t.Errorf("%v call %d: got %+v", c.code, i, e)
+			}
+		}
+	}
+}
+
+func TestClientUnreachableSocket(t *testing.T) {
+	c, err := Dial(filepath.Join(t.TempDir(), "nothing.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_, err = c.Status(context.Background())
+	e, ok := AsError(err)
+	if !ok || e.Kind != KindUnavailable {
+		t.Fatalf("got %v", err)
+	}
+	if e.Msg == "" || len(e.Msg) > 200 {
+		t.Fatalf("message %q", e.Msg)
+	}
+	if _, ok := AsError(nil); ok {
+		t.Fatal("AsError(nil)")
+	}
+	if classify(nil) != nil {
+		t.Fatal("classify(nil)")
+	}
+	if e, _ := AsError(classify(os.ErrClosed)); e.Kind != KindInternal {
+		t.Fatal("non-status error")
+	}
+}

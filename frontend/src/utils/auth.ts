@@ -115,10 +115,27 @@ export async function signup(username: string, password: string) {
   }
 }
 
+/** Ends the session on the server too, so a copied token stops working. */
+function revokeOnServer(jwt: string, everywhere = false) {
+  if (!jwt) return Promise.resolve();
+  return fetch(`${baseURL}/api/logout${everywhere ? "?everywhere=true" : ""}`, {
+    method: "POST",
+    headers: { "X-Auth": jwt },
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
+/** Signs this user out of every session on every device. */
+export async function logoutEverywhere() {
+  await revokeOnServer(useAuthStore().jwt, true);
+  logout();
+}
+
 export function logout(reason?: string) {
   document.cookie = "auth=; Max-Age=0; Path=/; SameSite=Strict;";
 
   const authStore = useAuthStore();
+  void revokeOnServer(authStore.jwt);
   authStore.clearUser();
 
   localStorage.setItem("jwt", "");

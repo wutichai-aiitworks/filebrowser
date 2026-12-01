@@ -239,15 +239,16 @@ func (c *Config) authMethod(t *Target, kp *KeyProfile) (ssh.AuthMethod, error) {
 
 // Credentials is plaintext credential input from an admin request.
 type Credentials struct {
-	GenerateKey bool
-	PrivateKey  []byte
-	Passphrase  []byte
-	Password    []byte
+	GenerateKey    bool
+	PrivateKey     []byte
+	Passphrase     []byte
+	Password       []byte
+	ServiceAccount []byte // Google service-account JSON key (Drive)
 }
 
 // Empty reports whether no credential was supplied.
 func (cr Credentials) Empty() bool {
-	return !cr.GenerateKey && len(cr.PrivateKey) == 0 && len(cr.Password) == 0
+	return !cr.GenerateKey && len(cr.PrivateKey) == 0 && len(cr.Password) == 0 && len(cr.ServiceAccount) == 0
 }
 
 // ValidateCredentials checks cr is usable for authType without sealing it.
@@ -269,6 +270,9 @@ func ValidateCredentials(authType AuthType, cr Credentials) error {
 			return invalid("password must be 1–1024 bytes")
 		}
 		return nil
+	case AuthServiceAccount:
+		_, err := ParseServiceAccount(cr.ServiceAccount)
+		return err
 	}
 	return invalid("unknown auth type")
 }
@@ -312,6 +316,12 @@ func (c *Config) ApplyCredentials(t *Target, cr Credentials) error {
 			return invalid("password must be 1–1024 bytes")
 		}
 		secret, t.PublicKey = cr.Password, ""
+	case AuthServiceAccount:
+		sa, err := ParseServiceAccount(cr.ServiceAccount)
+		if err != nil {
+			return err
+		}
+		secret, t.PublicKey, t.ClientEmail = cr.ServiceAccount, "", sa.ClientEmail
 	default:
 		return invalid("unknown auth type")
 	}

@@ -173,6 +173,7 @@ func (a *remotesAPI) updateKey(w http.ResponseWriter, r *http.Request, d *data) 
 	if rotate {
 		for _, tid := range use[p.ID] {
 			a.monitor.Forget(tid)
+			a.pool.Evict(tid)
 		}
 		a.monitor.Kick()
 		log.Printf("remote-key rotate id=%d name=%q fingerprint=%s previous=%s servers=%d actor=%q",

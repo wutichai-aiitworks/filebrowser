@@ -36,6 +36,12 @@ type User struct {
 	HideDotfiles          bool          `json:"hideDotfiles"`
 	DateFormat            bool          `json:"dateFormat"`
 	AceEditorTheme        string        `json:"aceEditorTheme"`
+
+	// SessionEpoch is stamped into every token issued to the user, and a token
+	// is accepted only while it still matches. Bumping it revokes every
+	// session at once: on a password change and on "sign out everywhere".
+	// Only Storage manages it; Storage.Update ignores values sent by clients.
+	SessionEpoch uint64 `json:"sessionEpoch"`
 }
 
 // GetRules implements rules.Provider.

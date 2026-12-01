@@ -1,9 +1,12 @@
-type RemoteAuthType = "profile" | "password" | "key";
+type RemoteAuthType = "profile" | "password" | "key" | "serviceAccount";
+type RemoteKind = "sftp" | "gdrive";
 type RemoteConflict = "skip" | "overwrite" | "rename" | "newer";
 type RemoteJobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
 interface RemoteStatus {
   enabled: boolean;
+  /** Google Drive targets are enabled (FB_REMOTES_GDRIVE). */
+  drive?: boolean;
   allow: string[];
   maxConcurrent: number;
   configError?: string;
@@ -12,6 +15,7 @@ interface RemoteStatus {
 interface RemoteTarget {
   id: number;
   name: string;
+  kind: RemoteKind;
   host: string;
   port: number;
   username: string;
@@ -20,14 +24,26 @@ interface RemoteTarget {
   hasSecret: boolean;
   publicKey: string;
   hostKey: string;
+  /** Ready to connect: a pinned host key (SFTP) or a stored key (Drive). */
   pinned: boolean;
   basePath: string;
+  /** Drive only: folder / shared-drive ID used as "/". */
+  driveRoot?: string;
+  /** Drive only: the service account to share the folder with. */
+  clientEmail?: string;
+  /** Drive only: Workspace user impersonated via domain-wide delegation. */
+  subject?: string;
   createdAt: string;
   updatedAt: string;
 }
 
 interface RemoteTargetInput {
   name: string;
+  kind?: RemoteKind;
+  driveRoot?: string;
+  subject?: string;
+  /** Drive: service-account JSON key text (write-only). */
+  serviceAccount?: string;
   host: string;
   port: number;
   username: string;
@@ -65,6 +81,8 @@ interface RemoteEntry {
   symlink: boolean;
   size: number;
   modTime: string;
+  /** Native Google doc, converted to this format on download. */
+  export?: string;
 }
 
 interface RemoteListing {
@@ -160,4 +178,29 @@ interface RemoteDiagnosis {
   targetId: number;
   steps: RemoteDiagStep[];
   health: RemoteHealth;
+}
+
+interface RemoteFsEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  symlink: boolean;
+  size: number;
+  mode: string;
+  modTime: string;
+  etag: string;
+  /** Native Google doc: read-only, downloaded as this format. */
+  export?: string;
+}
+
+interface RemoteFsListing {
+  entry: RemoteFsEntry;
+  items: RemoteFsEntry[];
+  truncated: boolean;
+  basePath: string;
+}
+
+interface RemoteFsContent {
+  entry: RemoteFsEntry;
+  content: string;
 }

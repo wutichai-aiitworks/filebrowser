@@ -106,7 +106,8 @@ header img {
   margin-right: 1.25em;
 }
 
-header title {
+header title,
+header .header-title {
   font-weight: 600;
   font-size: 1.05em;
   color: var(--ds-ink);
@@ -1241,9 +1242,33 @@ nav > #help {
 
 .card#share .input-group select {
   height: 2.25rem;
-  padding: 0 0.6rem;
+  padding: 0 2.25rem 0 0.6rem;
   border-radius: var(--ds-radius-sm);
-  background: var(--ds-surface-2);
+  background-color: var(--ds-surface-2);
   font-size: 0.875rem;
   cursor: pointer;
+}
+
+/* ───────────────────────── Select chevron ─────────────────────────
+   Native dropdown arrows ignore padding-right and hug the border (and
+   differ per browser). Draw one shared chevron instead: two gradients in
+   currentColor so it follows the theme ink, inset from the right edge. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) 50%,
+    calc(100% - 0.85rem) 50%;
+  background-size: 0.3rem 0.3rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+select:not([multiple]):not([size])::-ms-expand {
+  display: none;
 }

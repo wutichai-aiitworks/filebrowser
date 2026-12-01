@@ -53,6 +53,11 @@ export default defineConfig(({ command }) => {
           },
           output: {
             manualChunks: (id) => {
+              // NOTE: deliberately no manual chunk for the spreadsheet editor
+              // (Univer/React/ExcelJS). Forcing them into a named chunk makes
+              // the bundler hoist shared CJS helpers into it, and the main entry
+              // then imports the whole multi-MB chunk on every page. The lazy
+              // import of SpreadsheetEditor.vue already isolates them.
               // bundle dayjs files in a single chunk
               // this avoids having small files for each locale
               if (id.includes("dayjs/")) {

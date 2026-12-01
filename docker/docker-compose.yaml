@@ -31,6 +31,14 @@ services:
       FB_REMOTES_ENABLE: ${FB_REMOTES_ENABLE:-false}
       FB_REMOTES_ALLOW: ${FB_REMOTES_ALLOW:-}
       FB_REMOTES_SECRET_KEY_FILE: ${FB_REMOTES_SECRET_KEY_FILE:-/config/remotes.key}
+      FB_REMOTES_GDRIVE: ${FB_REMOTES_GDRIVE:-false}
+      # Source control / Git (docs/features/source-control.md). Off unless enabled in .env.
+      FB_GIT_ENABLE: ${FB_GIT_ENABLE:-false}
+      FB_GIT_ALLOW: ${FB_GIT_ALLOW:-github.com}
+      FB_GIT_SECRET_KEY_FILE: ${FB_GIT_SECRET_KEY_FILE:-/config/remotes.key}
+      # Spreadsheet editor (docs/features/spreadsheets.md). Off unless enabled in .env.
+      FB_SHEETS_ENABLE: ${FB_SHEETS_ENABLE:-false}
+      FB_SHEETS_MAX_BYTES: ${FB_SHEETS_MAX_BYTES:-20971520}
     volumes:
       - ${FB_SRV_PATH:-./data/srv}:/srv
       - ${DOCKER_VOLUMES_ROOT:-./data}/filebrowser/config:/config

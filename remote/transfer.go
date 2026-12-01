@@ -161,7 +161,7 @@ func underBase(base, p string) bool {
 
 // Push copies local sources (paths in the admin's scope) into remoteDir, an
 // absolute, already-jailed remote directory under base.
-func Push(ctx context.Context, s *sftp.Client, base string, local *Local, sources []string, remoteDir string, policy Conflict, p Progress) error {
+func Push(ctx context.Context, s Tree, base string, local *Local, sources []string, remoteDir string, policy Conflict, p Progress) error {
 	if len(sources) == 0 || len(sources) > maxSources {
 		return invalid("between 1 and %d sources are required", maxSources)
 	}
@@ -185,7 +185,7 @@ func Push(ctx context.Context, s *sftp.Client, base string, local *Local, source
 	return ctx.Err()
 }
 
-func pushEntry(ctx context.Context, s *sftp.Client, base string, local *Local, src, dst string, policy Conflict, p Progress, depth int) {
+func pushEntry(ctx context.Context, s Tree, base string, local *Local, src, dst string, policy Conflict, p Progress, depth int) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -235,7 +235,7 @@ func pushEntry(ctx context.Context, s *sftp.Client, base string, local *Local, s
 	}
 }
 
-func pushFile(ctx context.Context, s *sftp.Client, local *Local, src, dst string, fi os.FileInfo, policy Conflict, p Progress) {
+func pushFile(ctx context.Context, s Tree, local *Local, src, dst string, fi os.FileInfo, policy Conflict, p Progress) {
 	p.Current(src)
 	final, replace, err := resolveConflict(dst, fi, policy, s.Lstat)
 	var sk errSkip
@@ -255,23 +255,7 @@ func pushFile(ctx context.Context, s *sftp.Client, local *Local, src, dst string
 	}
 	defer in.Close()
 
-	tmp := partName(final)
-	out, err := s.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
-	if err != nil {
-		p.FileFailed(src, err)
-		return
-	}
-	buf := make([]byte, copyBufSize)
-	_, err = io.CopyBuffer(out, &ctxReader{ctx: ctx, r: in, p: p}, buf)
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		_ = s.Chtimes(tmp, fi.ModTime(), fi.ModTime())
-		err = remoteRename(s, tmp, final, replace)
-	}
-	if err != nil {
-		_ = s.Remove(tmp)
+	if err := s.Put(final, &ctxReader{ctx: ctx, r: in, p: p}, -1, replace, fi.ModTime()); err != nil {
 		p.FileFailed(src, err)
 		return
 	}
@@ -297,7 +281,7 @@ func remoteRename(s *sftp.Client, tmp, dst string, replace bool) error {
 
 // Pull copies remote sources (absolute, already-jailed paths under base) into
 // localDir in the admin's scope.
-func Pull(ctx context.Context, s *sftp.Client, base string, local *Local, sources []string, localDir string, policy Conflict, p Progress) error {
+func Pull(ctx context.Context, s Tree, base string, local *Local, sources []string, localDir string, policy Conflict, p Progress) error {
 	if len(sources) == 0 || len(sources) > maxSources {
 		return invalid("between 1 and %d sources are required", maxSources)
 	}
@@ -325,7 +309,7 @@ func Pull(ctx context.Context, s *sftp.Client, base string, local *Local, source
 	return ctx.Err()
 }
 
-func pullEntry(ctx context.Context, s *sftp.Client, base string, local *Local, src, dst string, policy Conflict, p Progress, depth int) {
+func pullEntry(ctx context.Context, s Tree, base string, local *Local, src, dst string, policy Conflict, p Progress, depth int) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -374,7 +358,7 @@ func pullEntry(ctx context.Context, s *sftp.Client, base string, local *Local, s
 	}
 }
 
-func pullFile(ctx context.Context, s *sftp.Client, local *Local, src, label, dst string, fi os.FileInfo, policy Conflict, p Progress) {
+func pullFile(ctx context.Context, s Tree, local *Local, src, label, dst string, fi os.FileInfo, policy Conflict, p Progress) {
 	p.Current(label)
 	final, _, err := resolveConflict(dst, fi, policy, local.lstat)
 	var sk errSkip

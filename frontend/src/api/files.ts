@@ -79,6 +79,40 @@ export async function put(url: string, content = "") {
   return resourceAction(url, "PUT", content);
 }
 
+/** Raw file bytes plus the strong ETag to send back as If-Match on save. */
+export async function fetchRaw(url: string, signal?: AbortSignal) {
+  url = removePrefix(url);
+  const res = await fetchURL(`/api/raw${url}`, { signal });
+  return { buffer: await res.arrayBuffer(), etag: res.headers.get("ETag") };
+}
+
+/**
+ * Conditional save: with an etag the server answers 412 (StatusError.status)
+ * instead of overwriting a newer version. Resolves to the new ETag.
+ */
+export async function putIfMatch(
+  url: string,
+  body: Blob,
+  etag: string | null
+): Promise<string | null> {
+  url = removePrefix(url);
+  const res = await fetchURL(`/api/resources${url}`, {
+    method: "PUT",
+    body,
+    headers: etag ? { "If-Match": etag } : {},
+  });
+  return res.headers.get("ETag");
+}
+
+/** Create a new file with content; fails with 409 if it already exists. */
+export async function createFile(url: string, body: Blob) {
+  url = removePrefix(url);
+  await fetchURL(`/api/resources${url}?override=false`, {
+    method: "POST",
+    body,
+  });
+}
+
 export function download(format: any, ...files: string[]) {
   let url = `${baseURL}/api/raw`;
 

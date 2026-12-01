@@ -38,6 +38,47 @@
         </button>
       </div>
 
+      <div
+        v-if="user.perm.admin && remoteServers.length"
+        class="sidebar-remotes"
+      >
+        <span class="sidebar-group-label">{{ $t("remotes.title") }}</span>
+        <router-link
+          v-for="srv in remoteServers"
+          :key="srv.id"
+          class="action"
+          :class="{ active: isActiveRemote(srv.id) }"
+          :to="{
+            name: 'RemoteExplorer',
+            params: { id: String(srv.id), path: [] },
+          }"
+          :title="targetAddress(srv, false)"
+          @click="closeHovers()"
+        >
+          <i class="material-icons">{{ targetIcon(srv) }}</i>
+          <span>{{ srv.name }}</span>
+        </router-link>
+      </div>
+
+      <div
+        v-if="user.perm.admin && repositories.length"
+        class="sidebar-remotes"
+      >
+        <span class="sidebar-group-label">{{ $t("scm.repositories") }}</span>
+        <router-link
+          v-for="repo in repositories"
+          :key="repo.id"
+          class="action"
+          :class="{ active: isActiveRepo(repo.id) }"
+          :to="`/scm/${repo.id}`"
+          :title="repo.scopePath || repo.path"
+          @click="closeHovers()"
+        >
+          <i class="material-icons">account_tree</i>
+          <span>{{ repo.name }}</span>
+        </router-link>
+      </div>
+
       <div v-if="user.perm.admin">
         <button
           class="action"
@@ -126,7 +167,9 @@ import {
   logoutPage,
   loginPage,
 } from "@/utils/constants";
-import { files as api } from "@/api";
+import { files as api, remotes as remotesApi, scm as scmApi } from "@/api";
+import { targetAddress, targetIcon, useRemotesStatus } from "@/utils/remotes";
+import { useScmStatus } from "@/utils/scm";
 import ProgressBar from "@/components/ProgressBar.vue";
 import prettyBytes from "pretty-bytes";
 
@@ -136,7 +179,17 @@ export default {
   name: "sidebar",
   setup() {
     const usage = reactive(USAGE_DEFAULT);
-    return { usage, usageAbortController: new AbortController() };
+    const { load: loadRemotesStatus } = useRemotesStatus();
+    const { load: loadScmStatus } = useScmStatus();
+    return {
+      usage,
+      usageAbortController: new AbortController(),
+      loadRemotesStatus,
+      loadScmStatus,
+    };
+  },
+  data() {
+    return { remoteServers: [], repositories: [] };
   },
   components: {
     ProgressBar,
@@ -156,6 +209,43 @@ export default {
     canLogout: () => !noAuth && (loginPage || logoutPage !== "/login"),
   },
   methods: {
+    targetAddress,
+    targetIcon,
+    /** Pinned remote servers, for admins when the feature is enabled. */
+    async fetchRemoteServers() {
+      if (!this.user?.perm?.admin) return;
+      try {
+        const status = await this.loadRemotesStatus();
+        if (!status?.enabled) return;
+        const all = await remotesApi.list();
+        this.remoteServers = all.filter((s) => s.pinned);
+      } catch {
+        this.remoteServers = [];
+      }
+    },
+    /** Registered source-control repositories, for admins. */
+    async fetchRepositories() {
+      if (!this.user?.perm?.admin) return;
+      try {
+        const status = await this.loadScmStatus();
+        if (!status?.enabled) return;
+        this.repositories = await scmApi.repos();
+      } catch {
+        this.repositories = [];
+      }
+    },
+    isActiveRepo(id) {
+      return (
+        this.$route.name === "SourceControl" &&
+        String(this.$route.params.id) === String(id)
+      );
+    },
+    isActiveRemote(id) {
+      return (
+        this.$route.name === "RemoteExplorer" &&
+        String(this.$route.params.id) === String(id)
+      );
+    },
     ...mapActions(useLayoutStore, ["closeHovers", "showHover"]),
     abortOngoingFetchUsage() {
       this.usageAbortController.abort();
@@ -207,6 +297,10 @@ export default {
       },
       immediate: true,
     },
+  },
+  mounted() {
+    this.fetchRemoteServers();
+    this.fetchRepositories();
   },
   unmounted() {
     this.abortOngoingFetchUsage();

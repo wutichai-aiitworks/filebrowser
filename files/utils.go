@@ -50,6 +50,14 @@ func isBinary(content []byte) bool {
 	return false
 }
 
+// IsServable reports whether a file can be streamed to a client: a regular
+// file or a directory. FIFOs, sockets and devices block on open or never end,
+// so serving one would pin a request (and its goroutine) forever
+// (GHSA-8q5j-8wcr-8v2v).
+func IsServable(mode os.FileMode) bool {
+	return mode.IsRegular() || mode.IsDir()
+}
+
 func IsNamedPipe(mode os.FileMode) bool {
 	return mode&os.ModeNamedPipe != 0
 }

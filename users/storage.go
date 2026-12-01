@@ -2,6 +2,7 @@ package users
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ type Store interface {
 	SaveProvisioned(user *User, derivedScope bool) error
 	Delete(id interface{}) error
 	LastUpdate(id uint) int64
+	RevokeSessions(id uint) error
 }
 
 // Storage is a users storage.
@@ -88,10 +90,33 @@ func (s *Storage) Gets(baseScope string, followExternalSymlinks bool) ([]*User, 
 }
 
 // Update updates a user in the database.
+//
+// SessionEpoch is never taken from the caller: a full update keeps the stored
+// value (a client echoing an old or zero epoch must not revive revoked
+// tokens), and changing the password bumps it, which signs out every existing
+// session of the user.
 func (s *Storage) Update(user *User, fields ...string) error {
+	full := len(fields) == 0
+	fields = slices.DeleteFunc(slices.Clone(fields), func(f string) bool { return f == "SessionEpoch" })
+	if !full && len(fields) == 0 {
+		return nil
+	}
+
 	err := user.Clean("", false, fields...)
 	if err != nil {
 		return err
+	}
+
+	stored, err := s.back.GetBy(user.ID)
+	if err != nil {
+		return err
+	}
+	user.SessionEpoch = stored.SessionEpoch
+	if (full || slices.Contains(fields, "Password")) && user.Password != stored.Password {
+		user.SessionEpoch++
+		if !full {
+			fields = append(fields, "SessionEpoch")
+		}
 	}
 
 	err = s.back.Update(user, fields...)
@@ -168,6 +193,23 @@ func (s *Storage) Delete(id interface{}) error {
 	default:
 		return fberrors.ErrInvalidDataType
 	}
+}
+
+// RevokeSessions invalidates every token issued to the user so far.
+func (s *Storage) RevokeSessions(id uint) error {
+	user, err := s.back.GetBy(id)
+	if err != nil {
+		return err
+	}
+	user.SessionEpoch++
+	if err := s.back.Update(user, "SessionEpoch"); err != nil {
+		return err
+	}
+
+	s.mux.Lock()
+	s.updated[id] = time.Now().Unix()
+	s.mux.Unlock()
+	return nil
 }
 
 // LastUpdate gets the timestamp for the last update of an user.

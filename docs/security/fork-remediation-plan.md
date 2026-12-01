@@ -4,6 +4,31 @@
 **Source:** 62 published advisories at `github.com/filebrowser/filebrowser/security/advisories`, pulled 2026-11-13.
 **Fork versioning:** `v2.63.23-fork.N`. The tag drives the image tag in `.woodpecker/main-ci.yml`.
 
+## Status (2026-11-16)
+
+Phases 0–3 and the JWT part of Phase 4 are done. They are uncommitted on `main`. `go test -race ./...` passes, govulncheck reports 0 reachable vulnerabilities, and `pnpm audit --prod` is clean.
+
+| Item | Status | Fix | Regression test |
+|---|---|---|---|
+| Phase 0: Go toolchain | ✅ | `toolchain go1.26.11`. Bumped brotli 1.2.7, compress 1.20.2, x/net 0.60.0 and x/crypto 0.57.0 (x/crypto was not in this plan; govulncheck found it). `go` directive is now 1.26.0. | CI govulncheck gate |
+| Phase 0: frontend | ✅ | dompurify, vue, vue-i18n, csv-parse 7, katex 0.18 (direct, because it's a peer dependency of marked-katex-extension). Range-scoped `pnpm.overrides` for xmldom, brace-expansion, lodash, nanoid, postcss, source-map-js and uuid. | CI `pnpm audit --audit-level=high` |
+| Phase 0: CI | ✅ | govulncheck is blocking in `main-ci.yml` and `test.yml`. Added the pnpm audit step. Disabled the GitHub goreleaser `release` job. | |
+| GHSA-c4fr | ✅ | 400 when POSTing to a directory. A failed upload removes the file non-recursively, and only when this request created it. | `upload_cleanup_test.go` |
+| GHSA-39cx | ✅ | 403 before the WebSocket upgrade. 64 KiB read limit and a 30 s first-command deadline. `/api/command` is only routed when exec is enabled. | `commands_test.go` |
+| GHSA-448h | ✅ | 5 MiB cap, checked on stat and enforced on read. At most 4 conversions run at once. | `subtitle_test.go` |
+| GHSA-7w29 | ✅ | `files.WithAuthorizer`: `ScopedFs.within()` checks the rules against the **resolved** path. Bound per request in `withUser` and in public shares (`data.bindRules`). Also covers FollowExternalSymlinks. | `rules_symlink_test.go` |
+| GHSA-8q5j | ✅ | `files.IsServable` stats the target, so a symlink to a FIFO is caught. Raw, public, archive walk, subtitle and share creation all refuse non-regular files. | `fifo_unix_test.go` |
+| GHSA-r6pg / m8v4 | ✅ | `revokeShares` matches each link by its on-disk real path across every owner. It runs on delete, on rename (source and replaced destination) and on copy-over. A delete is refused if revocation fails. Also fixed `share.Storage.All` skipping entries. | `share_revoke_test.go` |
+| GHSA-4r8p | ✅ | Per-upload `tryLock` from the size check through the write. A concurrent chunk gets 409. | `tus_concurrency_test.go` |
+| JWT revocation (Phase 4) | ✅ | `User.SessionEpoch` is stamped in the token and must match. `Storage.Update` never accepts it from clients and bumps it on any password change. `POST /api/logout` revokes this token's `jti` (in memory); `?everywhere=true` bumps the epoch. A self password change returns a fresh token in `X-Auth-Token`. | `session_test.go` |
+| Login throttling | ✅ (new) | Per username, case-insensitive: 5 free failures, then 30 s doubling up to 15 min, with 429 and `Retry-After`. Unknown names are throttled the same way. Failures are logged with the IP. | `session_test.go` |
+| Security headers | ✅ (new) | CSP plus `frame-ancestors 'self'`, `base-uri` and `form-action`. Also XFO SAMEORIGIN, nosniff, Referrer-Policy, COOP and Permissions-Policy, plus HSTS over HTTPS or `X-Forwarded-Proto: https`. | `session_test.go` |
+| Single-use refresh | ⏭ skipped | Revoking the old `jti` on renew would sign out a second tab that still holds it. Kept the 2 h expiry instead. | |
+| Share fingerprint (defense in depth) | ⏭ open | Needs a share schema change. | |
+| Exec `noexec` build tag, proxy `trustedProxies` | ⏭ open | Phase 4 design items. | |
+
+Known limits: the `jti` denylist and login throttle are in memory, which is fine for a single instance. After a restart, an individually logged-out token works again until it expires; epoch revocations persist. Per-IP rate limiting belongs at the edge (gateway or Cloudflare).
+
 ## 1. Triage
 
 | Bucket | Count | Status in fork |

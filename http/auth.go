@@ -1,16 +1,21 @@
 package fbhttp
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/golang-jwt/jwt/v5/request"
+	"github.com/tomasen/realip"
 
 	fbAuth "github.com/filebrowser/filebrowser/v2/auth"
 	fberrors "github.com/filebrowser/filebrowser/v2/errors"
@@ -41,7 +46,17 @@ type userInfo struct {
 
 type authToken struct {
 	User userInfo `json:"user"`
+	// Epoch must equal the user's current SessionEpoch; see users.User.
+	Epoch uint64 `json:"epoch"`
 	jwt.RegisteredClaims
+}
+
+type tokenCtxKey struct{}
+
+// tokenFromContext returns the token withUser accepted for this request.
+func tokenFromContext(r *http.Request) *authToken {
+	tk, _ := r.Context().Value(tokenCtxKey{}).(*authToken)
+	return tk
 }
 
 type extractor []string
@@ -134,9 +149,21 @@ func withUser(fn handleFunc) handleFunc {
 		}
 
 		d.user, err = d.store.Users.Get(d.server.Root, d.server.FollowExternalSymlinks, tk.User.ID)
+		if errors.Is(err, fberrors.ErrNotExist) {
+			return http.StatusUnauthorized, nil
+		}
 		if err != nil {
 			return http.StatusInternalServerError, err
 		}
+
+		// A signature only proves the token was issued, not that the session
+		// is still alive: reject tokens from before a password change or a
+		// "sign out everywhere", and tokens signed out individually.
+		if tk.Epoch != d.user.SessionEpoch || revokedTokens.revoked(tk.ID) {
+			return http.StatusUnauthorized, nil
+		}
+		r = r.WithContext(context.WithValue(r.Context(), tokenCtxKey{}, &tk))
+		d.bindRules()
 
 		canonicalizeRequestPath(r)
 		return fn(w, r, d)
@@ -164,12 +191,34 @@ func loginHandler(tokenExpireTime time.Duration) handleFunc {
 			return http.StatusInternalServerError, err
 		}
 
+		// Password logins are throttled per username (see login_throttle.go).
+		// Proxy and no-auth have no password to guess.
+		throttled := d.settings.AuthMethod == fbAuth.MethodJSONAuth || d.settings.AuthMethod == fbAuth.MethodHookAuth
+		var username string
+		if throttled {
+			if username, err = peekUsername(r); err != nil {
+				return http.StatusBadRequest, nil
+			}
+			if wait := loginLimiter.retryAfter(username); wait > 0 {
+				log.Printf("login throttled: user=%q ip=%s retry_after=%s", username, realip.FromRequest(r), wait.Round(time.Second))
+				w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+				return http.StatusTooManyRequests, nil
+			}
+		}
+
 		user, err := auther.Auth(r, d.store.Users, d.settings, d.server)
 		switch {
 		case errors.Is(err, os.ErrPermission):
+			if throttled {
+				loginLimiter.fail(username)
+				log.Printf("login failed: user=%q ip=%s", username, realip.FromRequest(r))
+			}
 			return http.StatusForbidden, nil
 		case err != nil:
 			return http.StatusInternalServerError, err
+		}
+		if throttled {
+			loginLimiter.succeed(username)
 		}
 
 		return printToken(w, r, d, user, tokenExpireTime)
@@ -250,7 +299,25 @@ func renewHandler(tokenExpireTime time.Duration) handleFunc {
 }
 
 func printToken(w http.ResponseWriter, _ *http.Request, d *data, user *users.User, tokenExpirationTime time.Duration) (int, error) {
+	signed, err := issueToken(d, user, tokenExpirationTime)
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+
+	w.Header().Set("Content-Type", "text/plain")
+	if _, err := w.Write([]byte(signed)); err != nil {
+		return http.StatusInternalServerError, err
+	}
+	return 0, nil
+}
+
+func issueToken(d *data, user *users.User, tokenExpirationTime time.Duration) (string, error) {
+	id, err := newTokenID()
+	if err != nil {
+		return "", err
+	}
 	claims := &authToken{
+		Epoch: user.SessionEpoch,
 		User: userInfo{
 			ID:                    user.ID,
 			Locale:                user.Locale,
@@ -269,18 +336,27 @@ func printToken(w http.ResponseWriter, _ *http.Request, d *data, user *users.Use
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenExpirationTime)),
 			Issuer:    "File Browser",
+			ID:        id,
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signed, err := token.SignedString(d.settings.Key)
-	if err != nil {
-		return http.StatusInternalServerError, err
-	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(d.settings.Key)
+}
 
-	w.Header().Set("Content-Type", "text/plain")
-	if _, err := w.Write([]byte(signed)); err != nil {
-		return http.StatusInternalServerError, err
+// peekUsername reads the username from a JSON login body and puts the body
+// back for the authenticator to read.
+func peekUsername(r *http.Request) (string, error) {
+	if r.Body == nil {
+		return "", nil
 	}
-	return 0, nil
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return "", err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	var cred struct {
+		Username string `json:"username"`
+	}
+	_ = json.Unmarshal(body, &cred)
+	return cred.Username, nil
 }

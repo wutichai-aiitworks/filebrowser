@@ -14,7 +14,8 @@
         <pre class="remotes-code">
 FB_REMOTES_ENABLE=true
 FB_REMOTES_ALLOW=10.10.102.0/24,app01.internal:22
-FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
+FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key
+FB_REMOTES_GDRIVE=true   # optional: Google Drive targets</pre
         >
         <p class="small">{{ t("remotes.disabledHint") }}</p>
       </div>
@@ -26,11 +27,28 @@ FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
         <div>
           <h2>{{ t("remotes.title") }}</h2>
           <p class="remotes-sub remotes-sub--row">
-            <span>{{ t("remotes.subtitle") }}</span>
-            <span class="remotes-allow">
+            <span>{{
+              status.drive ? t("remotes.subtitleDrive") : t("remotes.subtitle")
+            }}</span>
+            <span
+              v-if="form?.kind !== 'gdrive'"
+              class="remotes-allow"
+              :title="t('remotes.allowlistHint')"
+            >
               <i class="material-icons">shield</i>
-              {{ t("remotes.allowlist") }}:
+              {{ t("remotes.allowlistSsh") }}:
               <code v-for="a in status.allow" :key="a">{{ a }}</code>
+              <code v-if="!status.allow.length">{{
+                t("remotes.allowlistNone")
+              }}</code>
+            </span>
+            <span
+              v-if="status.drive && form?.kind !== 'sftp'"
+              class="remotes-allow"
+              :title="t('remotes.drive.egressHint')"
+            >
+              <i class="material-icons">add_to_drive</i>
+              {{ t("remotes.drive.egress") }}
             </span>
           </p>
         </div>
@@ -47,116 +65,219 @@ FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
           </h2>
         </div>
         <div class="card-content">
-          <div class="remotes-grid">
-            <label class="field field--wide">
-              <span>{{ t("remotes.name") }}</span>
-              <input
-                v-model.trim="form.name"
-                class="input input--block"
-                required
-                maxlength="64"
-                placeholder="Backup server"
-              />
-            </label>
-            <label class="field">
-              <span>{{ t("remotes.host") }}</span>
-              <input
-                v-model.trim="form.host"
-                class="input input--block"
-                required
-                placeholder="10.10.102.20"
-                autocapitalize="off"
-                spellcheck="false"
-              />
-            </label>
-            <label class="field field--narrow">
-              <span>{{ t("remotes.port") }}</span>
-              <input
-                v-model.number="form.port"
-                class="input input--block"
-                type="number"
-                min="1"
-                max="65535"
-              />
-            </label>
-            <label class="field">
-              <span>{{ t("remotes.username") }}</span>
-              <input
-                v-model.trim="form.username"
-                class="input input--block"
-                required
-                autocapitalize="off"
-                spellcheck="false"
-              />
-            </label>
-            <label class="field">
-              <span>{{ t("remotes.basePath") }}</span>
-              <input
-                v-model.trim="form.basePath"
-                class="input input--block"
-                placeholder="/"
-                spellcheck="false"
-              />
-              <small>{{ t("remotes.basePathHint") }}</small>
-            </label>
-          </div>
-
-          <h3>{{ t("remotes.authentication") }}</h3>
-          <div class="segmented" role="radiogroup">
+          <div
+            v-if="!form.id && status.drive"
+            class="segmented"
+            role="radiogroup"
+            :aria-label="t('remotes.drive.kind')"
+          >
             <button
-              v-for="opt in authOptions"
-              :key="opt.value"
+              v-for="k in kindOptions"
+              :key="k.value"
               type="button"
               role="radio"
-              :aria-checked="form.mode === opt.value"
-              :class="{ active: form.mode === opt.value }"
-              @click="form.mode = opt.value"
+              :aria-checked="form.kind === k.value"
+              :class="{ active: form.kind === k.value }"
+              @click="form.kind = k.value"
             >
-              <i class="material-icons">{{ opt.icon }}</i>
-              {{ opt.label }}
+              <i class="material-icons">{{ k.icon }}</i>
+              {{ k.label }}
             </button>
           </div>
 
-          <p v-if="form.id && form.mode === 'keep'" class="small">
-            {{ t("remotes.keepCredentialHint") }}
-          </p>
+          <!-- Google Drive -->
+          <template v-if="form.kind === 'gdrive'">
+            <div class="remotes-grid">
+              <label class="field field--wide">
+                <span>{{ t("remotes.name") }}</span>
+                <input
+                  v-model.trim="form.name"
+                  class="input input--block"
+                  required
+                  maxlength="64"
+                  placeholder="Team Drive"
+                />
+              </label>
+              <label class="field field--wide">
+                <span>{{ t("remotes.drive.root") }}</span>
+                <input
+                  v-model.trim="form.driveRoot"
+                  class="input input--block"
+                  required
+                  placeholder="https://drive.google.com/drive/folders/…"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  @blur="form.driveRoot = driveIdFromInput(form.driveRoot)"
+                />
+                <small>{{ t("remotes.drive.rootHint") }}</small>
+              </label>
+              <label class="field">
+                <span>{{ t("remotes.basePath") }}</span>
+                <input
+                  v-model.trim="form.basePath"
+                  class="input input--block"
+                  placeholder="/"
+                  spellcheck="false"
+                />
+                <small>{{ t("remotes.drive.basePathHint") }}</small>
+              </label>
+              <label class="field">
+                <span>{{ t("remotes.drive.subject") }}</span>
+                <input
+                  v-model.trim="form.subject"
+                  class="input input--block"
+                  type="email"
+                  placeholder="user@yourcompany.com"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+                <small>{{ t("remotes.drive.subjectHint") }}</small>
+              </label>
+            </div>
 
-          <template v-if="form.mode === 'profile'">
-            <label class="field">
-              <span>{{ t("remotes.keyProfile") }}</span>
-              <select
-                v-model.number="form.keyProfileId"
-                class="input input--block"
-              >
-                <option :value="0" disabled>
-                  {{ t("remotes.chooseKey") }}
-                </option>
-                <option v-for="k in keyProfiles" :key="k.id" :value="k.id">
-                  {{ k.name }} · {{ k.algorithm }} ·
-                  {{ k.fingerprint.slice(0, 19) }}…
-                </option>
-              </select>
-            </label>
-            <p class="small muted">
-              <template v-if="!keyProfiles.length">{{
-                t("remotes.noKeysYet")
-              }}</template>
-              <router-link to="/settings/ssh-keys" class="link">{{
-                t("remotes.manageKeys")
-              }}</router-link>
+            <h3>{{ t("remotes.drive.serviceAccount") }}</h3>
+            <p v-if="form.id" class="small">
+              {{ t("remotes.drive.keepKeyHint") }}
             </p>
+            <div class="sa-json-row">
+              <label class="button button--flat">
+                <i class="material-icons">upload_file</i>
+                {{ t("remotes.drive.chooseJson") }}
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  @change="loadKeyFile"
+                />
+              </label>
+              <span v-if="saInfo" class="badge ok">
+                <i class="material-icons">badge</i>{{ saInfo }}
+              </span>
+            </div>
+            <textarea
+              v-model="form.serviceAccount"
+              class="input sa-json"
+              spellcheck="false"
+              autocomplete="off"
+              :placeholder="t('remotes.drive.pasteJson')"
+            ></textarea>
+            <small class="muted">{{
+              t("remotes.drive.serviceAccountHint")
+            }}</small>
           </template>
 
-          <label v-if="form.mode === 'password'" class="field">
-            <span>{{ t("remotes.password") }}</span>
-            <input
-              v-model="form.password"
-              class="input input--block"
-              type="password"
-              autocomplete="new-password"
-            />
-            <small>{{ t("remotes.passwordHint") }}</small>
-          </label>
+          <template v-else>
+            <div class="remotes-grid">
+              <label class="field field--wide">
+                <span>{{ t("remotes.name") }}</span>
+                <input
+                  v-model.trim="form.name"
+                  class="input input--block"
+                  required
+                  maxlength="64"
+                  placeholder="Backup server"
+                />
+              </label>
+              <label class="field">
+                <span>{{ t("remotes.host") }}</span>
+                <input
+                  v-model.trim="form.host"
+                  class="input input--block"
+                  required
+                  placeholder="10.10.102.20"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="field field--narrow">
+                <span>{{ t("remotes.port") }}</span>
+                <input
+                  v-model.number="form.port"
+                  class="input input--block"
+                  type="number"
+                  min="1"
+                  max="65535"
+                />
+              </label>
+              <label class="field">
+                <span>{{ t("remotes.username") }}</span>
+                <input
+                  v-model.trim="form.username"
+                  class="input input--block"
+                  required
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="field">
+                <span>{{ t("remotes.basePath") }}</span>
+                <input
+                  v-model.trim="form.basePath"
+                  class="input input--block"
+                  placeholder="/"
+                  spellcheck="false"
+                />
+                <small>{{ t("remotes.basePathHint") }}</small>
+              </label>
+            </div>
+
+            <h3>{{ t("remotes.authentication") }}</h3>
+            <div class="segmented" role="radiogroup">
+              <button
+                v-for="opt in authOptions"
+                :key="opt.value"
+                type="button"
+                role="radio"
+                :aria-checked="form.mode === opt.value"
+                :class="{ active: form.mode === opt.value }"
+                @click="form.mode = opt.value"
+              >
+                <i class="material-icons">{{ opt.icon }}</i>
+                {{ opt.label }}
+              </button>
+            </div>
+
+            <p v-if="form.id && form.mode === 'keep'" class="small">
+              {{ t("remotes.keepCredentialHint") }}
+            </p>
+
+            <template v-if="form.mode === 'profile'">
+              <label class="field">
+                <span>{{ t("remotes.keyProfile") }}</span>
+                <select
+                  v-model.number="form.keyProfileId"
+                  class="input input--block"
+                >
+                  <option :value="0" disabled>
+                    {{ t("remotes.chooseKey") }}
+                  </option>
+                  <option v-for="k in keyProfiles" :key="k.id" :value="k.id">
+                    {{ k.name }} · {{ k.algorithm }} ·
+                    {{ k.fingerprint.slice(0, 19) }}…
+                  </option>
+                </select>
+              </label>
+              <p class="small muted">
+                <template v-if="!keyProfiles.length">{{
+                  t("remotes.noKeysYet")
+                }}</template>
+                <router-link to="/settings/ssh-keys" class="link">{{
+                  t("remotes.manageKeys")
+                }}</router-link>
+              </p>
+            </template>
+
+            <label v-if="form.mode === 'password'" class="field">
+              <span>{{ t("remotes.password") }}</span>
+              <input
+                v-model="form.password"
+                class="input input--block"
+                type="password"
+                autocomplete="new-password"
+              />
+              <small>{{ t("remotes.passwordHint") }}</small>
+            </label>
+          </template>
 
           <p v-if="formError" class="remotes-alert remotes-alert--error">
             <i class="material-icons">error</i><span>{{ formError }}</span>
@@ -188,16 +309,26 @@ FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
         <article v-for="tg in targets" :key="tg.id" class="card remote-card">
           <div class="remote-card__head">
             <div class="remote-card__icon" :class="healthClass(tg)">
-              <i class="material-icons">dns</i>
+              <i class="material-icons">{{ targetIcon(tg) }}</i>
             </div>
             <div class="remote-card__title">
               <h3>{{ tg.name }}</h3>
               <span class="remote-card__addr"
-                >{{ tg.username }}@{{ tg.host }}:{{ tg.port
+                >{{ targetAddress(tg)
                 }}<span class="muted"> · {{ tg.basePath }}</span></span
               >
             </div>
-            <div class="remote-card__badges">
+            <div v-if="tg.kind === 'gdrive'" class="remote-card__badges">
+              <span class="badge ok">
+                <i class="material-icons">badge</i>
+                {{ t("remotes.drive.serviceAccount") }}
+              </span>
+              <span v-if="tg.subject" class="badge">
+                <i class="material-icons">person</i>
+                {{ t("remotes.drive.impersonating") }}
+              </span>
+            </div>
+            <div v-else class="remote-card__badges">
               <span class="badge" :class="tg.pinned ? 'ok' : 'warn'">
                 <i class="material-icons">{{
                   tg.pinned ? "verified_user" : "gpp_maybe"
@@ -210,6 +341,26 @@ FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
                 }}</i>
                 {{ credentialLabel(tg) }}
               </span>
+            </div>
+          </div>
+
+          <!-- Drive: who to share the folder with -->
+          <div v-if="tg.kind === 'gdrive' && tg.clientEmail" class="pubkey">
+            <div class="pubkey__label">
+              {{ t("remotes.drive.shareWith") }}
+              <code>{{ tg.driveRoot }}</code>
+            </div>
+            <div class="pubkey__box">
+              <code>{{ tg.clientEmail }}</code>
+              <button
+                class="action"
+                type="button"
+                :title="t('buttons.copyToClipboard')"
+                :aria-label="t('buttons.copyToClipboard')"
+                @click="copy(tg.clientEmail!)"
+              >
+                <i class="material-icons">content_copy</i>
+              </button>
             </div>
           </div>
 
@@ -303,6 +454,7 @@ FB_REMOTES_SECRET_KEY_FILE=/run/secrets/fb_remotes_key</pre
 
           <div class="remote-card__actions">
             <button
+              v-if="tg.kind !== 'gdrive'"
               class="button button--flat"
               type="button"
               :disabled="!!pending[tg.id]"
@@ -463,7 +615,13 @@ import { errorMessage } from "@/api/remotes";
 import { useLayoutStore } from "@/stores/layout";
 import { useAuthStore } from "@/stores/auth";
 import { copy as clipboardCopy } from "@/utils/clipboard";
-import { formatBytes, useRemotesStatus } from "@/utils/remotes";
+import {
+  driveIdFromInput,
+  formatBytes,
+  targetAddress,
+  targetIcon,
+  useRemotesStatus,
+} from "@/utils/remotes";
 import DiagnosticSteps from "@/components/remotes/DiagnosticSteps.vue";
 
 const { t } = useI18n();
@@ -484,7 +642,11 @@ const formError = ref("");
 type AuthMode = "profile" | "password" | "keep";
 interface FormState {
   id?: number;
+  kind: RemoteKind;
   name: string;
+  driveRoot: string;
+  subject: string;
+  serviceAccount: string;
   host: string;
   port: number;
   username: string;
@@ -495,6 +657,45 @@ interface FormState {
   originalAuth?: RemoteAuthType;
 }
 const form = ref<FormState | null>(null);
+
+const kindOptions = computed(() => [
+  {
+    value: "sftp" as RemoteKind,
+    label: t("remotes.drive.kindSftp"),
+    icon: "dns",
+  },
+  {
+    value: "gdrive" as RemoteKind,
+    label: t("remotes.drive.kindDrive"),
+    icon: "add_to_drive",
+  },
+]);
+
+/** client_email of the pasted key, as a quick sanity check before saving. */
+const saInfo = computed(() => {
+  const raw = form.value?.serviceAccount.trim();
+  if (!raw) return "";
+  try {
+    const j = JSON.parse(raw);
+    return j.type === "service_account" && typeof j.client_email === "string"
+      ? j.client_email
+      : t("remotes.drive.notServiceAccount");
+  } catch {
+    return t("remotes.drive.notJson");
+  }
+});
+
+const loadKeyFile = async (ev: Event) => {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file || !form.value) return;
+  if (file.size > 16 * 1024) {
+    formError.value = t("remotes.drive.keyTooLarge");
+    return;
+  }
+  form.value.serviceAccount = await file.text();
+};
 const keyProfiles = ref<RemoteKeyProfile[]>([]);
 
 const authOptions = computed(() => {
@@ -600,7 +801,11 @@ const withPassword = (fn: (password: string) => Promise<void>) => {
 const openCreate = () => {
   formError.value = "";
   form.value = {
+    kind: "sftp",
     name: "",
+    driveRoot: "",
+    subject: "",
+    serviceAccount: "",
     host: "",
     port: 22,
     username: "",
@@ -615,7 +820,11 @@ const openEdit = (tg: RemoteTarget) => {
   formError.value = "";
   form.value = {
     id: tg.id,
+    kind: tg.kind ?? "sftp",
     name: tg.name,
+    driveRoot: tg.driveRoot ?? "",
+    subject: tg.subject ?? "",
+    serviceAccount: "",
     host: tg.host,
     port: tg.port,
     username: tg.username,
@@ -629,6 +838,21 @@ const openEdit = (tg: RemoteTarget) => {
 };
 
 const buildInput = (f: FormState): RemoteTargetInput => {
+  if (f.kind === "gdrive") {
+    const input: RemoteTargetInput = {
+      kind: "gdrive",
+      name: f.name,
+      host: "",
+      port: 0,
+      username: "",
+      authType: "serviceAccount",
+      basePath: f.basePath || "/",
+      driveRoot: driveIdFromInput(f.driveRoot),
+      subject: f.subject,
+    };
+    if (f.serviceAccount.trim()) input.serviceAccount = f.serviceAccount.trim();
+    return input;
+  }
   const input: RemoteTargetInput = {
     name: f.name,
     host: f.host,
@@ -651,11 +875,16 @@ const saveForm = () => {
   const f = form.value;
   if (!f) return;
   formError.value = "";
-  if (f.mode === "profile" && !f.keyProfileId) {
+  if (f.kind === "gdrive") {
+    if (!f.id && !f.serviceAccount.trim()) {
+      formError.value = t("remotes.drive.keyRequired");
+      return;
+    }
+  } else if (f.mode === "profile" && !f.keyProfileId) {
     formError.value = t("remotes.chooseKey");
     return;
   }
-  if (f.mode === "password" && !f.password) {
+  if (f.kind !== "gdrive" && f.mode === "password" && !f.password) {
     formError.value = t("remotes.passwordRequired");
     return;
   }

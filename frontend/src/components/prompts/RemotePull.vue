@@ -17,7 +17,7 @@
             :value="tg.id"
             :disabled="!tg.pinned"
           >
-            {{ tg.name }} — {{ tg.username }}@{{ tg.host
+            {{ tg.name }} — {{ targetAddress(tg, false)
             }}{{ tg.pinned ? "" : ` (${t("remotes.unverified")})` }}
           </option>
         </select>
@@ -77,6 +77,7 @@ import { errorMessage } from "@/api/remotes";
 import { useFileStore } from "@/stores/file";
 import { useLayoutStore } from "@/stores/layout";
 import RemoteBrowser from "@/components/remotes/RemoteBrowser.vue";
+import { targetAddress } from "@/utils/remotes";
 
 const { t } = useI18n();
 const fileStore = useFileStore();

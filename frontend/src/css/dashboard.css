@@ -260,7 +260,7 @@ body.rtl .card .card-action {
 .card#share select,
 .card#share input::-webkit-inner-spin-button,
 .card#share input::-webkit-outer-spin-button {
-  background: var(--surfacePrimary);
+  background-color: var(--surfacePrimary);
   color: var(--textSecondary);
 }
 
@@ -291,6 +291,10 @@ body.rtl .card .card-action {
   padding: 0.2em;
   margin-right: 0.5em;
   border: 1px solid var(--borderPrimary);
+}
+
+.card#share ul li select {
+  padding-right: 2.25rem;
 }
 
 .card#share .action.copy-clipboard::after {

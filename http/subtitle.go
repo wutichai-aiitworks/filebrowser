@@ -14,6 +14,24 @@ import (
 
 var srtLineBreakTag = regexp.MustCompile(`(?i)<br(?:\s+[^>]*)?\s*/?>`)
 
+// GHSA-448h-jr2h-3vhp: converting a subtitle parses the whole file in memory.
+// Real subtitle files are a few hundred KB, so cap the input and the number of
+// conversions running at once; together they bound the memory one client can
+// make the server hold.
+const maxSubtitleBytes = 5 << 20
+
+var subtitleSlots = make(chan struct{}, 4)
+
+// readSubtitle reads at most maxSubtitleBytes. The file can grow after the
+// size check, so the limit is enforced on the bytes actually read.
+func readSubtitle(r io.Reader) ([]byte, bool, error) {
+	content, err := io.ReadAll(io.LimitReader(r, maxSubtitleBytes+1))
+	if err != nil {
+		return nil, false, err
+	}
+	return content, len(content) <= maxSubtitleBytes, nil
+}
+
 var subtitleHandler = withUser(func(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
 	if !d.user.Perm.Download {
 		return http.StatusAccepted, nil
@@ -44,6 +62,15 @@ func subtitleFileHandler(w http.ResponseWriter, r *http.Request, file *files.Fil
 		return http.StatusBadRequest, nil
 	}
 
+	if target, err := file.Fs.Stat(file.Path); err != nil {
+		return errToStatus(err), err
+	} else if !target.Mode().IsRegular() {
+		return http.StatusUnsupportedMediaType, nil
+	}
+	if file.Size > maxSubtitleBytes {
+		return http.StatusRequestEntityTooLarge, nil
+	}
+
 	fd, err := file.Fs.Open(file.Path)
 	if err != nil {
 		return http.StatusInternalServerError, err
@@ -52,14 +79,27 @@ func subtitleFileHandler(w http.ResponseWriter, r *http.Request, file *files.Fil
 
 	// load subtitle for conversion to vtt
 	var sub *astisub.Subtitles
-	if strings.HasSuffix(file.Name, ".srt") {
-		content, readErr := io.ReadAll(fd)
+	isSRT := strings.HasSuffix(file.Name, ".srt")
+	if isSRT || strings.HasSuffix(file.Name, ".ass") || strings.HasSuffix(file.Name, ".ssa") {
+		select {
+		case subtitleSlots <- struct{}{}:
+			defer func() { <-subtitleSlots }()
+		case <-r.Context().Done():
+			return http.StatusServiceUnavailable, nil
+		}
+
+		content, ok, readErr := readSubtitle(fd)
 		if readErr != nil {
 			return http.StatusInternalServerError, readErr
 		}
-		sub, err = astisub.ReadFromSRT(bytes.NewReader(normalizeSRTLineBreaks(content)))
-	} else if strings.HasSuffix(file.Name, ".ass") || strings.HasSuffix(file.Name, ".ssa") {
-		sub, err = astisub.ReadFromSSA(fd)
+		if !ok {
+			return http.StatusRequestEntityTooLarge, nil
+		}
+		if isSRT {
+			sub, err = astisub.ReadFromSRT(bytes.NewReader(normalizeSRTLineBreaks(content)))
+		} else {
+			sub, err = astisub.ReadFromSSA(bytes.NewReader(content))
+		}
 	}
 	if err != nil {
 		return http.StatusInternalServerError, err

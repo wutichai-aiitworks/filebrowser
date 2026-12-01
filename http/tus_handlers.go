@@ -202,6 +202,14 @@ func tusPatchUpload(w http.ResponseWriter, r *http.Request, d *data, cache Uploa
 		return http.StatusBadRequest, fmt.Errorf("invalid upload offset")
 	}
 
+	// One chunk at a time per upload, held from the size check below through
+	// the write (GHSA-4r8p-gqj2-mwgm).
+	unlock, ok := uploadLocks.tryLock(d.user.FullPath(r.URL.Path))
+	if !ok {
+		return http.StatusConflict, fmt.Errorf("another chunk of %s is being written", r.URL.Path)
+	}
+	defer unlock()
+
 	file, err := files.NewFileInfo(&files.FileOptions{
 		Fs:         d.user.Fs,
 		Path:       r.URL.Path,

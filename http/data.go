@@ -4,12 +4,15 @@ import (
 	"log"
 	"net/http"
 	gopath "path"
+	"path/filepath"
 	"strconv"
 
 	"github.com/tomasen/realip"
 
+	"github.com/filebrowser/filebrowser/v2/files"
 	"github.com/filebrowser/filebrowser/v2/rules"
 	"github.com/filebrowser/filebrowser/v2/runner"
+	"github.com/filebrowser/filebrowser/v2/scm"
 	"github.com/filebrowser/filebrowser/v2/settings"
 	"github.com/filebrowser/filebrowser/v2/storage"
 	"github.com/filebrowser/filebrowser/v2/users"
@@ -48,6 +51,13 @@ func (d *data) Check(path string) bool {
 func (d *data) CheckRules(path string) bool {
 	path = d.rulePath(path)
 
+	// The .git folder of a registered source-control repository is never
+	// reachable through the file API — not even for admins — so hooks and
+	// config cannot be planted or read (see scm/protect.go).
+	if scm.IsProtected(filepath.Join(d.server.Root, filepath.Join("/", d.user.Scope), filepath.FromSlash(path))) {
+		return false
+	}
+
 	allow := true
 	for _, rule := range d.settings.Rules {
 		if rule.Matches(path, d.server.CaseInsensitiveFs) {
@@ -62,6 +72,14 @@ func (d *data) CheckRules(path string) bool {
 	}
 
 	return allow
+}
+
+// bindRules makes the user's filesystem enforce the rules on the path each
+// operation really reaches after symbolic links resolve, not only on the path
+// the request named (GHSA-7w29-q235-57m9). Call it whenever d.user.Fs is
+// (re)built, after checkerPrefix is final.
+func (d *data) bindRules() {
+	d.user.Fs = files.WithAuthorizer(d.user.Fs, d.CheckRules)
 }
 
 // rulePath canonicalizes path into the form the rules are written in.

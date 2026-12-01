@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"strings"
 	"time"
@@ -51,7 +52,10 @@ func (d *Diagnosis) add(name string, st StepStatus, ms int64, format string, a .
 }
 
 func (d *Diagnosis) skipRest(after string, reason string) {
-	order := []string{StepResolve, StepTCP, StepHandshake, StepAuth, StepSFTP, StepBasePath}
+	d.skipAfter([]string{StepResolve, StepTCP, StepHandshake, StepAuth, StepSFTP, StepBasePath}, after, reason)
+}
+
+func (d *Diagnosis) skipAfter(order []string, after string, reason string) {
 	past := false
 	for _, n := range order {
 		if past {
@@ -78,6 +82,10 @@ func (c *Config) Diagnose(ctx context.Context, t *Target, kp *KeyProfile) *Diagn
 	}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout+15*time.Second)
 	defer cancel()
+	if t.IsDrive() {
+		c.diagnoseDrive(ctx, t, d)
+		return d
+	}
 
 	// 1. Allowlist + DNS.
 	start := time.Now()
@@ -225,4 +233,103 @@ func (m *Monitor) Record(h Health) {
 	m.mu.Lock()
 	m.results[h.TargetID] = h
 	m.mu.Unlock()
+}
+
+// Drive step names.
+const (
+	StepCredential = "credential"
+	StepToken      = "token"
+	StepRoot       = "root"
+	StepWrite      = "write"
+)
+
+var driveSteps = []string{StepCredential, StepToken, StepRoot, StepBasePath, StepWrite}
+
+// diagnoseDrive checks a Drive target: key → OAuth token → root folder →
+// base path → write access.
+func (c *Config) diagnoseDrive(ctx context.Context, t *Target, d *Diagnosis) {
+	fail := func(step string, state HealthState, err error, detail string) {
+		d.add(step, StepFail, 0, "%s", detail)
+		d.skipAfter(driveSteps, step, "not run: previous step failed")
+		d.Health.State, d.Health.Error = state, err.Error()
+	}
+	if !c.Drive {
+		fail(StepCredential, HealthBlocked, ErrDriveDisabled, ErrDriveDisabled.Error())
+		return
+	}
+	tree, err := c.newDriveTree(ctx, t)
+	if err != nil {
+		fail(StepCredential, HealthAuth, err, err.Error())
+		return
+	}
+	who := tree.email
+	if t.Subject != "" {
+		who += " acting as " + t.Subject
+	}
+	d.add(StepCredential, StepOK, 0, "service account %s", tree.email)
+
+	start := time.Now()
+	if err := tree.token(); err != nil {
+		hint := err.Error()
+		if t.Subject != "" {
+			hint += " — is domain-wide delegation granted for the Drive scope?"
+		}
+		d.Steps = append(d.Steps, DiagStep{Name: StepToken, Status: StepFail, Ms: time.Since(start).Milliseconds(), Detail: hint})
+		d.skipAfter(driveSteps, StepToken, "not run: previous step failed")
+		d.Health.State, d.Health.Error = classify(err), err.Error()
+		return
+	}
+	d.add(StepToken, StepOK, time.Since(start).Milliseconds(), "Google issued an access token for %s", who)
+
+	start = time.Now()
+	err = tree.loadRoot()
+	ms := time.Since(start).Milliseconds()
+	d.Health.LatencyMs = ms
+	if err != nil {
+		hint := err.Error()
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+			hint += " — share the folder (or add the shared drive member) " + tree.email
+		}
+		d.Steps = append(d.Steps, DiagStep{Name: StepRoot, Status: StepFail, Ms: ms, Detail: hint})
+		d.skipAfter(driveSteps, StepRoot, "not run: previous step failed")
+		d.Health.State, d.Health.Error = HealthDown, err.Error()
+		if errors.Is(err, fs.ErrPermission) {
+			d.Health.State = HealthAuth
+		}
+		return
+	}
+	kind := "folder"
+	if tree.sharedDrv {
+		kind = "shared drive"
+	}
+	d.add(StepRoot, StepOK, ms, "%s %q", kind, tree.root.Name)
+
+	start = time.Now()
+	fi, err := tree.Stat(t.BasePath)
+	ms = time.Since(start).Milliseconds()
+	switch {
+	case err != nil:
+		d.add(StepBasePath, StepWarn, ms, "%s: %s", t.BasePath, err.Error())
+	case !fi.IsDir():
+		d.add(StepBasePath, StepWarn, ms, "%s exists but is not a folder", t.BasePath)
+	default:
+		d.add(StepBasePath, StepOK, ms, "%s is a folder", t.BasePath)
+		d.Health.BasePathExists = true
+	}
+
+	switch {
+	case !tree.canWrite:
+		d.add(StepWrite, StepWarn, 0, "read-only: %s cannot add files here (give it Content manager / Editor)", who)
+	case !tree.sharedDrv && t.Subject == "":
+		// Service accounts have no storage quota of their own, so uploads
+		// into a My Drive folder fail even with Editor access.
+		d.add(StepWrite, StepWarn, 0, "uploads will likely fail: service accounts cannot own files outside a shared drive — use a shared drive or set an impersonated user")
+	default:
+		d.add(StepWrite, StepOK, 0, "can add files")
+	}
+
+	d.Health.State = HealthOK
+	if time.Duration(d.Health.LatencyMs)*time.Millisecond > slowThreshold {
+		d.Health.State = HealthSlow
+	}
 }

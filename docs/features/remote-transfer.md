@@ -150,4 +150,4 @@ non-destructive one-way mirror.
 | 1 | Target CRUD, key generation, scan/pin/test, browse, push/pull jobs, admin UI |
 | 2 | ✅ SSH key profiles, health monitor, connectivity graph. Still open: persisted job history, SSE push |
 | 3 | Scheduled / on-upload rules, "newer" mirror rules, include/exclude filters, resume, bandwidth cap |
-| 4 | S3 / MinIO targets behind the same Target abstraction |
+| 4 | ✅ Backend-neutral `remote.Tree` + Google Drive targets (docs/features/google-drive.md). Next: S3 / MinIO as another `Tree` |

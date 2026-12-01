@@ -42,18 +42,22 @@ RUN --mount=type=cache,target=/go/pkg/mod \
         -X github.com/filebrowser/filebrowser/v2/version.CommitSHA=${COMMIT_SHA}" \
       -o /out/filebrowser .
 
-## 3. Runtime dependencies (identical to upstream Dockerfile)
+## 3. Runtime dependencies (JSON.sh for the healthcheck, pinned commit)
 FROM alpine:3.23 AS fetcher
-RUN apk update && \
-    apk --no-cache add ca-certificates mailcap tini-static && \
-    wget -O /JSON.sh https://raw.githubusercontent.com/dominictarr/JSON.sh/0d5e5c77365f63809bf6e77ef44a1f34b0e05840/JSON.sh
+RUN wget -O /JSON.sh https://raw.githubusercontent.com/dominictarr/JSON.sh/0d5e5c77365f63809bf6e77ef44a1f34b0e05840/JSON.sh
 
-## 4. Runtime (identical to upstream Dockerfile, binary from stage 2)
-FROM busybox:1.37.0-musl
+## 4. Runtime. Alpine instead of upstream's busybox so the git CLI used by
+##    Source Control (docs/features/source-control.md) is available. No SSH
+##    client is installed: git remotes are HTTPS-only by design.
+FROM alpine:3.23
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="filebrowser" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.description="Maintained fork of filebrowser/filebrowser (upstream archived 2026-09-01)"
+      org.opencontainers.image.description="Maintained fork of filebrowser/filebrowser"
+
+RUN apk --no-cache add ca-certificates mailcap tini-static git && \
+    rm -rf /usr/libexec/git-core/git-http-backend /usr/libexec/git-core/git-daemon \
+           /usr/libexec/git-core/git-shell /usr/bin/git-shell 2>/dev/null || true
 
 ENV UID=1000
 ENV GID=1000
@@ -63,16 +67,12 @@ RUN addgroup -g $GID user && \
 COPY --chown=user:user --from=backend /out/filebrowser /bin/filebrowser
 COPY --chown=user:user docker/common/ /
 COPY --chown=user:user docker/alpine/ /
-COPY --chown=user:user --from=fetcher /sbin/tini-static /bin/tini
+RUN cp /sbin/tini-static /bin/tini
 COPY --from=fetcher /JSON.sh /JSON.sh
-COPY --from=fetcher /etc/ca-certificates.conf /etc/ca-certificates.conf
-COPY --from=fetcher /etc/ca-certificates /etc/ca-certificates
-COPY --from=fetcher /etc/mime.types /etc/mime.types
-COPY --from=fetcher /etc/ssl /etc/ssl
 
 RUN mkdir -p /config /database /srv && \
     chown -R user:user /config /database /srv && \
-    chmod +x /healthcheck.sh /init.sh
+    chmod +x /healthcheck.sh /init.sh /JSON.sh
 
 HEALTHCHECK --start-period=2s --interval=5s --timeout=3s CMD /healthcheck.sh
 

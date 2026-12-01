@@ -113,6 +113,12 @@ func getFiles(d *data, path, commonPath string) ([]archives.FileInfo, error) {
 		return nil, err
 	}
 
+	// Never put a FIFO, socket or device in an archive: opening one blocks,
+	// and the download would hang forever (GHSA-8q5j-8wcr-8v2v).
+	if !files.IsServable(info.Mode()) {
+		return nil, nil
+	}
+
 	var archiveFiles []archives.FileInfo
 
 	if path != commonPath {
@@ -217,6 +223,16 @@ func rawDirHandler(w http.ResponseWriter, r *http.Request, d *data, file *files.
 }
 
 func rawFileHandler(w http.ResponseWriter, r *http.Request, file *files.FileInfo) (int, error) {
+	// Checked before Open, which itself blocks on a FIFO. Covers both the
+	// authenticated download and public share downloads (GHSA-8q5j-8wcr-8v2v).
+	// file.Mode comes from Lstat, so stat the target: a symlink to a FIFO
+	// must be caught too, and a symlink to a regular file must still work.
+	if target, err := file.Fs.Stat(file.Path); err != nil {
+		return errToStatus(err), err
+	} else if !files.IsServable(target.Mode()) {
+		return http.StatusUnsupportedMediaType, nil
+	}
+
 	fd, err := file.Fs.Open(file.Path)
 	if err != nil {
 		return http.StatusInternalServerError, err
@@ -227,6 +243,8 @@ func rawFileHandler(w http.ResponseWriter, r *http.Request, file *files.FileInfo
 	w.Header().Add("Content-Security-Policy", `script-src 'none';`)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private")
+	// Same validator PUT /api/resources checks in If-Match (see sheets.go).
+	w.Header().Set("ETag", fileETag(file.ModTime, file.Size))
 	http.ServeContent(w, r, file.Name, file.ModTime, fd)
 	return 0, nil
 }

@@ -19,6 +19,7 @@
 @import "./context-menu.css";
 @import "./theme.css";
 @import "./remotes.css";
+@import "./scm.css";
 
 /* For testing only
  :focus {

@@ -171,7 +171,7 @@ func TestPushAndPullRoundTrip(t *testing.T) {
 	dir, _ := JailPath(h.target.BasePath, "/inbox")
 
 	rec := &recorder{}
-	if err := Push(ctx, sess.SFTP, h.target.BasePath, h.local, []string{"/Projects", "/private"}, dir, ConflictSkip, rec); err != nil {
+	if err := Push(ctx, sess.Tree(), h.target.BasePath, h.local, []string{"/Projects", "/private"}, dir, ConflictSkip, rec); err != nil {
 		t.Fatal(err)
 	}
 	if rec.done.Load() != 2 || rec.failed.Load() != 0 {
@@ -207,7 +207,7 @@ func TestPushAndPullRoundTrip(t *testing.T) {
 
 	// Re-push with skip: nothing transferred.
 	rec2 := &recorder{}
-	_ = Push(ctx, sess.SFTP, h.target.BasePath, h.local, []string{"/Projects"}, dir, ConflictSkip, rec2)
+	_ = Push(ctx, sess.Tree(), h.target.BasePath, h.local, []string{"/Projects"}, dir, ConflictSkip, rec2)
 	if rec2.done.Load() != 0 || rec2.skipped.Load() != 3 {
 		t.Fatalf("second push done=%d skipped=%d %v", rec2.done.Load(), rec2.skipped.Load(), rec2.issues)
 	}
@@ -218,7 +218,7 @@ func TestPushAndPullRoundTrip(t *testing.T) {
 	}
 	src, _ := JailPath(h.target.BasePath, "/inbox/Projects")
 	rec3 := &recorder{}
-	if err := Pull(ctx, sess.SFTP, h.target.BasePath, h.local, []string{src}, "/restore", ConflictSkip, rec3); err != nil {
+	if err := Pull(ctx, sess.Tree(), h.target.BasePath, h.local, []string{src}, "/restore", ConflictSkip, rec3); err != nil {
 		t.Fatal(err)
 	}
 	if rec3.done.Load() != 2 || rec3.failed.Load() != 0 {
@@ -234,12 +234,12 @@ func TestPushAndPullRoundTrip(t *testing.T) {
 
 	// Pull into a rule-denied folder is refused up front.
 	_ = os.MkdirAll(filepath.Join(h.root, "private"), 0o755)
-	if err := Pull(ctx, sess.SFTP, h.target.BasePath, h.local, []string{src}, "/private", ConflictSkip, &recorder{}); !errors.Is(err, ErrInvalid) {
+	if err := Pull(ctx, sess.Tree(), h.target.BasePath, h.local, []string{src}, "/private", ConflictSkip, &recorder{}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("pull into denied dir: %v", err)
 	}
 	// Remote paths outside the jail are refused.
 	recEsc := &recorder{}
-	_ = Pull(ctx, sess.SFTP, h.target.BasePath, h.local, []string{"/etc"}, "/restore", ConflictSkip, recEsc)
+	_ = Pull(ctx, sess.Tree(), h.target.BasePath, h.local, []string{"/etc"}, "/restore", ConflictSkip, recEsc)
 	if recEsc.failed.Load() != 1 || recEsc.done.Load() != 0 {
 		t.Fatalf("escape pull: %v", recEsc.issues)
 	}

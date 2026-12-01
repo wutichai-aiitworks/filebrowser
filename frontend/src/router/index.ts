@@ -13,6 +13,10 @@ import Shares from "@/views/settings/Shares.vue";
 import Remotes from "@/views/settings/Remotes.vue";
 import SshKeys from "@/views/settings/SshKeys.vue";
 import Connectivity from "@/views/settings/Connectivity.vue";
+import RemoteExplorer from "@/views/remote/RemoteExplorer.vue";
+import Repositories from "@/views/settings/Repositories.vue";
+import Agents from "@/views/settings/Agents.vue";
+import SourceControl from "@/views/scm/SourceControl.vue";
 import Errors from "@/views/Errors.vue";
 import { useAuthStore } from "@/stores/auth";
 import { baseURL, name } from "@/utils/constants";
@@ -32,6 +36,10 @@ const titles = {
   Remotes: "remotes.title",
   SshKeys: "sshKeys.title",
   Connectivity: "connectivity.title",
+  RemoteExplorer: "remotes.title",
+  Repositories: "scm.repositories",
+  Agents: "agents.title",
+  SourceControl: "scm.title",
   User: "settings.user",
   Forbidden: "errors.forbidden",
   NotFound: "errors.notFound",
@@ -66,6 +74,36 @@ const routes = [
         path: ":path*",
         name: "Files",
         component: Files,
+      },
+    ],
+  },
+  {
+    path: "/remote",
+    component: Layout,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+    children: [
+      {
+        path: ":id(\\d+)/:path*",
+        name: "RemoteExplorer",
+        component: RemoteExplorer,
+      },
+    ],
+  },
+  {
+    path: "/scm",
+    component: Layout,
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
+    },
+    children: [
+      {
+        path: ":id(\\d+)",
+        name: "SourceControl",
+        component: SourceControl,
       },
     ],
   },
@@ -122,6 +160,22 @@ const routes = [
             path: "ssh-keys",
             name: "SshKeys",
             component: SshKeys,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "repositories",
+            name: "Repositories",
+            component: Repositories,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "agents",
+            name: "Agents",
+            component: Agents,
             meta: {
               requiresAdmin: true,
             },

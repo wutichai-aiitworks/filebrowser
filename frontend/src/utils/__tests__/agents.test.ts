@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import {
+  STALE_AFTER_MS,
+  agentHealth,
+  compactDuration,
+  countdown,
+  enrollCommand,
+  groupAgents,
+  normalizePin,
+  validAgentName,
+  validExpectedHost,
+} from "../agents";
+
+const PIN = "sha256:" + "A".repeat(40) + "b+/";
+
+const rec = (over: Partial<AgentRecord>): AgentRecord => ({
+  agentId: "a",
+  name: "a",
+  state: "active",
+  expectedHost: "",
+  reportedHost: "",
+  enrolledFrom: "",
+  createdUnixMs: 0,
+  approvedUnixMs: 0,
+  revokedUnixMs: 0,
+  connected: false,
+  ...over,
+});
+
+const session = (last: number): AgentSession => ({
+  agentId: "a",
+  pin: PIN,
+  remoteAddr: "10.8.0.7:4000",
+  agentVersion: "0.1.0",
+  os: "linux",
+  arch: "x86_64",
+  hostname: "web-1",
+  connectedUnixMs: 1000,
+  lastHeartbeatUnixMs: last,
+});
+
+describe("agentHealth", () => {
+  const now = 1_000_000;
+  it("is idle for pending and revoked agents", () => {
+    expect(agentHealth(rec({ state: "pending" }), now)).toBe("idle");
+    expect(agentHealth(rec({ state: "revoked" }), now)).toBe("idle");
+  });
+  it("is danger for an active agent with no session", () => {
+    expect(agentHealth(rec({}), now)).toBe("danger");
+    expect(agentHealth(rec({ connected: true }), now)).toBe("danger");
+  });
+  it("tracks heartbeat freshness", () => {
+    expect(
+      agentHealth(rec({ connected: true, session: session(now - 1000) }), now)
+    ).toBe("ok");
+    expect(
+      agentHealth(
+        rec({ connected: true, session: session(now - STALE_AFTER_MS - 1) }),
+        now
+      )
+    ).toBe("warn");
+  });
+  it("falls back to the connect time before the first heartbeat", () => {
+    const s = { ...session(0), connectedUnixMs: now - 500 };
+    expect(agentHealth(rec({ connected: true, session: s }), now)).toBe("ok");
+  });
+});
+
+describe("normalizePin", () => {
+  it("accepts a bare pin and a pasted terminal line", () => {
+    expect(normalizePin(PIN)).toBe(PIN);
+    expect(normalizePin(`  fingerprint: ${PIN}\n`)).toBe(PIN);
+    expect(normalizePin(`Fingerprint:${PIN}`)).toBe(PIN);
+  });
+  it("rejects anything else", () => {
+    for (const bad of [
+      "",
+      "sha256:short",
+      PIN + "=",
+      PIN.slice(7),
+      `md5:${PIN.slice(7)}`,
+      `agent id: ${PIN}`,
+    ])
+      expect(normalizePin(bad)).toBe("");
+  });
+});
+
+describe("formatting", () => {
+  it("compacts durations", () => {
+    expect(compactDuration(-5)).toBe("0s");
+    expect(compactDuration(12_400)).toBe("12s");
+    expect(compactDuration(5 * 60_000)).toBe("5m");
+    expect(compactDuration(3 * 3_600_000)).toBe("3h");
+    expect(compactDuration(3 * 86_400_000)).toBe("3d");
+  });
+  it("counts down to expiry", () => {
+    expect(countdown(10_000 + 125_000, 10_000)).toBe("2:05");
+    expect(countdown(10_500, 10_000)).toBe("0:01");
+    expect(countdown(10_000, 10_000)).toBe("");
+    expect(countdown(0, 10_000)).toBe("");
+  });
+  it("builds a single-argument enroll command", () => {
+    expect(enrollCommand("fbe1.a.b.c@10.8.0.1:8443")).toBe(
+      "sudo filebrowser-agent enroll 'fbe1.a.b.c@10.8.0.1:8443'"
+    );
+    expect(enrollCommand("x'y")).toBe(
+      `sudo filebrowser-agent enroll 'x'\\''y'`
+    );
+  });
+});
+
+describe("groupAgents and validation", () => {
+  it("groups by state and sorts by name", () => {
+    const g = groupAgents([
+      rec({ name: "b" }),
+      rec({ name: "a" }),
+      rec({ name: "p", state: "pending" }),
+      rec({ name: "r", state: "revoked" }),
+      rec({ name: "u", state: "unknown" }),
+    ]);
+    expect(g.active.map((a) => a.name)).toEqual(["a", "b"]);
+    expect(g.pending.map((a) => a.name)).toEqual(["p"]);
+    expect(g.revoked.map((a) => a.name)).toEqual(["r"]);
+  });
+  it("mirrors fbhub's name and host rules", () => {
+    expect(validAgentName("web-1.prod_a")).toBe(true);
+    expect(validAgentName("")).toBe(false);
+    expect(validAgentName("a b")).toBe(false);
+    expect(validAgentName("a".repeat(65))).toBe(false);
+    expect(validExpectedHost("")).toBe(true);
+    expect(validExpectedHost("web-1.example")).toBe(true);
+    expect(validExpectedHost("web/1")).toBe(false);
+  });
+});

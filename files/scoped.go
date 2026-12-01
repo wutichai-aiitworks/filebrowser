@@ -18,6 +18,17 @@ import (
 // dereference a symlink at the OS layer (open, stat, lstat, chmod, …).
 type ScopedFs struct {
 	base *afero.BasePathFs
+
+	// external allows a symlink to resolve outside the base. It is set only
+	// when the admin opted into FollowExternalSymlinks, and exists so that
+	// such a filesystem can still carry an authorizer.
+	external bool
+
+	// authorize, when set, is asked about the *resolved* scope-relative path
+	// of every operation. Rules are written against virtual paths, so without
+	// it a symlink at an allowed path would alias a denied one
+	// (GHSA-7w29-q235-57m9).
+	authorize func(virtualPath string) bool
 }
 
 var (
@@ -41,6 +52,11 @@ func NewScopedFs(source afero.Fs, path string) *ScopedFs {
 // returns a bare BasePathFs, so symlinks whose target resolves outside the scope
 // are followed; otherwise it returns a ScopedFs that refuses to follow them.
 func NewFs(source afero.Fs, path string, followExternal bool) afero.Fs {
+	// Rebasing starts from the raw filesystem: an authorizer bound to the old
+	// root speaks in paths relative to that root, so it must not survive.
+	if s, ok := source.(*ScopedFs); ok {
+		source = s.base
+	}
 	if followExternal {
 		return afero.NewBasePathFs(source, path)
 	}
@@ -58,6 +74,24 @@ func BasePath(fs afero.Fs) *afero.BasePathFs {
 		return f
 	}
 	return nil
+}
+
+// WithAuthorizer returns fs wrapped so that every operation is also checked
+// against fn, using the path the operation really reaches once symbolic links
+// are resolved. fn receives a "/"-separated path relative to the root of fs.
+// A bare *afero.BasePathFs (FollowExternalSymlinks) is wrapped too: links
+// leaving the scope keep being followed, but links inside it are authorized.
+// fs is not modified; any other kind of filesystem is returned unchanged.
+func WithAuthorizer(fs afero.Fs, fn func(virtualPath string) bool) afero.Fs {
+	switch f := fs.(type) {
+	case *ScopedFs:
+		c := *f
+		c.authorize = fn
+		return &c
+	case *afero.BasePathFs:
+		return &ScopedFs{base: f, external: true, authorize: fn}
+	}
+	return fs
 }
 
 // BasePathFs returns the underlying *afero.BasePathFs.
@@ -153,7 +187,17 @@ func (s *ScopedFs) within(p string) (bool, error) {
 		prefix += string(filepath.Separator)
 	}
 
-	return resolved == root || strings.HasPrefix(resolved, prefix), nil
+	if resolved != root && !strings.HasPrefix(resolved, prefix) {
+		return s.external, nil
+	}
+	if s.authorize == nil {
+		return true, nil
+	}
+	virtual := "/" + filepath.ToSlash(strings.TrimPrefix(resolved, prefix))
+	if resolved == root {
+		virtual = "/"
+	}
+	return s.authorize(virtual), nil
 }
 
 func (s *ScopedFs) Create(name string) (afero.File, error) {

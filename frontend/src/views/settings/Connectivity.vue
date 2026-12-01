@@ -126,7 +126,9 @@
           >
             <circle r="24" class="halo" />
             <circle r="20" class="core" />
-            <text class="icon icon--sm" y="1" text-anchor="middle">dns</text>
+            <text class="icon icon--sm" y="1" text-anchor="middle">
+              {{ targetIcon(n.t) }}
+            </text>
             <text
               class="label"
               :y="n.labelBelow ? 42 : -32"
@@ -178,7 +180,7 @@
                 <td>
                   <strong>{{ n.t.name }}</strong>
                   <div class="small muted mono">
-                    {{ n.t.username }}@{{ n.t.host }}:{{ n.t.port }}
+                    {{ targetAddress(n.t) }}
                   </div>
                 </td>
                 <td>
@@ -251,7 +253,7 @@ import { useI18n } from "vue-i18n";
 import { remotes as api } from "@/api";
 import { errorMessage } from "@/api/remotes";
 import { name } from "@/utils/constants";
-import { useRemotesStatus } from "@/utils/remotes";
+import { targetAddress, targetIcon, useRemotesStatus } from "@/utils/remotes";
 import DiagnosticSteps from "@/components/remotes/DiagnosticSteps.vue";
 
 const { t } = useI18n();

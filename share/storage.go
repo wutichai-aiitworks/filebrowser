@@ -36,16 +36,20 @@ func (s *Storage) All() ([]*Link, error) {
 		return nil, err
 	}
 
-	for i, link := range links {
+	// Filter into a new slice: deleting from links while ranging over it
+	// skipped the element after each expired one.
+	live := links[:0:0]
+	for _, link := range links {
 		if link.Expire != 0 && link.Expire <= time.Now().Unix() {
 			if err := s.Delete(link.Hash); err != nil {
 				return nil, err
 			}
-			links = append(links[:i], links[i+1:]...)
+			continue
 		}
+		live = append(live, link)
 	}
 
-	return links, nil
+	return live, nil
 }
 
 // FindByUserID wraps a StorageBackend.FindByUserID.

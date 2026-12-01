@@ -265,5 +265,16 @@ var userPutHandler = withSelfOrAdmin(func(w http.ResponseWriter, r *http.Request
 		return http.StatusInternalServerError, err
 	}
 
+	// Changing a password signs out every session of that user, including
+	// this one when users change their own. Hand the caller a fresh token so
+	// they stay signed in here while every other session ends.
+	if req.Data.ID == d.user.ID && req.Data.SessionEpoch != d.user.SessionEpoch {
+		signed, err := issueToken(d, req.Data, tokenExpirationFrom(d))
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+		w.Header().Set("X-Auth-Token", signed)
+	}
+
 	return http.StatusOK, nil
 })

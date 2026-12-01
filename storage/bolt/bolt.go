@@ -5,6 +5,7 @@ import (
 
 	"github.com/filebrowser/filebrowser/v2/auth"
 	"github.com/filebrowser/filebrowser/v2/remote"
+	"github.com/filebrowser/filebrowser/v2/scm"
 	"github.com/filebrowser/filebrowser/v2/settings"
 	"github.com/filebrowser/filebrowser/v2/share"
 	"github.com/filebrowser/filebrowser/v2/storage"
@@ -32,5 +33,7 @@ func NewStorage(db *storm.DB) (*storage.Storage, error) {
 		Settings: settingsStore,
 		Remotes:  remoteStore,
 		Keys:     keyStore,
+		Repos:    scm.NewRepos(scmRepoBackend{db: db}),
+		Tokens:   scm.NewTokens(scmTokenBackend{db: db}),
 	}, nil
 }

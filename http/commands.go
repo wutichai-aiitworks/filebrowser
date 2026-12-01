@@ -17,6 +17,11 @@ import (
 
 const (
 	WSWriteDeadline = 10 * time.Second
+
+	// GHSA-39cx-23x9-5c8p: a command line is short. Cap what the socket will
+	// buffer, and how long it waits for the first command.
+	wsMaxCommandBytes = 64 << 10
+	wsCommandTimeout  = 30 * time.Second
 )
 
 var upgrader = websocket.Upgrader{
@@ -39,11 +44,20 @@ func wsErr(ws *websocket.Conn, r *http.Request, status int, err error) {
 }
 
 var commandsHandler = withUser(func(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	// Authorize before the upgrade, so an unprivileged client never gets a
+	// socket to stream data into.
+	if !d.server.EnableExec || !d.user.Perm.Execute {
+		return http.StatusForbidden, nil
+	}
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
 	defer conn.Close()
+
+	conn.SetReadLimit(wsMaxCommandBytes)
+	_ = conn.SetReadDeadline(time.Now().Add(wsCommandTimeout))
 
 	var raw string
 
@@ -58,15 +72,6 @@ var commandsHandler = withUser(func(w http.ResponseWriter, r *http.Request, d *d
 		if raw != "" {
 			break
 		}
-	}
-
-	// Fail fast
-	if !d.server.EnableExec || !d.user.Perm.Execute {
-		if err := conn.WriteMessage(websocket.TextMessage, cmdNotAllowed); err != nil {
-			wsErr(conn, r, http.StatusInternalServerError, err)
-		}
-
-		return 0, nil
 	}
 
 	command, name, err := runner.ParseCommand(d.settings, raw)

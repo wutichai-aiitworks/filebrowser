@@ -20,6 +20,7 @@ import (
 	"github.com/filebrowser/filebrowser/v2/remote"
 	"github.com/filebrowser/filebrowser/v2/remote/remotetest"
 	"github.com/filebrowser/filebrowser/v2/settings"
+	"github.com/filebrowser/filebrowser/v2/storage"
 	"github.com/filebrowser/filebrowser/v2/storage/bolt"
 	"github.com/filebrowser/filebrowser/v2/users"
 )
@@ -32,6 +33,7 @@ type remotesFixture struct {
 	root   string
 	admin  string // token
 	user   string // non-admin token
+	st     *storage.Storage
 }
 
 func newRemotesFixture(t *testing.T, cfg *remote.Config) *remotesFixture {
@@ -75,6 +77,7 @@ func newRemotesFixture(t *testing.T, cfg *remote.Config) *remotesFixture {
 		t: t, router: r, root: root,
 		admin: signToken(t, adminPerm, key),
 		user:  signTokenFor(t, 2, "bob", userPerm, key),
+		st:    st,
 	}
 }
 
@@ -411,5 +414,88 @@ func TestRemoteDiagnoseRecordsHealth(t *testing.T) {
 	_, h, _ := f.do(f.admin, "GET", "/api/remotes/health", "")
 	if st := h["items"].([]any)[0].(map[string]any)["state"]; st != "ok" {
 		t.Fatalf("health after diagnose: %v", st)
+	}
+}
+
+func TestRemoteFileManagerAPI(t *testing.T) {
+	f := newRemotesFixture(t, enabledConfig(t))
+	srv := remotetest.Start(t)
+	pw := remotesTestPassword
+	_, key, _ := f.do(f.admin, "POST", "/api/remotes/keys", `{"name":"fm","generate":true,"currentPassword":"`+pw+`"}`)
+	keyID := strconv.Itoa(int(key["id"].(float64)))
+	_, tg, _ := f.do(f.admin, "POST", "/api/remotes", `{"name":"fm","host":"127.0.0.1","port":`+strconv.Itoa(srv.Port)+
+		`,"username":"u","authType":"profile","keyProfileId":`+keyID+`,"basePath":"/","currentPassword":"`+pw+`"}`)
+	id := strconv.Itoa(int(tg["id"].(float64)))
+	base := "/api/remotes/" + id + "/fs"
+
+	// Unpinned servers are refused; non-admins are refused.
+	if code, _, _ := f.do(f.admin, "GET", base+"?path=/", ""); code != http.StatusPreconditionFailed {
+		t.Fatalf("unpinned fs: %d", code)
+	}
+	f.do(f.admin, "POST", "/api/remotes/"+id+"/pin", `{"fingerprint":"`+remote.Fingerprint(srv.HostKey)+`","currentPassword":"`+pw+`"}`)
+	if code, _, _ := f.do(f.user, "GET", base+"?path=/", ""); code != http.StatusForbidden {
+		t.Fatalf("non-admin fs: %d", code)
+	}
+
+	if code, o, _ := f.do(f.admin, "POST", base+"/mkdir", `{"path":"/proj"}`); code != 200 || o["isDir"] != true {
+		t.Fatalf("mkdir: %d %v", code, o)
+	}
+	if code, _, _ := f.do(f.admin, "POST", base+"/file", `{"path":"/proj/app.py"}`); code != 200 {
+		t.Fatalf("create: %d", code)
+	}
+	if code, _, _ := f.do(f.admin, "POST", base+"/file", `{"path":"/proj/app.py"}`); code != http.StatusConflict {
+		t.Fatalf("create existing: %d", code)
+	}
+
+	_, rd, _ := f.do(f.admin, "GET", base+"/content?path=/proj/app.py", "")
+	etag := rd["entry"].(map[string]any)["etag"].(string)
+	code, saved, _ := f.do(f.admin, "PUT", base+"/content", `{"path":"/proj/app.py","content":"print(1)\n","etag":"`+etag+`"}`)
+	if code != 200 {
+		t.Fatalf("save: %d %v", code, saved)
+	}
+	if code, _, _ := f.do(f.admin, "PUT", base+"/content", `{"path":"/proj/app.py","content":"x","etag":"`+etag+`"}`); code != http.StatusPreconditionFailed {
+		t.Fatalf("stale save should be 412, got %d", code)
+	}
+
+	// Raw download streams the file as an attachment.
+	req := httptest.NewRequest("GET", base+"?path=/proj/app.py&raw=1", nil)
+	req.Header.Set("X-Auth", f.admin)
+	rec := httptest.NewRecorder()
+	f.router.ServeHTTP(rec, req)
+	if rec.Code != 200 || rec.Body.String() != "print(1)\n" || !strings.Contains(rec.Header().Get("Content-Disposition"), "app.py") {
+		t.Fatalf("download: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
+	}
+
+	// Multipart upload.
+	body := "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"notes.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--B--\r\n"
+	req = httptest.NewRequest("POST", base+"/upload?dir=/proj", strings.NewReader(body))
+	req.Header.Set("X-Auth", f.admin)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=B")
+	rec = httptest.NewRecorder()
+	f.router.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+	}
+
+	_, ls, _ := f.do(f.admin, "GET", base+"?path=/proj", "")
+	if items := ls["items"].([]any); len(items) != 2 {
+		t.Fatalf("list: %v", ls)
+	}
+
+	if code, _, _ := f.do(f.admin, "PATCH", base+"/rename", `{"from":"/proj/notes.txt","to":"/proj/app.py"}`); code != http.StatusConflict {
+		t.Fatalf("rename onto existing: %d", code)
+	}
+	if code, _, _ := f.do(f.admin, "PATCH", base+"/rename", `{"from":"/proj/notes.txt","to":"/proj/README.md"}`); code != 200 {
+		t.Fatalf("rename: %d", code)
+	}
+
+	if code, _, _ := f.do(f.admin, "DELETE", base, `{"path":"/proj"}`); code != http.StatusBadRequest {
+		t.Fatalf("delete without confirm: %d", code)
+	}
+	if code, _, _ := f.do(f.admin, "DELETE", base, `{"path":"/","confirm":true}`); code != http.StatusBadRequest {
+		t.Fatalf("delete base: %d", code)
+	}
+	if code, o, _ := f.do(f.admin, "DELETE", base, `{"path":"/proj","confirm":true}`); code != 200 || o["deleted"].(float64) != 3 {
+		t.Fatalf("delete: %d %v", code, o)
 	}
 }

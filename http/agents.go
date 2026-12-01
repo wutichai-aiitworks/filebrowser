@@ -1,0 +1,296 @@
+package fbhttp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/gorilla/mux"
+
+	"github.com/filebrowser/filebrowser/v2/agents"
+	"github.com/filebrowser/filebrowser/v2/auth"
+	"github.com/filebrowser/filebrowser/v2/users"
+)
+
+// agentsAPI is the admin UI's view of fbhub (filebrowser-agent's control
+// plane hub). Everything security-relevant happens in fbhub; this layer
+// adds filebrowser's own admin check, re-authentication with the admin's
+// password for issue/approve/revoke, and an audit line per change. See
+// docs/features/agents.md.
+type agentsAPI struct {
+	cfg    *agents.Config
+	cfgErr string
+	hub    agents.Hub
+}
+
+const maxAgentsBody = 16 << 10
+
+func newAgentsAPI() *agentsAPI {
+	cfg, err := agents.ConfigFromEnv()
+	if err != nil {
+		log.Printf("agents disabled: %v", err)
+		return newAgentsAPIWith(cfg, err.Error(), nil)
+	}
+	if !cfg.Enabled {
+		return newAgentsAPIWith(cfg, "", nil)
+	}
+	client, err := agents.Dial(cfg.Socket)
+	if err != nil {
+		log.Printf("agents disabled: %v", err)
+		cfg.Enabled = false
+		return newAgentsAPIWith(cfg, err.Error(), nil)
+	}
+	log.Printf("agents enabled: fbhub control socket %s", cfg.Socket)
+	return newAgentsAPIWith(cfg, "", client)
+}
+
+func newAgentsAPIWith(cfg *agents.Config, cfgErr string, hub agents.Hub) *agentsAPI {
+	if hub == nil {
+		cfg.Enabled = false
+	}
+	return &agentsAPI{cfg: cfg, cfgErr: cfgErr, hub: hub}
+}
+
+func (a *agentsAPI) register(api *mux.Router, monkey func(handleFunc, string) http.Handler) {
+	r := api.PathPrefix("/agents").Subrouter()
+	r.Handle("/status", monkey(withAdmin(a.status), "")).Methods("GET")
+	if !a.cfg.Enabled {
+		return
+	}
+	r.Handle("", monkey(a.admin(a.list), "")).Methods("GET")
+	r.Handle("/tokens", monkey(a.admin(a.issue), "")).Methods("POST")
+	r.Handle("/tokens/{token:[a-z2-7]{16}}", monkey(a.admin(a.cancelToken), "")).Methods("DELETE")
+	r.Handle("/{id:[a-z2-7]{26}}/approve", monkey(a.admin(a.approve), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/revoke", monkey(a.admin(a.revoke), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/disconnect", monkey(a.admin(a.disconnect), "")).Methods("POST")
+}
+
+// admin wraps fn with the admin check, a body cap and no-store caching
+// (the token response carries a secret).
+func (a *agentsAPI) admin(fn handleFunc) handleFunc {
+	return withAdmin(func(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, maxAgentsBody)
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		return fn(w, r, d)
+	})
+}
+
+type agentsStatus struct {
+	Enabled     bool           `json:"enabled"`
+	Socket      string         `json:"socket,omitempty"`
+	ConfigError string         `json:"configError,omitempty"`
+	Hub         *agents.Status `json:"hub,omitempty"`
+	HubError    string         `json:"hubError,omitempty"`
+}
+
+func (a *agentsAPI) status(w http.ResponseWriter, r *http.Request, _ *data) (int, error) {
+	res := agentsStatus{Enabled: a.cfg.Enabled, ConfigError: a.cfgErr}
+	if a.cfg.Enabled {
+		res.Socket = a.cfg.Socket
+		st, err := a.hub.Status(r.Context())
+		if err != nil {
+			res.HubError = hubMessage(err)
+		} else {
+			res.Hub = st
+		}
+	}
+	return renderJSON(w, r, res)
+}
+
+// agentView merges an enrollment record with its live session, if any.
+type agentView struct {
+	agents.Enrollment
+	Session *agents.Session `json:"session,omitempty"`
+}
+
+type agentsList struct {
+	Agents []agentView    `json:"agents"`
+	Tokens []agents.Token `json:"tokens"`
+	Hub    *agents.Status `json:"hub"`
+}
+
+func (a *agentsAPI) list(w http.ResponseWriter, r *http.Request, _ *data) (int, error) {
+	ctx := r.Context()
+	st, err := a.hub.Status(ctx)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	recs, tokens, err := a.hub.Enrollments(ctx)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	sessions, err := a.hub.Sessions(ctx)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	live := make(map[string]agents.Session, len(sessions))
+	for _, s := range sessions {
+		live[s.AgentID] = s
+	}
+	out := agentsList{Agents: make([]agentView, 0, len(recs)), Tokens: tokens, Hub: st}
+	for _, e := range recs {
+		v := agentView{Enrollment: e}
+		// The fingerprint of a pending agent is withheld: the admin must
+		// paste the one printed on the target, so the comparison can't be
+		// skipped by copying it from this page.
+		if e.State == agents.StatePending {
+			v.Pin = ""
+		}
+		if s, ok := live[e.AgentID]; ok {
+			s := s
+			v.Session = &s
+		}
+		out.Agents = append(out.Agents, v)
+	}
+	return renderJSON(w, r, out)
+}
+
+type issueRequest struct {
+	Name            string `json:"name"`
+	ExpectedHost    string `json:"expectedHost"`
+	TTLSecs         uint32 `json:"ttlSecs"`
+	CurrentPassword string `json:"currentPassword"`
+}
+
+func (a *agentsAPI) issue(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req issueRequest
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	issued, err := a.hub.IssueToken(r.Context(), strings.TrimSpace(req.Name), strings.TrimSpace(req.ExpectedHost), req.TTLSecs)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s issued enrollment token %s name=%q host=%q", d.user.Username, issued.TokenID, req.Name, req.ExpectedHost)
+	return renderJSON(w, r, issued)
+}
+
+func (a *agentsAPI) cancelToken(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	id := mux.Vars(r)["token"]
+	was, err := a.hub.CancelToken(r.Context(), id)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s cancelled enrollment token %s (outstanding=%t)", d.user.Username, id, was)
+	return renderJSON(w, r, map[string]bool{"wasOutstanding": was})
+}
+
+func (a *agentsAPI) approve(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		Pin             string `json:"pin"`
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	pin := strings.TrimSpace(req.Pin)
+	if !agents.ValidPin(pin) {
+		return writeError(w, http.StatusBadRequest, errors.New("paste the fingerprint printed on the target (sha256:…)"))
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	id := mux.Vars(r)["id"]
+	rec, err := a.hub.Approve(r.Context(), id, pin)
+	if err != nil {
+		log.Printf("agents: admin=%s approve %s refused: %v", d.user.Username, id, err)
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s approved agent %s name=%q", d.user.Username, id, rec.Name)
+	return renderJSON(w, r, rec)
+}
+
+func (a *agentsAPI) revoke(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	id := mux.Vars(r)["id"]
+	rec, was, err := a.hub.Revoke(r.Context(), id)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s revoked agent %s name=%q connected=%t", d.user.Username, id, rec.Name, was)
+	return renderJSON(w, r, map[string]any{"agent": rec, "wasConnected": was})
+}
+
+func (a *agentsAPI) disconnect(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	id := mux.Vars(r)["id"]
+	was, err := a.hub.Disconnect(r.Context(), id)
+	if err != nil {
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s disconnected agent %s (connected=%t)", d.user.Username, id, was)
+	return renderJSON(w, r, map[string]bool{"wasConnected": was})
+}
+
+// ───────────────────────── helpers ─────────────────────────
+
+var errAgentsReauth = errors.New("your filebrowser login password is incorrect")
+
+// agentsReauth verifies the admin's own password before a sensitive change.
+func agentsReauth(d *data, password string) (int, error) {
+	if d.settings.AuthMethod != auth.MethodJSONAuth {
+		return http.StatusForbidden, errors.New("managing agents requires password (json) authentication")
+	}
+	if password == "" || !users.CheckPwd(password, d.user.Password) {
+		return http.StatusForbidden, errAgentsReauth
+	}
+	return 0, nil
+}
+
+func decodeAgentsBody(r *http.Request, v any) error {
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		if errors.Is(err, io.EOF) {
+			return errors.New("request body is required")
+		}
+		return errors.New("invalid request body")
+	}
+	return nil
+}
+
+func hubMessage(err error) string {
+	if e, ok := agents.AsError(err); ok {
+		return e.Msg
+	}
+	if errors.Is(err, context.Canceled) {
+		return "request cancelled"
+	}
+	return "fbhub call failed"
+}
+
+// hubError maps a hub failure onto an HTTP status with a JSON message.
+func (a *agentsAPI) hubError(w http.ResponseWriter, err error) (int, error) {
+	st := http.StatusInternalServerError
+	if e, ok := agents.AsError(err); ok {
+		switch e.Kind {
+		case agents.KindInvalid:
+			st = http.StatusBadRequest
+		case agents.KindNotFound:
+			st = http.StatusNotFound
+		case agents.KindConflict:
+			st = http.StatusConflict
+		case agents.KindExhausted:
+			st = http.StatusTooManyRequests
+		case agents.KindUnavailable:
+			st = http.StatusBadGateway
+		}
+	}
+	return writeError(w, st, errors.New(hubMessage(err)))
+}

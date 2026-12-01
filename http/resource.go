@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -107,9 +106,11 @@ func resourceDeleteHandler(fileCache FileCache) handleFunc {
 			return errToStatus(err), err
 		}
 
-		err = d.store.Share.DeleteWithPathPrefix(file.Path, d.user.ID)
-		if err != nil {
-			log.Printf("WARNING: Error(s) occurred while deleting associated shares with file: %s", err)
+		// Revoke every public link into the tree, not only this user's, and
+		// refuse to delete if that fails: a surviving link would later serve
+		// whatever is recreated at the path (GHSA-r6pg-pg54-rcr5).
+		if err = revokeShares(d, file.Path); err != nil {
+			return http.StatusInternalServerError, err
 		}
 
 		// delete thumbnails
@@ -152,7 +153,15 @@ func resourcePostHandler(fileCache FileCache) handleFunc {
 			ReadHeader: d.server.TypeDetectionByHeader,
 			Checker:    d,
 		})
-		if err == nil {
+		existed := err == nil
+		if existed {
+			// GHSA-c4fr-5f24-4wrj: an upload can only replace a file. Writing to
+			// a directory fails, and the failure cleanup below must never be
+			// handed a directory.
+			if file.IsDir {
+				return http.StatusBadRequest, nil
+			}
+
 			if r.URL.Query().Get("override") != "true" {
 				return http.StatusConflict, nil
 			}
@@ -174,13 +183,15 @@ func resourcePostHandler(fileCache FileCache) handleFunc {
 				return writeErr
 			}
 
-			etag := fmt.Sprintf(`"%x%x"`, info.ModTime().UnixNano(), info.Size())
-			w.Header().Set("ETag", etag)
+			w.Header().Set("ETag", fileETag(info.ModTime(), info.Size()))
 			return nil
 		}, "upload", r.URL.Path, "", d.user)
 
-		if err != nil {
-			_ = d.user.Fs.RemoveAll(r.URL.Path)
+		// Remove the partial file only when this request created it, and never
+		// recursively: an overwrite that fails must not delete what was there,
+		// and cleanup must not bypass Perm.Delete or the deny rules.
+		if err != nil && !existed {
+			_ = d.user.Fs.Remove(r.URL.Path)
 		}
 
 		return errToStatus(err), err
@@ -197,12 +208,30 @@ var resourcePutHandler = withUser(func(w http.ResponseWriter, r *http.Request, d
 		return http.StatusMethodNotAllowed, nil
 	}
 
-	exists, err := afero.Exists(d.user.Fs, r.URL.Path)
+	// Optional optimistic concurrency: a client that sends If-Match (the ETag it
+	// loaded) gets 412 instead of silently overwriting a newer version. Clients
+	// that omit the header keep the historical last-write-wins behaviour.
+	ifMatch := strings.TrimSpace(r.Header.Get("If-Match"))
+	if ifMatch != "" {
+		defer lockSavePath(r.URL.Path)()
+	}
+
+	stat, err := d.user.Fs.Stat(r.URL.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return http.StatusNotFound, nil
+	}
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
-	if !exists {
-		return http.StatusNotFound, nil
+	if stat.IsDir() {
+		return http.StatusMethodNotAllowed, nil
+	}
+	if ifMatch != "" {
+		current := fileETag(stat.ModTime(), stat.Size())
+		if !etagMatches(ifMatch, current) {
+			w.Header().Set("ETag", current)
+			return http.StatusPreconditionFailed, nil
+		}
 	}
 
 	err = d.RunHook(func() error {
@@ -211,8 +240,7 @@ var resourcePutHandler = withUser(func(w http.ResponseWriter, r *http.Request, d
 			return writeErr
 		}
 
-		etag := fmt.Sprintf(`"%x%x"`, info.ModTime().UnixNano(), info.Size())
-		w.Header().Set("ETag", etag)
+		w.Header().Set("ETag", fileETag(info.ModTime(), info.Size()))
 		return nil
 	}, "save", r.URL.Path, "", d.user)
 
@@ -394,6 +422,9 @@ func patchAction(ctx context.Context, action, src, dst string, d *data, fileCach
 			return fberrors.ErrPermissionDenied
 		}
 
+		if err := revokeReplaced(d, dst); err != nil {
+			return err
+		}
 		return fileutils.Copy(d.user.Fs, src, dst, d.settings.FileMode, d.settings.DirMode)
 	case "rename":
 		if !d.user.Perm.Rename {
@@ -420,6 +451,16 @@ func patchAction(ctx context.Context, action, src, dst string, d *data, fileCach
 			return err
 		}
 
+		// A rename must not silently carry, or leave behind, a public link:
+		// the old path's links would serve whatever appears there next, and a
+		// replaced destination's links would serve the moved file
+		// (GHSA-m8v4-4w34-rrvf).
+		if err := revokeShares(d, src); err != nil {
+			return err
+		}
+		if err := revokeReplaced(d, dst); err != nil {
+			return err
+		}
 		return fileutils.MoveFile(d.user.Fs, src, dst, d.settings.FileMode, d.settings.DirMode)
 	default:
 		return fmt.Errorf("unsupported action %s: %w", action, fberrors.ErrInvalidRequestParams)

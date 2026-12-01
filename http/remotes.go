@@ -31,6 +31,7 @@ type remotesAPI struct {
 	store   *storage.Storage
 	jobs    *remote.Jobs
 	monitor *remote.Monitor
+	pool    *remote.Pool
 	timeout time.Duration
 }
 
@@ -47,10 +48,11 @@ func newRemotesAPIWith(cfg *remote.Config, err error, store *storage.Storage) *r
 		api.cfgErr = err.Error()
 		log.Printf("remote transfer disabled: %v", err)
 	} else if cfg.Enabled {
-		log.Printf("remote transfer enabled: allow=%v maxConcurrent=%d", cfg.Allow.Entries(), cfg.MaxConcurrent)
+		log.Printf("remote transfer enabled: allow=%v maxConcurrent=%d gdrive=%t", cfg.Allow.Entries(), cfg.MaxConcurrent, cfg.Drive)
 	}
 	api.jobs = remote.NewJobs(cfg.MaxConcurrent)
 	api.monitor = remote.NewMonitor(cfg, api.loadAll, cfg.HealthInterval)
+	api.pool = remote.NewPool(cfg)
 	// The monitor lives for the whole process, like the HTTP server itself.
 	api.monitor.Start(context.Background())
 	return api
@@ -113,6 +115,7 @@ func (a *remotesAPI) register(api *mux.Router, monkey func(handleFunc, string) h
 	r.Handle("/{id:[0-9]+}/browse", monkey(a.enabled(a.browse), "")).Methods("GET")
 	r.Handle("/{id:[0-9]+}/push", monkey(a.enabled(a.push), "")).Methods("POST")
 	r.Handle("/{id:[0-9]+}/pull", monkey(a.enabled(a.pull), "")).Methods("POST")
+	a.registerFS(r, monkey)
 }
 
 // enabled wraps fn with the admin check.
@@ -127,6 +130,7 @@ func (a *remotesAPI) enabled(fn handleFunc) handleFunc {
 
 type remoteStatus struct {
 	Enabled       bool     `json:"enabled"`
+	Drive         bool     `json:"drive"`
 	Allow         []string `json:"allow"`
 	MaxConcurrent int      `json:"maxConcurrent"`
 	ConfigError   string   `json:"configError,omitempty"`
@@ -135,6 +139,7 @@ type remoteStatus struct {
 func (a *remotesAPI) status(w http.ResponseWriter, r *http.Request, _ *data) (int, error) {
 	return renderJSON(w, r, remoteStatus{
 		Enabled:       a.cfg.Enabled,
+		Drive:         a.cfg.Enabled && a.cfg.Drive,
 		Allow:         a.cfg.Allow.Entries(),
 		MaxConcurrent: a.cfg.MaxConcurrent,
 		ConfigError:   a.cfgErr,
@@ -214,6 +219,10 @@ func (a *remotesAPI) list(w http.ResponseWriter, r *http.Request, d *data) (int,
 
 type targetRequest struct {
 	Name            string          `json:"name"`
+	Kind            remote.Kind     `json:"kind"`
+	DriveRoot       string          `json:"driveRoot"`
+	Subject         string          `json:"subject"`
+	ServiceAccount  string          `json:"serviceAccount"`
 	Host            string          `json:"host"`
 	Port            int             `json:"port"`
 	Username        string          `json:"username"`
@@ -233,6 +242,8 @@ func (t *targetRequest) creds() remote.Credentials {
 		PrivateKey:  []byte(t.PrivateKey),
 		Passphrase:  []byte(t.Passphrase),
 		Password:    []byte(t.Password),
+		// Drive: the service-account JSON key, pasted or uploaded as text.
+		ServiceAccount: []byte(t.ServiceAccount),
 	}
 }
 
@@ -252,16 +263,20 @@ func (a *remotesAPI) create(w http.ResponseWriter, r *http.Request, d *data) (in
 	if st, err := reauth(d, req.CurrentPassword); st != 0 {
 		return writeError(w, st, err)
 	}
-	if req.AuthType != remote.AuthProfile && req.creds().Empty() {
-		return writeError(w, http.StatusBadRequest, fmt.Errorf("%w: a credential is required", remote.ErrInvalid))
+	if req.Kind == remote.KindDrive && !a.cfg.Drive {
+		return writeError(w, http.StatusBadRequest, remote.ErrDriveDisabled)
 	}
 
 	t := &remote.Target{
-		Name: req.Name, Host: req.Host, Port: req.Port, Username: req.Username,
+		Name: req.Name, Kind: req.Kind, Host: req.Host, Port: req.Port, Username: req.Username,
 		AuthType: req.AuthType, KeyProfileID: req.KeyProfileID, BasePath: req.BasePath,
+		DriveRoot: req.DriveRoot, Subject: req.Subject,
 	}
 	if err := t.Normalize(); err != nil {
 		return writeError(w, http.StatusBadRequest, err)
+	}
+	if t.AuthType != remote.AuthProfile && req.creds().Empty() {
+		return writeError(w, http.StatusBadRequest, fmt.Errorf("%w: a credential is required", remote.ErrInvalid))
 	}
 	if st, err := a.checkProfile(t); st != 0 {
 		return writeError(w, st, err)
@@ -283,7 +298,7 @@ func (a *remotesAPI) create(w http.ResponseWriter, r *http.Request, d *data) (in
 		_ = d.store.Remotes.Delete(t.ID)
 		return writeError(w, remoteErrStatus(err), err)
 	}
-	log.Printf("remote-target create id=%d name=%q host=%s:%d actor=%q", t.ID, t.Name, t.Host, t.Port, d.user.Username)
+	log.Printf("remote-target create id=%d name=%q kind=%s %s actor=%q", t.ID, t.Name, t.Kind, endpointOf(t), d.user.Username)
 	return renderJSON(w, r, t.View())
 }
 
@@ -303,9 +318,17 @@ func (a *remotesAPI) update(w http.ResponseWriter, r *http.Request, d *data) (in
 		return writeError(w, http.StatusConflict, errors.New("target has running transfers"))
 	}
 
+	if req.Kind != "" && req.Kind != t.Kind && !(t.Kind == "" && req.Kind == remote.KindSFTP) {
+		return writeError(w, http.StatusBadRequest, fmt.Errorf("%w: a target's kind cannot be changed; create a new one", remote.ErrInvalid))
+	}
+	if t.IsDrive() && !a.cfg.Drive {
+		return writeError(w, http.StatusBadRequest, remote.ErrDriveDisabled)
+	}
+
 	prevHost, prevPort, prevAuth := t.Host, t.Port, t.AuthType
 	t.Name, t.Host, t.Port, t.Username, t.BasePath = req.Name, req.Host, req.Port, req.Username, req.BasePath
-	if req.AuthType != "" {
+	t.DriveRoot, t.Subject = req.DriveRoot, req.Subject
+	if req.AuthType != "" && !t.IsDrive() {
 		t.AuthType = req.AuthType
 	}
 	if t.AuthType == remote.AuthProfile && req.KeyProfileID != 0 {
@@ -339,8 +362,9 @@ func (a *remotesAPI) update(w http.ResponseWriter, r *http.Request, d *data) (in
 	}
 	a.monitor.Forget(t.ID)
 	a.monitor.Kick()
-	log.Printf("remote-target update id=%d name=%q host=%s:%d credsChanged=%t actor=%q",
-		t.ID, t.Name, t.Host, t.Port, !creds.Empty(), d.user.Username)
+	a.pool.Evict(t.ID)
+	log.Printf("remote-target update id=%d name=%q kind=%s %s credsChanged=%t actor=%q",
+		t.ID, t.Name, t.Kind, endpointOf(t), !creds.Empty(), d.user.Username)
 	return renderJSON(w, r, t.View())
 }
 
@@ -363,10 +387,22 @@ func (a *remotesAPI) remove(w http.ResponseWriter, r *http.Request, d *data) (in
 		return http.StatusInternalServerError, err
 	}
 	a.monitor.Forget(t.ID)
+	a.pool.Evict(t.ID)
 	log.Printf("remote-target delete id=%d name=%q actor=%q", t.ID, t.Name, d.user.Username)
 	w.WriteHeader(http.StatusNoContent)
 	return 0, nil
 }
+
+// endpointOf renders a target's address for audit lines.
+func endpointOf(t *remote.Target) string {
+	if t.IsDrive() {
+		return fmt.Sprintf("driveRoot=%s sa=%s subject=%q", t.DriveRoot, t.ClientEmail, t.Subject)
+	}
+	return fmt.Sprintf("host=%s:%d", t.Host, t.Port)
+}
+
+// errNoHostKey refuses host-key operations on Drive targets.
+var errNoHostKey = fmt.Errorf("%w: Google Drive targets have no host key to scan or pin", remote.ErrInvalid)
 
 // ───────────────────────── connectivity ─────────────────────────
 
@@ -374,6 +410,9 @@ func (a *remotesAPI) scan(w http.ResponseWriter, r *http.Request, d *data) (int,
 	t, st, err := a.target(r, d)
 	if st != 0 {
 		return st, err
+	}
+	if t.IsDrive() {
+		return writeError(w, http.StatusBadRequest, errNoHostKey)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), a.timeout)
 	defer cancel()
@@ -405,6 +444,9 @@ func (a *remotesAPI) pin(w http.ResponseWriter, r *http.Request, d *data) (int, 
 	if st, err := reauth(d, req.CurrentPassword); st != 0 {
 		return writeError(w, st, err)
 	}
+	if t.IsDrive() {
+		return writeError(w, http.StatusBadRequest, errNoHostKey)
+	}
 	if !strings.HasPrefix(req.Fingerprint, "SHA256:") || len(req.Fingerprint) > 64 {
 		return writeError(w, http.StatusBadRequest, errors.New("fingerprint must be an OpenSSH SHA256 fingerprint"))
 	}
@@ -426,6 +468,7 @@ func (a *remotesAPI) pin(w http.ResponseWriter, r *http.Request, d *data) (int, 
 	}
 	a.monitor.Forget(t.ID)
 	a.monitor.Kick()
+	a.pool.Evict(t.ID)
 	log.Printf("remote-target pin id=%d name=%q fingerprint=%s previous=%q actor=%q", t.ID, t.Name, t.HostKey, prev, d.user.Username)
 	return renderJSON(w, r, t.View())
 }
@@ -445,7 +488,7 @@ func (a *remotesAPI) test(w http.ResponseWriter, r *http.Request, d *data) (int,
 	if !ok {
 		res["error"] = h.Error
 		if h.State == remote.HealthUnverified {
-			res["error"] = remote.ErrUnpinned.Error()
+			res["error"] = notReady(t).Error()
 		}
 	}
 	return renderJSON(w, r, res)
@@ -458,6 +501,7 @@ type remoteEntry struct {
 	Symlink bool      `json:"symlink"`
 	Size    int64     `json:"size"`
 	ModTime time.Time `json:"modTime"`
+	Export  string    `json:"export,omitempty"`
 }
 
 const maxBrowseEntries = 5000
@@ -472,14 +516,17 @@ func (a *remotesAPI) browse(w http.ResponseWriter, r *http.Request, d *data) (in
 	if err != nil {
 		return writeError(w, http.StatusBadRequest, err)
 	}
+	if !t.Ready() {
+		return writeError(w, http.StatusPreconditionFailed, notReady(t))
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), a.timeout)
 	defer cancel()
-	sess, err := a.cfg.Connect(ctx, t, a.profileFor(t))
+	sess, err := a.cfg.Open(ctx, t, a.profileFor(t))
 	if err != nil {
 		return writeError(w, http.StatusBadGateway, err)
 	}
 	defer sess.Close()
-	infos, err := sess.SFTP.ReadDir(full)
+	infos, err := sess.Tree().ReadDir(full)
 	if err != nil {
 		return writeError(w, http.StatusBadGateway, err)
 	}
@@ -496,6 +543,7 @@ func (a *remotesAPI) browse(w http.ResponseWriter, r *http.Request, d *data) (in
 		items = append(items, remoteEntry{
 			Name: name, Path: remote.RelPath(t.BasePath, p), IsDir: fi.IsDir(),
 			Symlink: fi.Mode()&os.ModeSymlink != 0, Size: fi.Size(), ModTime: fi.ModTime(),
+			Export: remote.ExportOf(fi),
 		})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -544,8 +592,8 @@ func (a *remotesAPI) push(w http.ResponseWriter, r *http.Request, d *data) (int,
 	if err != nil {
 		return writeError(w, http.StatusBadRequest, err)
 	}
-	if t.HostKey == "" {
-		return writeError(w, http.StatusPreconditionFailed, remote.ErrUnpinned)
+	if !t.Ready() {
+		return writeError(w, http.StatusPreconditionFailed, notReady(t))
 	}
 	remoteDir, err := remote.JailPath(t.BasePath, req.Destination)
 	if err != nil {
@@ -561,12 +609,12 @@ func (a *remotesAPI) push(w http.ResponseWriter, r *http.Request, d *data) (int,
 		TargetID: t.ID, TargetName: t.Name, Direction: remote.DirPush, Actor: d.user.Username,
 		Sources: sources, Destination: remote.RelPath(t.BasePath, remoteDir), Conflict: conflict,
 	}, func(ctx context.Context, p remote.Progress) error {
-		sess, err := cfg.Connect(ctx, &target, kp)
+		sess, err := cfg.Open(ctx, &target, kp)
 		if err != nil {
 			return err
 		}
 		defer sess.Close()
-		return remote.Push(ctx, sess.SFTP, target.BasePath, local, sources, remoteDir, conflict, p)
+		return remote.Push(ctx, sess.Tree(), target.BasePath, local, sources, remoteDir, conflict, p)
 	})
 	return renderJSON(w, r, job)
 }
@@ -580,8 +628,8 @@ func (a *remotesAPI) pull(w http.ResponseWriter, r *http.Request, d *data) (int,
 	if err != nil {
 		return writeError(w, http.StatusBadRequest, err)
 	}
-	if t.HostKey == "" {
-		return writeError(w, http.StatusPreconditionFailed, remote.ErrUnpinned)
+	if !t.Ready() {
+		return writeError(w, http.StatusPreconditionFailed, notReady(t))
 	}
 	sources := make([]string, 0, len(req.Sources))
 	labels := make([]string, 0, len(req.Sources))
@@ -603,12 +651,12 @@ func (a *remotesAPI) pull(w http.ResponseWriter, r *http.Request, d *data) (int,
 		TargetID: t.ID, TargetName: t.Name, Direction: remote.DirPull, Actor: d.user.Username,
 		Sources: labels, Destination: localDir, Conflict: conflict,
 	}, func(ctx context.Context, p remote.Progress) error {
-		sess, err := cfg.Connect(ctx, &target, kp)
+		sess, err := cfg.Open(ctx, &target, kp)
 		if err != nil {
 			return err
 		}
 		defer sess.Close()
-		return remote.Pull(ctx, sess.SFTP, target.BasePath, local, sources, localDir, conflict, p)
+		return remote.Pull(ctx, sess.Tree(), target.BasePath, local, sources, localDir, conflict, p)
 	})
 	return renderJSON(w, r, job)
 }
