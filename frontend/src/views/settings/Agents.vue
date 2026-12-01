@@ -71,6 +71,47 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
             >
               <i class="material-icons">content_copy</i>
             </button>
+            <button
+              v-if="!hub.nextHubPin"
+              class="button button--flat"
+              type="button"
+              :title="t('agents.hubRotateHint')"
+              @click="hubRotateBegin"
+            >
+              <i class="material-icons" aria-hidden="true">key</i
+              >{{ t("agents.hubRotate") }}
+            </button>
+          </div>
+          <div v-if="hub.nextHubPin" class="agents-hub__rotation">
+            <p class="small">
+              <b>{{ t("agents.hubRotating") }}</b>
+              <code class="hostkey__fp">{{ hub.nextHubPin }}</code>
+            </p>
+            <p v-if="hubUnacked.length" class="small">
+              {{ t("agents.hubWaiting", { names: hubUnacked.join(", ") }) }}
+            </p>
+            <p v-else class="small">{{ t("agents.hubReady") }}</p>
+            <div class="agents-hub__row">
+              <button
+                class="button button--flat"
+                type="button"
+                :disabled="busy || hubUnacked.length > 0"
+                @click="hubRotateFinish(false)"
+              >
+                <i class="material-icons" aria-hidden="true">done_all</i
+                >{{ t("agents.hubFinish") }}
+              </button>
+              <button
+                v-if="hubUnacked.length"
+                class="button button--flat agents-danger"
+                type="button"
+                :disabled="busy"
+                @click="hubRotateFinish(true)"
+              >
+                <i class="material-icons" aria-hidden="true">warning</i
+                >{{ t("agents.hubForceFinish") }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -240,6 +281,40 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
         </div>
       </div>
 
+      <!-- P5: register a passkey that can approve deletes on agents. -->
+      <div v-if="hub" class="card agents-passkey">
+        <div class="card-title">
+          <h3>{{ t("agents.passkeyTitle") }}</h3>
+        </div>
+        <div class="card-content">
+          <p class="small muted">{{ t("agents.passkeyIntro") }}</p>
+          <button
+            class="button button--flat"
+            type="button"
+            :disabled="busy"
+            @click="registerPasskey"
+          >
+            <i class="material-icons" aria-hidden="true">fingerprint</i
+            >{{ t("agents.passkeyRegister") }}
+          </button>
+          <template v-if="approverToml">
+            <p class="small">{{ t("agents.passkeyPaste") }}</p>
+            <div class="pubkey__box">
+              <pre class="agents-snippet">{{ approverToml }}</pre>
+              <button
+                class="action"
+                type="button"
+                :title="t('buttons.copyToClipboard')"
+                :aria-label="t('buttons.copyToClipboard')"
+                @click="copy(approverToml)"
+              >
+                <i class="material-icons" aria-hidden="true">content_copy</i>
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+
       <!-- Empty -->
       <div
         v-if="hub && !agents.length && !form && !issued"
@@ -362,6 +437,25 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
                   <i class="material-icons">{{ healthBadge(a).icon }}</i
                   >{{ healthBadge(a).label }}
                 </span>
+                <span
+                  v-if="isolationOf(a)"
+                  class="badge"
+                  :class="isolationOf(a)!.ok ? 'ok' : 'warn'"
+                  :title="isolationOf(a)!.detail"
+                >
+                  <i class="material-icons" aria-hidden="true">{{
+                    isolationOf(a)!.ok ? "shield" : "gpp_maybe"
+                  }}</i
+                  >{{
+                    isolationOf(a)!.ok
+                      ? t("agents.isolationLandlock")
+                      : t("agents.isolationReduced")
+                  }}
+                </span>
+                <span v-if="a.rotationPending" class="badge warn">
+                  <i class="material-icons" aria-hidden="true">sync</i
+                  >{{ t("agents.rotationPending") }}
+                </span>
               </div>
             </div>
             <div class="health-line">
@@ -387,6 +481,16 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
               </template>
               <span v-else class="muted">{{ t("agents.offlineHint") }}</span>
             </div>
+            <div v-if="a.session?.policy" class="health-line small">
+              <i class="material-icons">folder_shared</i>
+              <template v-if="a.session.policy.roots.length">
+                <span>{{ t("agents.exports") }}</span>
+                <code v-for="r in a.session.policy.roots" :key="r.name"
+                  >/{{ r.name }} ({{ r.mode }})</code
+                >
+              </template>
+              <span v-else class="muted">{{ t("agents.exportsNone") }}</span>
+            </div>
             <div class="pubkey">
               <div class="pubkey__label">{{ t("agents.fingerprint") }}</div>
               <div class="pubkey__box">
@@ -407,6 +511,14 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
                 ><code>{{ a.agentId }}</code></span
               >
               <span class="spacer"></span>
+              <router-link
+                v-if="a.connected"
+                class="button button--flat"
+                :to="`/settings/agents/${a.agentId}/browse`"
+              >
+                <i class="material-icons">folder_open</i
+                >{{ t("agents.browse") }}
+              </router-link>
               <button
                 v-if="a.connected"
                 class="button button--flat"
@@ -416,6 +528,16 @@ FB_AGENTS_SOCKET=/run/fbhub/control.sock   # default</pre
               >
                 <i class="material-icons">link_off</i
                 >{{ t("agents.disconnect") }}
+              </button>
+              <button
+                v-if="a.connected"
+                class="button button--flat"
+                type="button"
+                :title="t('agents.rotateHint')"
+                @click="rotate(a)"
+              >
+                <i class="material-icons" aria-hidden="true">key</i
+                >{{ t("agents.rotate") }}
               </button>
               <button
                 class="button button--flat agents-danger"
@@ -493,7 +615,11 @@ import {
   compactDuration,
   countdown,
   enrollCommand,
+  approverSnippet,
+  b64std,
+  b64url,
   groupAgents,
+  isolation,
   normalizePin,
   validAgentName,
   validExpectedHost,
@@ -671,6 +797,117 @@ const revoke = (a: AgentRecord) => {
   });
 };
 
+/** The [[approvers]] snippet for the passkey just registered. */
+const approverToml = ref("");
+
+/**
+ * P5: creates a passkey on this site (user verification required). Nothing
+ * is stored by filebrowser: root pastes the snippet into agent.toml, and
+ * the agent checks every approval itself.
+ */
+const registerPasskey = async () => {
+  if (!window.PublicKeyCredential) {
+    $showError(new Error(t("agents.passkeyUnsupported")));
+    return;
+  }
+  busy.value = true;
+  try {
+    const name = authStore.user?.username || "admin";
+    const cred = (await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { id: location.hostname, name: "filebrowser agents" },
+        user: {
+          id: crypto.getRandomValues(new Uint8Array(16)),
+          name,
+          displayName: name,
+        },
+        pubKeyCredParams: [
+          { type: "public-key", alg: -7 },
+          { type: "public-key", alg: -8 },
+        ],
+        authenticatorSelection: {
+          userVerification: "required",
+          residentKey: "preferred",
+        },
+        attestation: "none",
+        timeout: 60000,
+      },
+    })) as PublicKeyCredential | null;
+    const resp = cred?.response as AuthenticatorAttestationResponse | undefined;
+    const spki = resp?.getPublicKey?.();
+    if (
+      !cred ||
+      !resp ||
+      !spki ||
+      ![-7, -8].includes(resp.getPublicKeyAlgorithm())
+    ) {
+      throw new Error(t("agents.passkeyUnsupported"));
+    }
+    approverToml.value = approverSnippet({
+      name,
+      credentialId: b64url(cred.rawId),
+      publicKey: b64std(spki),
+      rpId: location.hostname,
+      origin: location.origin,
+    });
+  } catch (e) {
+    $showError(new Error(errorMessage(e)));
+  } finally {
+    busy.value = false;
+  }
+};
+
+/** P5: agents still to record fbhub's next key. */
+const hubUnacked = computed(() => hub.value?.unackedAgents ?? []);
+
+/** P5: fbhub announces its next key; agents accept both until the finish. */
+const hubRotateBegin = () => {
+  withPassword(t("agents.reauthHubRotate"), async (pw) => {
+    const r = await api.hubRotateBegin(pw);
+    if (r.authorized === false) {
+      $showSuccess(t("agents.hubNeedsAuthorization"));
+      return;
+    }
+    $showSuccess(
+      r.unackedAgents.length
+        ? t("agents.hubWaiting", { names: r.unackedAgents.join(", ") })
+        : t("agents.hubReady")
+    );
+  });
+};
+
+/** P5: switch fbhub to its next key; force strands unacked agents. */
+const hubRotateFinish = (force: boolean) => {
+  const msg = force
+    ? t("agents.reauthHubForce", { names: hubUnacked.value.join(", ") })
+    : t("agents.reauthHubFinish");
+  withPassword(msg, async (pw) => {
+    const r = await api.hubRotateFinish(pw, force);
+    $showSuccess(
+      r.unackedAgents.length
+        ? t("agents.hubFinishedBehind", {
+            names: r.unackedAgents.join(", "),
+          })
+        : t("agents.hubFinished")
+    );
+  });
+};
+
+/** P4: the agent replaces its key; its ID changes with it. */
+const rotate = (a: AgentRecord) => {
+  withPassword(t("agents.reauthRotate", { name: a.name }), async (pw) => {
+    const r = await api.rotateKey(a.agentId, pw);
+    $showSuccess(
+      r.completed
+        ? t("agents.rotated", { name: a.name, id: r.newAgentId })
+        : t("agents.rotationStarted", { name: a.name })
+    );
+  });
+};
+
+const isolationOf = (a: AgentRecord) => isolation(a.session?.policy);
+
 const disconnect = async (a: AgentRecord) => {
   busy.value = true;
   try {
@@ -703,6 +940,17 @@ const healthBadge = (a: AgentRecord) => {
 </script>
 
 <style scoped>
+.agents-passkey .card-content > * + * {
+  margin-top: 0.6rem;
+}
+.agents-snippet {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
 .agents-hub .card-content {
   padding: 0.75rem 1.25rem;
 }
@@ -712,7 +960,16 @@ const healthBadge = (a: AgentRecord) => {
   gap: 0.6rem;
   flex-wrap: wrap;
 }
-.agents-hub__row .hostkey__fp {
+.agents-hub__rotation {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--borderPrimary, rgba(0, 0, 0, 0.1));
+}
+.agents-hub__rotation p {
+  margin: 0 0 0.4rem;
+}
+.agents-hub__row .hostkey__fp,
+.agents-hub__rotation .hostkey__fp {
   overflow-wrap: anywhere;
 }
 .spacer {

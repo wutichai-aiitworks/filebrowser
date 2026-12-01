@@ -2,6 +2,8 @@ package fbhttp
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,10 +20,12 @@ const (
 	testPin     = "sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 )
 
-// stubHub records calls; err, when set, fails every call.
+// stubHub records calls; err, when set, fails every call. readErr makes
+// an opened file fail after its first two bytes.
 type stubHub struct {
-	err   error
-	calls []string
+	err     error
+	readErr error
+	calls   []string
 }
 
 func (s *stubHub) Status(context.Context) (*agents.Status, error) {
@@ -78,6 +82,157 @@ func (s *stubHub) Revoke(_ context.Context, id string) (*agents.Enrollment, bool
 
 func (s *stubHub) Close() error { return nil }
 
+func (s *stubHub) BeginApproval(_ context.Context, _ string, op agents.ApprovalOp) (*agents.Challenge, error) {
+	if op.Op == agents.OpRename {
+		s.calls = append(s.calls, fmt.Sprintf("rename-begin:%s->%s:%t", op.From, op.To, op.Replace))
+	} else {
+		s.calls = append(s.calls, fmt.Sprintf("%s-begin:%s:%t", op.Op, op.Path, op.Recursive))
+	}
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.Challenge{Nonce: "bm9uY2U", Challenge: "Y2hhbGxlbmdl", ExpiresUnixMs: 9,
+		Allow: []agents.AllowedCredential{{RPID: "localhost", CredentialID: "Y3JlZA"}}}, nil
+}
+
+// approvedTag shows an approval in a recorded call ("" for none).
+func approvedTag(a *agents.Approved) string {
+	if a == nil {
+		return ""
+	}
+	return "+approved:" + a.Nonce + ":" + a.Approval.Signature
+}
+
+func (s *stubHub) Delete(_ context.Context, _, p string, rec bool, a agents.Approved) (string, error) {
+	s.calls = append(s.calls, fmt.Sprintf("delete:%s:%t:%s:%s", p, rec, a.Nonce, a.Approval.Signature))
+	if s.err != nil {
+		return "", s.err
+	}
+	return "alice", nil
+}
+
+func (s *stubHub) RotateKey(_ context.Context, id string) (*agents.Rotated, error) {
+	s.calls = append(s.calls, "rotate:"+id)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.Rotated{NewAgentID: "zzzzzzzzzzzzzzzzzzzzzzzzzz", NewPin: testPin, Completed: true}, nil
+}
+
+func (s *stubHub) BeginHubRotation(context.Context) (*agents.HubRotation, error) {
+	s.calls = append(s.calls, "hub-rotate")
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.HubRotation{HubPin: "sha256:hub", NextHubPin: testPin, Unacked: []string{"db-1"}}, nil
+}
+
+func (s *stubHub) FinishHubRotation(_ context.Context, force bool) (*agents.HubRotation, error) {
+	s.calls = append(s.calls, fmt.Sprintf("hub-finish:%t", force))
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.HubRotation{HubPin: testPin, Unacked: []string{}}, nil
+}
+
+func (s *stubHub) Stat(_ context.Context, id, p string) (*agents.FileInfo, error) {
+	s.calls = append(s.calls, "stat:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.FileInfo{Name: agents.BaseName(p), Kind: agents.KindDir}, nil
+}
+
+func (s *stubHub) Lstat(ctx context.Context, id, p string) (*agents.FileInfo, error) {
+	return s.Stat(ctx, id, p)
+}
+
+func (s *stubHub) RealPath(_ context.Context, _, p string) (string, error) { return p, s.err }
+
+func (s *stubHub) ReadDir(_ context.Context, id, p string) (*agents.Listing, error) {
+	s.calls = append(s.calls, "readdir:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.Listing{Entries: []agents.FileInfo{
+		{Name: "z.txt", Kind: agents.KindFile, Size: 3},
+		{Name: "b", Kind: agents.KindDir},
+		{Name: "a.log", Kind: agents.KindFile, Size: 1},
+		{Name: "a", Kind: agents.KindDir},
+	}, Skipped: 1}, nil
+}
+
+// stubStream serves data, then fails with err if set.
+type stubStream struct {
+	info agents.FileInfo
+	data []byte
+	err  error
+}
+
+func (r *stubStream) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		if r.err != nil {
+			return 0, r.err
+		}
+		return 0, io.EOF
+	}
+	n := copy(p, r.data)
+	r.data = r.data[n:]
+	return n, nil
+}
+func (r *stubStream) Close() error          { return nil }
+func (r *stubStream) Meta() agents.FileInfo { return r.info }
+func (r *stubStream) Len() int64            { return 5 }
+
+func (s *stubHub) write(op, p string, kind agents.FileKind) (*agents.FileInfo, error) {
+	s.calls = append(s.calls, op+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &agents.FileInfo{Name: agents.BaseName(p), Kind: kind}, nil
+}
+
+func (s *stubHub) Put(_ context.Context, _, p string, r io.Reader, o agents.PutOptions) (*agents.FileInfo, error) {
+	b, _ := io.ReadAll(r)
+	fi, err := s.write(fmt.Sprintf("put(%t,%d,%d,%s)%s", o.Replace, o.Limit, o.Mtime.UnixMilli(), b, approvedTag(o.Approved)), p, agents.KindFile)
+	if fi != nil {
+		fi.Size = int64(len(b))
+	}
+	return fi, err
+}
+
+func (s *stubHub) CreateExcl(_ context.Context, _, p string) (*agents.FileInfo, error) {
+	return s.write("create", p, agents.KindFile)
+}
+
+func (s *stubHub) MkdirAll(_ context.Context, _, p string) (*agents.FileInfo, error) {
+	return s.write("mkdir", p, agents.KindDir)
+}
+
+func (s *stubHub) Rename(_ context.Context, _, from, to string, replace bool, a *agents.Approved) (*agents.FileInfo, error) {
+	return s.write(fmt.Sprintf("rename(%s,%t)%s", from, replace, approvedTag(a)), to, agents.KindFile)
+}
+
+func (s *stubHub) Chmod(_ context.Context, _, p string, mode uint32) (*agents.FileInfo, error) {
+	fi, err := s.write(fmt.Sprintf("chmod(%o)", mode), p, agents.KindFile)
+	if fi != nil {
+		fi.Mode = mode
+	}
+	return fi, err
+}
+
+func (s *stubHub) Open(_ context.Context, id, p string, _, _ int64) (agents.FileStream, error) {
+	s.calls = append(s.calls, "open:"+id+":"+p)
+	if s.err != nil {
+		return nil, s.err
+	}
+	info := agents.FileInfo{Name: agents.BaseName(p), Kind: agents.KindFile, Size: 5}
+	if s.readErr != nil {
+		return &stubStream{info: info, data: []byte("he"), err: s.readErr}, nil
+	}
+	return &stubStream{info: info, data: []byte("hello")}, nil
+}
+
 // agentsFixture reuses the remotes fixture's store, users and tokens, and
 // mounts the agents API on its router.
 func agentsFixture(t *testing.T, enabled bool, hub agents.Hub) *remotesFixture {
@@ -121,6 +276,9 @@ func TestAgentsAdminOnly(t *testing.T) {
 		{"POST", "/api/agents/" + testAgentID + "/approve"},
 		{"POST", "/api/agents/" + testAgentID + "/revoke"},
 		{"POST", "/api/agents/" + testAgentID + "/disconnect"},
+		{"POST", "/api/agents/" + testAgentID + "/rotate"},
+		{"POST", "/api/agents/hub/rotate"},
+		{"POST", "/api/agents/hub/rotate/finish"},
 	} {
 		if code, _, _ := f.do(f.user, c.method, c.path, "{}"); code != http.StatusForbidden {
 			t.Errorf("%s %s as non-admin = %d", c.method, c.path, code)
@@ -167,24 +325,22 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 		{"/api/agents/" + testAgentID + "/approve", `{"pin":"` + testPin + `","currentPassword":"wrong"}`},
 		{"/api/agents/" + testAgentID + "/revoke", `{}`},
 		{"/api/agents/" + testAgentID + "/revoke", `{"currentPassword":"wrong"}`},
+		{"/api/agents/" + testAgentID + "/rotate", `{}`},
+		{"/api/agents/" + testAgentID + "/rotate", `{"currentPassword":"wrong"}`},
+		{"/api/agents/hub/rotate", `{}`},
+		{"/api/agents/hub/rotate/finish", `{"force":true,"currentPassword":"wrong"}`},
 	} {
 		code, body, _ := f.do(f.admin, "POST", c.path, c.body)
-		if code != http.StatusForbidden || !strings.Contains(body["error"].(string), "password") {
-			t.Errorf("%s %s = %d %v", c.path, c.body, code, body)
-		}
+		errIf(t, code != http.StatusForbidden || !strings.Contains(body["error"].(string), "password"), "%s %s = %d %v", c.path, c.body, code, body)
 	}
-	if len(hub.calls) != 0 {
-		t.Fatalf("hub called without re-auth: %v", hub.calls)
-	}
+	failIf(t, len(hub.calls) != 0, "hub called without re-auth: %v", hub.calls)
 
 	pw := `"currentPassword":"` + remotesTestPassword + `"`
 	req := httptest.NewRequest("POST", "/api/agents/tokens", strings.NewReader(`{"name":" web-2 ","expectedHost":"web-2.example","ttlSecs":300,`+pw+`}`))
 	req.Header.Set("X-Auth", f.admin)
 	rec := httptest.NewRecorder()
 	f.router.ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enrollment":"fbe1.x.y.z@h:1"`) {
-		t.Fatalf("issue = %d %s", rec.Code, rec.Body)
-	}
+	failIf(t, rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enrollment":"fbe1.x.y.z@h:1"`), "issue = %d %s", rec.Code, rec.Body)
 	if rec.Header().Get("Cache-Control") != "no-store" {
 		t.Error("token response may be cached")
 	}
@@ -194,6 +350,15 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 	if code, body, _ := f.do(f.admin, "POST", "/api/agents/"+testAgentID+"/revoke", `{`+pw+`}`); code != 200 || body["wasConnected"] != true {
 		t.Fatalf("revoke = %d %v", code, body)
 	}
+	if code, body, _ := f.do(f.admin, "POST", "/api/agents/"+testAgentID+"/rotate", `{`+pw+`}`); code != 200 || body["newAgentId"] != "zzzzzzzzzzzzzzzzzzzzzzzzzz" || body["completed"] != true {
+		t.Fatalf("rotate = %d %v", code, body)
+	}
+	if code, body, _ := f.do(f.admin, "POST", "/api/agents/hub/rotate", `{`+pw+`}`); code != 200 || body["nextHubPin"] != testPin || len(body["unackedAgents"].([]any)) != 1 {
+		t.Fatalf("hub rotate = %d %v", code, body)
+	}
+	if code, body, _ := f.do(f.admin, "POST", "/api/agents/hub/rotate/finish", `{"force":true,`+pw+`}`); code != 200 || body["hubPin"] != testPin {
+		t.Fatalf("hub finish = %d %v", code, body)
+	}
 	// Cancel and disconnect reduce exposure or are recoverable: no re-auth.
 	if code, body, _ := f.do(f.admin, "DELETE", "/api/agents/tokens/"+testTokenID, ""); code != 200 || body["wasOutstanding"] != true {
 		t.Fatalf("cancel = %d %v", code, body)
@@ -201,11 +366,9 @@ func TestAgentsSensitiveActionsNeedPassword(t *testing.T) {
 	if code, body, _ := f.do(f.admin, "POST", "/api/agents/"+testAgentID+"/disconnect", ""); code != 200 || body["wasConnected"] != true {
 		t.Fatalf("disconnect = %d %v", code, body)
 	}
-	want := []string{"issue:web-2/web-2.example", "approve:" + testAgentID + "/" + testPin, "revoke:" + testAgentID,
-		"cancel:" + testTokenID, "disconnect:" + testAgentID}
-	if strings.Join(hub.calls, ",") != strings.Join(want, ",") {
-		t.Fatalf("calls = %v", hub.calls)
-	}
+	want := []string{"issue:web-2/web-2.example", "approve:" + testAgentID + "/" + testPin, "revoke:" + testAgentID, "rotate:" + testAgentID,
+		"hub-rotate", "hub-finish:true", "cancel:" + testTokenID, "disconnect:" + testAgentID}
+	failIf(t, strings.Join(hub.calls, ",") != strings.Join(want, ","), "calls = %v", hub.calls)
 }
 
 func TestAgentsRejectsBadInput(t *testing.T) {
@@ -271,5 +434,21 @@ func TestAgentsMapsHubErrors(t *testing.T) {
 	}
 	if hubMessage(context.Canceled) != "request cancelled" || hubMessage(http.ErrBodyNotAllowed) != "fbhub call failed" {
 		t.Error("hubMessage fallbacks")
+	}
+}
+
+// failIf stops the test when bad holds.
+func failIf(t *testing.T, bad bool, format string, args ...any) {
+	t.Helper()
+	if bad {
+		t.Fatalf(format, args...)
+	}
+}
+
+// errIf reports a failure when bad holds and goes on.
+func errIf(t *testing.T, bad bool, format string, args ...any) {
+	t.Helper()
+	if bad {
+		t.Errorf(format, args...)
 	}
 }

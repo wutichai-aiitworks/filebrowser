@@ -67,6 +67,24 @@ func (a *agentsAPI) register(api *mux.Router, monkey func(handleFunc, string) ht
 	r.Handle("/{id:[a-z2-7]{26}}/approve", monkey(a.admin(a.approve), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/revoke", monkey(a.admin(a.revoke), "")).Methods("POST")
 	r.Handle("/{id:[a-z2-7]{26}}/disconnect", monkey(a.admin(a.disconnect), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/rotate", monkey(a.admin(a.rotate), "")).Methods("POST")
+	// P5: fbhub's own key.
+	r.Handle("/hub/rotate", monkey(a.admin(a.hubRotateBegin), "")).Methods("POST")
+	r.Handle("/hub/rotate/finish", monkey(a.admin(a.hubRotateFinish), "")).Methods("POST")
+	// P2: read-only browsing (agents_fs.go).
+	r.Handle("/{id:[a-z2-7]{26}}/fs", monkey(a.admin(a.fsList), "")).Methods("GET")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/stat", monkey(a.admin(a.fsStat), "")).Methods("GET")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/download", monkey(a.admin(a.fsDownload), "")).Methods("GET")
+	// P3: writes on the agent's "rw" roots (agents_write.go).
+	r.Handle("/{id:[a-z2-7]{26}}/fs/upload", monkey(a.adminStream(a.fsUpload), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/mkdir", monkey(a.admin(a.fsMkdir), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/create", monkey(a.admin(a.fsCreate), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/rename", monkey(a.admin(a.fsRename), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/chmod", monkey(a.admin(a.fsChmod), "")).Methods("POST")
+	// P5: passkey approvals the AGENT verifies, for delete and for gated
+	// overwrite and rename (agents_write.go).
+	r.Handle("/{id:[a-z2-7]{26}}/fs/approve", monkey(a.admin(a.fsApproveBegin), "")).Methods("POST")
+	r.Handle("/{id:[a-z2-7]{26}}/fs/delete", monkey(a.admin(a.fsDelete), "")).Methods("POST")
 }
 
 // admin wraps fn with the admin check, a body cap and no-store caching
@@ -228,6 +246,72 @@ func (a *agentsAPI) revoke(w http.ResponseWriter, r *http.Request, d *data) (int
 	return renderJSON(w, r, map[string]any{"agent": rec, "wasConnected": was})
 }
 
+// rotate has a live agent replace its key (P4). Like revoke, it changes
+// who the hub trusts, so it needs the admin's password.
+func (a *agentsAPI) rotate(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	id := mux.Vars(r)["id"]
+	rot, err := a.hub.RotateKey(r.Context(), id)
+	if err != nil {
+		log.Printf("agents: admin=%s rotate agent %s refused: %s", d.user.Username, id, hubMessage(err))
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s rotated key of agent %s -> %s completed=%t", d.user.Username, id, rot.NewAgentID, rot.Completed)
+	return renderJSON(w, r, rot)
+}
+
+// hubRotateBegin starts rotating fbhub's own key (P5). It changes which
+// hub key every agent trusts, so it needs the admin's password.
+func (a *agentsAPI) hubRotateBegin(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	rot, err := a.hub.BeginHubRotation(r.Context())
+	if err != nil {
+		log.Printf("agents: admin=%s begin hub key rotation refused: %s", d.user.Username, hubMessage(err))
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s began hub key rotation %s -> %s (waiting for %d agents)", d.user.Username, rot.HubPin, rot.NextHubPin, len(rot.Unacked))
+	return renderJSON(w, r, rot)
+}
+
+// hubRotateFinish switches fbhub to its next key and retires the old one.
+// 409 while agents haven't recorded the next key, unless force (they must
+// then re-enroll).
+func (a *agentsAPI) hubRotateFinish(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
+	var req struct {
+		CurrentPassword string `json:"currentPassword"`
+		Force           bool   `json:"force"`
+	}
+	if err := decodeAgentsBody(r, &req); err != nil {
+		return writeError(w, http.StatusBadRequest, err)
+	}
+	if st, err := agentsReauth(d, req.CurrentPassword); st != 0 {
+		return writeError(w, st, err)
+	}
+	rot, err := a.hub.FinishHubRotation(r.Context(), req.Force)
+	if err != nil {
+		log.Printf("agents: admin=%s finish hub key rotation (force=%t) refused: %s", d.user.Username, req.Force, hubMessage(err))
+		return a.hubError(w, err)
+	}
+	log.Printf("agents: admin=%s finished hub key rotation -> %s force=%t left_behind=%d", d.user.Username, rot.HubPin, req.Force, len(rot.Unacked))
+	return renderJSON(w, r, rot)
+}
+
 func (a *agentsAPI) disconnect(w http.ResponseWriter, r *http.Request, d *data) (int, error) {
 	id := mux.Vars(r)["id"]
 	was, err := a.hub.Disconnect(r.Context(), id)
@@ -288,8 +372,14 @@ func (a *agentsAPI) hubError(w http.ResponseWriter, err error) (int, error) {
 			st = http.StatusConflict
 		case agents.KindExhausted:
 			st = http.StatusTooManyRequests
-		case agents.KindUnavailable:
+		case agents.KindUnavailable, agents.KindIntegrity:
 			st = http.StatusBadGateway
+		case agents.KindDenied:
+			st = http.StatusForbidden
+		case agents.KindExists:
+			st = http.StatusConflict
+		case agents.KindTooLarge:
+			st = http.StatusRequestEntityTooLarge
 		}
 	}
 	return writeError(w, st, errors.New(hubMessage(err)))

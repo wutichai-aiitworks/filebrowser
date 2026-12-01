@@ -3,8 +3,8 @@
 // Spoken only over fbhub's Unix socket, by filebrowser (and the `fbhub`
 // CLI). It is never exposed on a network. fbhub checks the caller's uid
 // against `control.allow_uids` on every connection, and the socket lives in
-// an owner-only directory. File operations are added in P2 (read-only) and
-// P3 (write, no delete in v1); each is forwarded to exactly one agent.
+// an owner-only directory. File operations (P2: read-only; P3: write; P5: passkey-approved delete) are
+// forwarded to exactly one agent.
 syntax = "proto3";
 
 package fbhub.v1;
@@ -44,6 +44,71 @@ service Hub {
   // session is told Revoked and closed. Re-adding the host needs a new key
   // and a new token.
   rpc Revoke(RevokeRequest) returns (RevokeResponse);
+
+  // --- P2: read-only file access, forwarded to exactly one agent ----------
+  // `agent_id` must have a live session (UNAVAILABLE otherwise). Paths use
+  // the agent grammar ("/" lists roots, "/<root>/…"); fbhub validates them
+  // before forwarding and re-validates everything the agent returns. Agent
+  // refusals keep their code (NOT_FOUND, PERMISSION_DENIED,
+  // FAILED_PRECONDITION, INVALID_ARGUMENT, RESOURCE_EXHAUSTED). Optional
+  // metadata `x-fb-user` and `x-fb-req` go into both sides' audit logs.
+  rpc Stat(FileRequest) returns (FileInfo);
+  rpc Lstat(FileRequest) returns (FileInfo);
+  rpc RealPath(FileRequest) returns (RealPathResponse);
+  rpc ReadDir(FileRequest) returns (stream DirChunk);
+  // One `info`, `data` chunks (at most 256 KiB), then a `trailer` whose
+  // SHA-256 fbhub has already verified; a mismatch ends the stream with
+  // DATA_LOSS instead.
+  rpc Open(OpenFileRequest) returns (stream OpenChunk);
+
+  // --- P3: writes, forwarded to one agent; only on "rw" roots -------------
+  // Delete is P5 (below). fbhub re-checks the agent's reported policy
+  // (read-only roots, chmod, max_file_bytes) before forwarding; the agent
+  // enforces its own policy regardless. Refusals add ALREADY_EXISTS and
+  // OUT_OF_RANGE (too large).
+
+  // Put: `header` (with agent_id), `data` chunks of at most 256 KiB, then
+  // `trailer` with the byte count and SHA-256. fbhub recomputes both and
+  // forwards the trailer only if they match (DATA_LOSS otherwise), so the
+  // agent discards the upload.
+  rpc Put(stream PutFileMsg) returns (FileInfo);
+  rpc CreateExcl(FileRequest) returns (FileInfo);
+  rpc MkdirAll(FileRequest) returns (FileInfo);
+  rpc Rename(RenameFileRequest) returns (FileInfo);
+  rpc Chmod(ChmodFileRequest) returns (FileInfo);
+
+  // --- P4 --------------------------------------------------------------
+  // RotateKey has a connected, active agent replace its key. The agent's ID
+  // changes with its key (IDs are derived from keys); the record keeps its
+  // name and history, and the old key is refused once the agent has
+  // reconnected with the new one. UNAVAILABLE if the agent is offline.
+  rpc RotateKey(RotateKeyRequest) returns (RotateKeyResponse);
+
+  // --- P5: passkey approvals, forwarded; the AGENT verifies -------------
+  // BeginApproval: the agent's one-time challenge for one delete,
+  // overwrite or rename its policy gates (RootInfo delete / overwrite /
+  // rename = "passkey"). The assertion then goes with Delete, Put's header
+  // or Rename; without one, a gated overwrite or rename is refused.
+  rpc BeginApproval(BeginApprovalFileRequest) returns (ApprovalChallenge);
+  rpc Delete(DeleteFileRequest) returns (DeleteFileResponse);
+
+  // --- P5: fbhub's own key ---------------------------------------------
+  // BeginHubRotation creates fbhub's next key (or returns the one in
+  // progress) and its `statement`. Agents accept a hub key only with an
+  // authorization: the statement signed by an offline rotation key they
+  // list (B5). Called again with that authorization, fbhub checks it
+  // against hub.toml rotation_keys and announces the key to agents, which
+  // then accept either key. FinishHubRotation switches to it and retires
+  // the old key everywhere; FAILED_PRECONDITION before it is authorized,
+  // and while active agents haven't recorded it, unless force (those
+  // agents must then re-enroll).
+  //
+  // B3: IssueToken, Approve, Revoke, RotateKey and the hub rotation RPCs
+  // need a peer uid in control.admin_uids (default: root); others get
+  // PERMISSION_DENIED. ListEnrollments shows a pending agent's pin only to
+  // admins.
+  rpc BeginHubRotation(BeginHubRotationRequest) returns (HubRotationResponse);
+  rpc FinishHubRotation(FinishHubRotationRequest) returns (HubRotationResponse);
 }
 
 message StatusRequest {}
@@ -52,6 +117,10 @@ message StatusResponse {
   string hub_pin = 1;
   string version = 2;
   uint32 sessions = 3;
+  // P5: set while a hub key rotation is in progress.
+  string next_hub_pin = 4;
+  // Active agents that haven't recorded next_hub_pin yet (names).
+  repeated string unacked_agents = 5;
 }
 
 message ListAgentsRequest {}
@@ -69,6 +138,31 @@ message AgentInfo {
   int64 connected_unix_ms = 8;
   // 0 until the first heartbeat arrives.
   int64 last_heartbeat_unix_ms = 9;
+  // The agent's effective local policy, as it reported it: display only.
+  Policy policy = 10;
+}
+
+message Policy {
+  repeated RootInfo roots = 1;
+  uint32 max_streams = 2;
+  uint64 max_bandwidth_bps = 3;
+  uint32 rpc_timeout_secs = 4;
+  repeated string deny_globs = 5;
+  // What confines the agent process ("landlock (…)" or "none: …").
+  string isolation = 6;
+  repeated string approvers = 7;
+}
+
+message RootInfo {
+  string name = 1;
+  string path = 2;
+  string mode = 3;
+  bool chmod = 4;
+  uint64 max_file_bytes = 5;
+  string delete = 6;
+  // "allow" or "passkey" (P5).
+  string overwrite = 7;
+  string rename = 8;
 }
 
 message ListAgentsResponse {
@@ -130,6 +224,10 @@ message Enrollment {
   int64 approved_unix_ms = 9;
   int64 revoked_unix_ms = 10;
   bool connected = 11;
+  // P4: when the key last rotated (0 = never), and whether a rotation is
+  // waiting for the agent to reconnect with its new key.
+  int64 rotated_unix_ms = 12;
+  bool rotation_pending = 13;
 }
 
 message TokenInfo {
@@ -164,4 +262,200 @@ message RevokeRequest {
 message RevokeResponse {
   Enrollment agent = 1;
   bool was_connected = 2;
+}
+
+message FileRequest {
+  string agent_id = 1;
+  string path = 2;
+}
+
+message OpenFileRequest {
+  string agent_id = 1;
+  string path = 2;
+  uint64 offset = 3;
+  // 0 means to the end of the file.
+  uint64 limit = 4;
+}
+
+enum FileKind {
+  FILE_KIND_UNSPECIFIED = 0;
+  FILE_KIND_FILE = 1;
+  FILE_KIND_DIR = 2;
+  FILE_KIND_SYMLINK = 3;
+  FILE_KIND_OTHER = 4;
+}
+
+message FileInfo {
+  string name = 1;
+  FileKind kind = 2;
+  uint64 size = 3;
+  uint32 mode = 4;
+  int64 mtime_unix_ms = 5;
+}
+
+message RealPathResponse {
+  string path = 1;
+}
+
+message DirChunk {
+  repeated FileInfo entries = 1;
+  bool truncated = 2;
+  // Entries the agent or fbhub left out as unsafe to pass on.
+  uint32 skipped = 3;
+}
+
+message OpenChunk {
+  oneof part {
+    FileInfo info = 1;
+    bytes data = 2;
+    OpenTrailer trailer = 3;
+  }
+}
+
+message OpenTrailer {
+  uint64 bytes = 1;
+  bytes sha256 = 2;
+}
+
+message PutFileHeader {
+  string agent_id = 1;
+  string path = 2;
+  bool replace = 3;
+  // 0 means the root's max_file_bytes.
+  uint64 limit = 4;
+  int64 mtime_unix_ms = 5;
+  // P5: approval to replace an existing file (BeginApproval overwrite).
+  bytes nonce = 6;
+  Approval approval = 7;
+}
+
+message PutFileTrailer {
+  uint64 bytes = 1;
+  bytes sha256 = 2;
+}
+
+message PutFileMsg {
+  oneof part {
+    PutFileHeader header = 1;
+    bytes data = 2;
+    PutFileTrailer trailer = 3;
+  }
+}
+
+message RenameFileRequest {
+  string agent_id = 1;
+  string from = 2;
+  string to = 3;
+  bool replace = 4;
+  // P5: approval for exactly this rename (BeginApproval rename).
+  bytes nonce = 5;
+  Approval approval = 6;
+}
+
+message ChmodFileRequest {
+  string agent_id = 1;
+  string path = 2;
+  uint32 mode = 3;
+}
+
+message RotateKeyRequest {
+  string agent_id = 1;
+}
+
+message RotateKeyResponse {
+  // The agent's ID and fingerprint after the rotation.
+  string new_agent_id = 1;
+  string new_pin = 2;
+  // True once the agent has reconnected with the new key (usually within
+  // a second); false while it is still pending (fbhub finishes it when
+  // the agent next connects).
+  bool completed = 3;
+}
+
+message DeleteOp {
+  string path = 1;
+  bool recursive = 2;
+}
+
+message OverwriteOp {
+  string path = 1;
+}
+
+message RenameOp {
+  string from = 1;
+  string to = 2;
+  bool replace = 3;
+}
+
+message BeginApprovalFileRequest {
+  string agent_id = 1;
+  oneof op {
+    DeleteOp delete = 2;
+    OverwriteOp overwrite = 3;
+    RenameOp rename = 4;
+  }
+}
+
+message AllowedCredential {
+  string rp_id = 1;
+  bytes credential_id = 2;
+}
+
+message ApprovalChallenge {
+  bytes nonce = 1;
+  bytes challenge = 2;
+  int64 expires_unix_ms = 3;
+  repeated AllowedCredential allow = 4;
+  // The exact text approved: `challenge` is its SHA-256. Lines key=value:
+  // fbagent-approve/2, op, agent, the operation's arguments (path and
+  // recursive; path; from, to and replace), the object found there
+  // (object=kind:dev:ino:size:ctime_ns, replaces=… for a rename's
+  // destination, entries and tree for a recursive delete), nonce
+  // (base64url) and expires. A client must check, before anyone signs,
+  // that SHA-256(intent) is `challenge` and that op, agent and arguments
+  // are the operation the person chose: the relay could swap them.
+  string intent = 5;
+}
+
+message Approval {
+  bytes credential_id = 1;
+  bytes authenticator_data = 2;
+  bytes client_data_json = 3;
+  bytes signature = 4;
+}
+
+message DeleteFileRequest {
+  string agent_id = 1;
+  string path = 2;
+  bool recursive = 3;
+  bytes nonce = 4;
+  Approval approval = 5;
+}
+
+message DeleteFileResponse {
+  string approved_by = 1;
+}
+
+message BeginHubRotationRequest {
+  // B5: the rotation key (ed25519 SPKI DER) and its signature over the
+  // statement; empty to create the next key and get the statement.
+  bytes authorizer = 1;
+  bytes signature = 2;
+}
+
+message FinishHubRotationRequest {
+  bool force = 1;
+}
+
+message HubRotationResponse {
+  // Begin: the current pin; finish: the new one.
+  string hub_pin = 1;
+  // Begin: the next pin; finish: empty.
+  string next_hub_pin = 2;
+  // Begin: agents yet to record the next key; finish: agents left behind.
+  repeated string unacked_agents = 3;
+  // Begin: what a rotation key signs to authorize the next key.
+  string statement = 4;
+  // Begin: whether the next key is authorized (and announced).
+  bool authorized = 5;
 }
