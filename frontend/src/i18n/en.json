@@ -78,7 +78,7 @@
     "home": "Home",
     "lastModified": "Last modified",
     "loading": "Loading...",
-    "lonely": "It feels lonely here...",
+    "lonely": "This folder is empty. Drop files here or create something new.",
     "metadata": "Metadata",
     "multipleSelectionEnabled": "Multiple selection enabled",
     "name": "Name",
@@ -96,7 +96,9 @@
       "semicolon": "Semicolon (;)",
       "both": "Both (,) and (;)"
     },
-    "fileEncoding": "File Encoding"
+    "fileEncoding": "File Encoding",
+    "folderCount": "No folders | 1 folder | {n} folders",
+    "fileCount": "No files | 1 file | {n} files"
   },
   "help": {
     "click": "select file or directory",

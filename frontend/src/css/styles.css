@@ -20,6 +20,7 @@
 @import "./theme.css";
 @import "./remotes.css";
 @import "./scm.css";
+@import "./luxe.css";
 
 /* For testing only
  :focus {

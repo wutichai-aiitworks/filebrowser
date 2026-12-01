@@ -2,6 +2,10 @@
   <div class="dashboard">
     <header-bar showMenu showLogo />
 
+    <div class="page-head settings-head">
+      <h1>{{ t("sidebar.settings") }}</h1>
+    </div>
+
     <div id="nav">
       <div class="wrapper">
         <ul>

@@ -7,6 +7,10 @@
     />
 
     <breadcrumbs base="/files"><repo-chip /></breadcrumbs>
+    <div v-if="!error && fileStore.req?.isDir" class="page-head">
+      <h1>{{ pageTitle }}</h1>
+      <p>{{ pageSummary }}</p>
+    </div>
     <errors v-if="error" :errorCode="error.status" />
     <component v-else-if="currentView" :is="currentView"></component>
     <div v-else>
@@ -38,6 +42,7 @@ import { useFileStore } from "@/stores/file";
 import { useLayoutStore } from "@/stores/layout";
 
 import HeaderBar from "@/components/header/HeaderBar.vue";
+import { folderTitle } from "@/utils/pageHead";
 import Breadcrumbs from "@/components/Breadcrumbs.vue";
 import RepoChip from "@/components/scm/RepoChip.vue";
 import Errors from "@/views/Errors.vue";
@@ -66,6 +71,18 @@ const { t } = useI18n({});
 let fetchDataController = new AbortController();
 
 const error = ref<StatusError | null>(null);
+
+/** The folder being listed, as the page title ("My files" at the root). */
+const pageTitle = computed(() =>
+  folderTitle(route.path, "/files", t("sidebar.myFiles"))
+);
+
+/** "3 folders · 12 files" under the title. */
+const pageSummary = computed(() => {
+  const d = fileStore.req?.numDirs ?? 0;
+  const f = fileStore.req?.numFiles ?? 0;
+  return `${t("files.folderCount", d)} · ${t("files.fileCount", f)}`;
+});
 
 const currentView = computed(() => {
   if (fileStore.req?.type === undefined) {

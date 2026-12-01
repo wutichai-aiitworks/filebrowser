@@ -1,0 +1,499 @@
+/*
+ * Quiet luxury — the presentation layer on top of the design tokens.
+ *
+ * Loaded last. It refines the selectors theme.css already styles (it does
+ * not fork them), so operator branding (custom.css) and every existing
+ * component keep working. Principles:
+ *   - ink-black type and primary actions on warm ivory paper;
+ *   - one champagne accent, reserved for focus, selection and emphasis;
+ *   - an editorial serif (Fraunces) for titles only, Inter for everything
+ *     else, with a slightly larger, calmer body size;
+ *   - hairlines before shadows; generous, consistent spacing.
+ */
+
+/* ───────────────────────── Typography ───────────────────────── */
+html {
+  font-size: 15px;
+}
+body {
+  font-feature-settings:
+    "cv11" 1,
+    "ss01" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.003em;
+}
+::selection {
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink);
+}
+
+.ds-display,
+.page-head h1,
+.card .card-title h2,
+.login__headline,
+.login__form h1,
+.brand-name {
+  font-family: var(--ds-font-display);
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 30;
+  letter-spacing: -0.012em;
+}
+
+/* Keyboard focus: a champagne ring, never a browser default. */
+:focus-visible {
+  outline: 2px solid var(--ds-brand-ring);
+  outline-offset: 2px;
+}
+
+/* ───────────────────────── Header ───────────────────────── */
+header {
+  height: 4rem;
+  padding: 0 1rem 0 1.25rem;
+  background: color-mix(in srgb, var(--ds-canvas) 82%, transparent);
+  border-bottom: 1px solid var(--ds-border);
+}
+header img {
+  height: 1.9rem;
+  width: 1.9rem;
+  margin-right: 0.6rem;
+  border-radius: 9px;
+}
+header .brand-name {
+  margin-right: 1.5rem;
+  font-size: 1.12rem;
+  font-weight: 560;
+  color: var(--ds-ink);
+  white-space: nowrap;
+}
+header .action {
+  border-radius: 10px;
+}
+header .action i {
+  font-size: 1.3rem;
+  color: var(--ds-muted);
+}
+
+#search {
+  max-width: 34rem;
+  height: 2.6rem;
+}
+#search #input {
+  border-radius: 999px;
+  background: var(--ds-surface-2);
+  padding-left: 0.4rem;
+}
+#search #input:focus-within {
+  background: var(--ds-surface);
+  border-color: var(--ds-border-strong);
+  box-shadow: 0 0 0 4px var(--ds-accent-soft);
+}
+
+/* ───────────────────────── Sidebar ───────────────────────── */
+nav {
+  padding: 1.25rem 0.9rem 0;
+}
+nav .action {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--ds-text);
+  position: relative;
+}
+nav .action:hover {
+  background: var(--ds-brand-soft);
+}
+nav .action i {
+  color: var(--ds-subtle);
+}
+nav .action:hover i {
+  color: var(--ds-ink);
+}
+nav .action.active,
+nav .router-link-active.action {
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  box-shadow:
+    var(--ds-shadow-xs),
+    inset 0 0 0 1px var(--ds-border);
+}
+nav .action.active::before,
+nav .router-link-active.action::before {
+  content: "";
+  position: absolute;
+  left: -0.9rem;
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--ds-accent);
+}
+nav .action.active i,
+nav .router-link-active.action i {
+  color: var(--ds-accent-strong);
+}
+
+/* Account: a quiet card with an ink monogram disc. */
+nav .action.account {
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  box-shadow: var(--ds-shadow-xs);
+}
+nav .action.account i {
+  width: 2rem;
+  height: 2rem;
+  background: var(--ds-brand);
+  color: var(--ds-on-brand);
+  box-shadow:
+    0 0 0 2px var(--ds-surface),
+    0 0 0 3px var(--ds-accent-soft);
+}
+nav .action.account span {
+  font-size: 0.95rem;
+}
+
+nav > div:not(.sidebar-footer)::before {
+  left: 0.75rem;
+  right: 0.75rem;
+}
+.sidebar-group-label {
+  display: block;
+  margin: 0.35rem 0.75rem 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ds-subtle);
+}
+
+/* Storage meter and version: small print, not furniture. */
+.sidebar-footer {
+  padding: 1rem 0.75rem 1.25rem;
+}
+.vue-simple-progress {
+  height: 4px !important;
+}
+.credits {
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--ds-subtle);
+}
+
+.sidebar-version {
+  font-family: var(--ds-font) !important;
+  font-size: 0.68rem !important;
+  letter-spacing: 0.04em;
+  color: var(--ds-subtle) !important;
+}
+header .action:hover i {
+  color: var(--ds-ink);
+}
+
+/* ───────────────────────── Main, breadcrumbs, page head ───────────────── */
+main {
+  margin-right: 2rem;
+}
+.breadcrumbs {
+  background: color-mix(in srgb, var(--ds-canvas) 90%, transparent);
+  border-bottom: 0;
+  font-size: 0.86rem;
+  padding-top: 0.9rem;
+}
+.breadcrumbs > span:last-child > a {
+  font-weight: 500;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0.35rem 0 0.2rem;
+  padding: 0 0.15rem;
+}
+.page-head h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 2.4vw, 2.15rem);
+  font-weight: 480;
+  line-height: 1.12;
+  color: var(--ds-ink);
+  overflow-wrap: anywhere;
+}
+.settings-head {
+  margin: 0.25rem 0 1.25rem;
+}
+.page-head p {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────────────── Buttons ───────────────────────── */
+.button {
+  min-height: 2.5rem;
+  padding: 0.55em 1.25em;
+  border-radius: 10px;
+  font-weight: 560;
+  letter-spacing: 0;
+  box-shadow:
+    var(--ds-shadow-xs),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.button:hover {
+  box-shadow: var(--ds-shadow-sm);
+}
+.button--flat {
+  background: var(--ds-surface);
+  border-color: var(--ds-border-strong);
+}
+.button--flat:hover {
+  background: var(--ds-surface-2);
+  border-color: color-mix(in srgb, var(--ds-ink) 26%, transparent);
+}
+
+/* ───────────────────────── Inputs ───────────────────────── */
+.input,
+.card select,
+.card input[type="text"],
+.card input[type="password"],
+.card input[type="number"],
+.card input[type="email"] {
+  min-height: 2.6rem;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  background: var(--ds-surface);
+}
+.input:focus,
+.card select:focus,
+.card input:focus {
+  border-color: var(--ds-accent);
+  box-shadow: 0 0 0 4px var(--ds-accent-soft);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--ds-brand);
+  width: 1.05rem;
+  height: 1.05rem;
+}
+:root.dark input[type="checkbox"],
+:root.dark input[type="radio"] {
+  accent-color: var(--ds-accent);
+}
+
+/* ───────────────────────── Cards ───────────────────────── */
+.card {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-xs);
+}
+.card .card-title {
+  padding: 1.6rem 1.75rem 0.5rem;
+}
+.card .card-title h2 {
+  font-size: 1.4rem;
+  font-weight: 500;
+  color: var(--ds-ink);
+}
+.card > div {
+  padding-left: 1.75rem;
+  padding-right: 1.75rem;
+}
+.card h3 {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ds-subtle);
+}
+.card p,
+.card .small {
+  line-height: 1.6;
+}
+.card-content table {
+  margin: 0 -1.75rem;
+}
+.card pre {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* ───────────────────────── File listing ───────────────────────── */
+.file-icons [data-dir="true"] i {
+  color: var(--ds-folder);
+}
+#listing h2 {
+  margin: 1.5rem 0 0.4rem 0.25rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ds-subtle);
+}
+#listing.list {
+  margin-top: 1.25rem;
+}
+#listing.list .item {
+  padding: 0.82rem 1.25rem;
+}
+#listing.list .item .name {
+  font-size: 0.95rem;
+}
+#listing.list .item:not(.header):hover {
+  background: color-mix(in srgb, var(--ds-surface-2) 70%, var(--ds-surface));
+}
+#listing.list .item.header {
+  background: var(--ds-surface);
+  padding: 0.75rem 1.25rem;
+}
+#listing.list .item.header p {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ds-subtle);
+}
+#listing .item[aria-selected="true"] {
+  background: var(--ds-accent-soft) !important;
+  box-shadow: inset 2px 0 0 var(--ds-accent);
+}
+#listing.mosaic .item {
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+#listing #multiple-selection {
+  border-radius: 14px;
+}
+
+.message {
+  font-family: var(--ds-font-display);
+  font-size: 1.35rem;
+  font-weight: 450;
+}
+
+/* ───────────────────────── Settings ─────────────────────────
+   Desktop: the section list becomes a vertical rail beside the content,
+   so nine sections stay readable; phones keep the scrolling tab row. */
+@media (min-width: 1025px) {
+  .dashboard:has(> #nav) {
+    display: grid;
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+    column-gap: 2rem;
+    align-items: start;
+  }
+  .dashboard:has(> #nav) > header,
+  .dashboard:has(> #nav) > .settings-head {
+    grid-column: 1 / -1;
+  }
+  .dashboard:has(> #nav) > #nav {
+    grid-column: 1;
+    position: sticky;
+    top: 5rem;
+  }
+  .dashboard:has(> #nav) > :not(header):not(#nav) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .dashboard #nav .wrapper {
+    border-bottom: 0;
+    width: auto;
+  }
+  .dashboard #nav ul {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .dashboard #nav ul a {
+    display: block;
+  }
+  .dashboard #nav ul li {
+    position: relative;
+    padding: 0.55rem 0.85rem;
+    border: 0;
+    border-radius: 10px;
+    color: var(--ds-text);
+    text-align: left;
+  }
+  .dashboard #nav ul li:hover {
+    background: var(--ds-brand-soft);
+  }
+  .dashboard #nav ul li.active {
+    background: var(--ds-surface);
+    box-shadow:
+      var(--ds-shadow-xs),
+      inset 0 0 0 1px var(--ds-border);
+    font-weight: 560;
+  }
+  .dashboard #nav ul li.active::before {
+    content: "";
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 24%;
+    bottom: 24%;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--ds-accent);
+  }
+}
+
+/* ───────────────────────── Login ───────────────────────── */
+.login__brand {
+  background:
+    radial-gradient(
+      110% 70% at 100% 0%,
+      rgba(207, 174, 116, 0.18) 0%,
+      rgba(207, 174, 116, 0) 55%
+    ),
+    radial-gradient(
+      80% 60% at 0% 100%,
+      rgba(120, 100, 70, 0.22) 0%,
+      rgba(120, 100, 70, 0) 60%
+    ),
+    linear-gradient(165deg, #1c1c20 0%, #121215 55%, #0b0b0d 100%);
+}
+.login__brand-name {
+  font-family: var(--ds-font-display);
+  font-size: 1.2rem;
+  font-weight: 520;
+}
+.login__headline {
+  font-size: clamp(2.1rem, 3.4vw, 3.2rem);
+  font-weight: 420;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.login__form h1 {
+  font-size: 2rem;
+  font-weight: 480;
+}
+
+/* ───────────────────────── Toasts & dialogs ───────────────────────── */
+.card.floating {
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-lg);
+}
+
+/* ───────────────────────── Phones ───────────────────────── */
+@media (max-width: 736px) {
+  html {
+    font-size: 15px;
+  }
+  header .brand-name {
+    display: none;
+  }
+  main {
+    margin-right: 0;
+  }
+  .page-head h1 {
+    font-size: 1.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
