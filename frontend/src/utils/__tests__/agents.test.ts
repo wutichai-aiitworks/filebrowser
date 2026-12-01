@@ -5,6 +5,7 @@ import {
   approvalHeader,
   approverSnippet,
   b64url,
+  challengeIsFor,
   credentialsFor,
   fromB64url,
   bandwidth,
@@ -304,5 +305,75 @@ describe("passkey helpers", () => {
     const h = approvalHeader(a);
     expect(h).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(JSON.parse(new TextDecoder().decode(fromB64url(h)))).toEqual(a);
+  });
+});
+
+describe("challengeIsFor (B1)", () => {
+  const nonce = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE";
+  const intentOf = (agent: string, op: string, args: string) =>
+    `fbagent-approve/2\nop=${op}\nagent=${agent}\n${args}object=file:1:2:3:4\nnonce=${nonce}\nexpires=5\n`;
+  const sha = async (s: string) =>
+    b64url(
+      new Uint8Array(
+        await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))
+      )
+    );
+  const challenge = async (intent: string, hashed = intent) =>
+    ({
+      intent,
+      challenge: await sha(hashed),
+      nonce,
+      expiresUnixMs: 5,
+      allow: [],
+    }) as AgentChallenge;
+  const del: AgentApprovalOp = {
+    op: "delete",
+    path: "/r/tmp/a.txt",
+    recursive: false,
+  };
+  const delArgs = "path=/r/tmp/a.txt\nrecursive=false\n";
+
+  it("accepts the challenge for exactly the chosen operation", async () => {
+    expect(
+      await challengeIsFor(
+        await challenge(intentOf("ag", "delete", delArgs)),
+        del,
+        "ag"
+      )
+    ).toBe(true);
+    const mv: AgentApprovalOp = {
+      op: "rename",
+      from: "/r/a",
+      to: "/r/b",
+      replace: true,
+    };
+    expect(
+      await challengeIsFor(
+        await challenge(
+          intentOf(
+            "ag",
+            "rename",
+            "from=/r/a\nto=/r/b\nreplace=true\nreplaces=file:1:9:3:4\n"
+          )
+        ),
+        mv,
+        "ag"
+      )
+    ).toBe(true);
+  });
+
+  it("refuses a swapped operation, agent, argument or hash", async () => {
+    const swapped = intentOf("ag", "delete", "path=/r\nrecursive=true\n");
+    for (const ch of [
+      await challenge(swapped),
+      await challenge(intentOf("ag", "delete", delArgs), swapped),
+      await challenge(intentOf("other", "delete", delArgs)),
+      await challenge(intentOf("ag", "delete", delArgs + "from=/r/x\n")),
+      await challenge(intentOf("ag", "overwrite", "path=/r/tmp/a.txt\n")),
+      await challenge(intentOf("ag", "delete", delArgs).replace("/2", "/1")),
+      await challenge(intentOf("ag", "delete", delArgs + "evil=1\n")),
+    ]) {
+      expect(await challengeIsFor(ch, del, "ag")).toBe(false);
+    }
   });
 });

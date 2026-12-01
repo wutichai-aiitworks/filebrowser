@@ -16,6 +16,10 @@ type HubRotation struct {
 	HubPin     string   `json:"hubPin"`
 	NextHubPin string   `json:"nextHubPin,omitempty"`
 	Unacked    []string `json:"unackedAgents"`
+	// B5: begin only. Agents trust the next key only once an offline
+	// rotation key signs Statement (fbhub rotate-hub begin --rotation-key).
+	Authorized bool   `json:"authorized"`
+	Statement  string `json:"statement,omitempty"`
 }
 
 // maxNames caps the agent names taken from one fbhub answer (display only).
@@ -50,7 +54,13 @@ func hubRotation(r *hubpb.HubRotationResponse, finish bool) (*HubRotation, error
 	if err != nil {
 		return nil, err
 	}
-	return &HubRotation{HubPin: r.GetHubPin(), NextHubPin: r.GetNextHubPin(), Unacked: un}, nil
+	if len(r.GetStatement()) > 512 {
+		return nil, errBadAnswer
+	}
+	return &HubRotation{
+		HubPin: r.GetHubPin(), NextHubPin: r.GetNextHubPin(), Unacked: un,
+		Authorized: r.GetAuthorized(), Statement: r.GetStatement(),
+	}, nil
 }
 
 // BeginHubRotation starts rotating fbhub's own key, or reports the one in

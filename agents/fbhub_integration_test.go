@@ -81,7 +81,7 @@ func TestRealFbhub(t *testing.T) {
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	cfg := fmt.Sprintf("key = %q\nlisten = %q\nallow = [\"127.0.0.0/8\"]\nstate = %q\nheartbeat_secs = 1\n"+
-		"[control]\nsocket = %q\nallow_uids = [%d]\n", p("hub.key"), addr, p("state.json"), p("c.sock"), os.Getuid())
+		"[control]\nsocket = %q\nallow_uids = [%d]\nadmin_uids = [%d]\n", p("hub.key"), addr, p("state.json"), p("c.sock"), os.Getuid(), os.Getuid())
 	must(t, os.WriteFile(p("hub.toml"), []byte(cfg), 0o600))
 	hub := exec.Command(hubBin, "run", "--config", p("hub.toml"))
 	must(t, hub.Start())
@@ -240,22 +240,37 @@ func TestRealFbhub(t *testing.T) {
 		t.Fatalf("second revoke: %v", err)
 	}
 
+	uid, other := fmt.Sprintf("[%d]", os.Getuid()), fmt.Sprintf("[%d]", os.Getuid()+1)
+	restart := func(conf string) *Client {
+		_ = hub.Process.Kill()
+		_ = hub.Wait()
+		_ = os.Remove(p("c.sock"))
+		must(t, os.WriteFile(p("hub.toml"), []byte(conf), 0o600))
+		hub = exec.Command(hubBin, "run", "--config", p("hub.toml"))
+		must(t, hub.Start())
+		h := hub
+		t.Cleanup(func() { _ = h.Process.Kill(); _ = h.Wait() })
+		waitFor(t, "control socket", func() bool { _, err := os.Stat(p("c.sock")); return err == nil })
+		c, err := Dial(p("c.sock"))
+		must(t, err)
+		t.Cleanup(func() { c.Close() })
+		return c
+	}
+
+	// B3: filebrowser's uid without admin_uids (the default) reads, but
+	// can't change the fleet; fbhub says how to do it instead.
+	plain := restart(strings.Replace(cfg, "admin_uids = "+uid, "admin_uids = "+other, 1))
+	_, err = plain.Status(ctx)
+	must(t, err)
+	_, err = plain.IssueToken(ctx, "web-9", "", 60)
+	e, ok := AsError(err)
+	failIf(t, !ok || e.Kind != KindDenied || !strings.Contains(e.Msg, "fbhub admin"), "non-admin issue: %v", err)
+
 	// A hub that doesn't list our uid drops the connection before any
 	// HTTP/2 byte; the admin gets the actionable hint, not transport noise.
-	_ = hub.Process.Kill()
-	_ = hub.Wait()
-	_ = os.Remove(p("c.sock"))
-	locked := strings.Replace(cfg, fmt.Sprintf("allow_uids = [%d]", os.Getuid()), fmt.Sprintf("allow_uids = [%d]", os.Getuid()+1), 1)
-	must(t, os.WriteFile(p("hub.toml"), []byte(locked), 0o600))
-	hub2 := exec.Command(hubBin, "run", "--config", p("hub.toml"))
-	must(t, hub2.Start())
-	t.Cleanup(func() { _ = hub2.Process.Kill(); _ = hub2.Wait() })
-	waitFor(t, "control socket", func() bool { _, err := os.Stat(p("c.sock")); return err == nil })
-	c2, err := Dial(p("c.sock"))
-	must(t, err)
-	defer c2.Close()
+	c2 := restart(strings.ReplaceAll(cfg, uid, other))
 	_, err = c2.Status(ctx)
-	e, ok := AsError(err)
+	e, ok = AsError(err)
 	failIf(t, !ok || e.Kind != KindUnavailable || !strings.Contains(e.Msg, "allow_uids"), "uid not allowed: %v", err)
 }
 

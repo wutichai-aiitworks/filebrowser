@@ -16,6 +16,10 @@ interface AgentHubRotation {
   hubPin: string;
   nextHubPin?: string;
   unackedAgents: string[];
+  /** B5: whether a rotation key authorized the next key (begin). */
+  authorized?: boolean;
+  /** B5: what the rotation key signs. */
+  statement?: string;
 }
 
 interface AgentsStatus {
@@ -150,6 +154,10 @@ interface AgentAllowedCredential {
 
 /** P5: the agent's one-time challenge for one gated operation. */
 interface AgentChallenge {
+  /** B1: the text approved; `challenge` is its SHA-256. */
+  intent: string;
+  /** Entries a recursive delete removes. */
+  entries?: number;
   nonce: string;
   challenge: string;
   expiresUnixMs: number;

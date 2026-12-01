@@ -100,4 +100,14 @@ func realApprovals(ctx context.Context, t *testing.T, c *Client, id, gate string
 	if _, err := c.BeginApproval(ctx, id, ApprovalOp{Op: OpOverwrite, Path: "/up/a/b/f.txt"}); kindOf(err) != KindInvalid {
 		t.Fatalf("challenge for an ungated overwrite: %v", err)
 	}
+
+	// B4: the approval binds the file found when it was issued; another
+	// file renamed into its place before the upload is not replaced.
+	ch := begin(ow)
+	failIf(t, !strings.Contains(ch.Intent, "object=file:"), "intent binds the object: %q", ch.Intent)
+	approved := pk.approve(t, ch)
+	must(t, os.Rename(filepath.Join(gate, "i.txt"), filepath.Join(gate, "g.txt")))
+	err = put("/gate/g.txt", "evil", approved)
+	failIf(t, kindOf(err) != KindDenied || !strings.Contains(err.Error(), "changed since"), "swapped file: %v", err)
+	failIf(t, read("g.txt") != "hhh", "the swapped-in file was replaced")
 }

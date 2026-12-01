@@ -122,10 +122,19 @@ type HubClient interface {
 	Delete(ctx context.Context, in *DeleteFileRequest, opts ...grpc.CallOption) (*DeleteFileResponse, error)
 	// --- P5: fbhub's own key ---------------------------------------------
 	// BeginHubRotation creates fbhub's next key (or returns the one in
-	// progress) and announces it to agents, which then accept either key.
-	// FinishHubRotation switches to it and retires the old key everywhere;
-	// FAILED_PRECONDITION while active agents haven't recorded it, unless
-	// force (those agents must then re-enroll).
+	// progress) and its `statement`. Agents accept a hub key only with an
+	// authorization: the statement signed by an offline rotation key they
+	// list (B5). Called again with that authorization, fbhub checks it
+	// against hub.toml rotation_keys and announces the key to agents, which
+	// then accept either key. FinishHubRotation switches to it and retires
+	// the old key everywhere; FAILED_PRECONDITION before it is authorized,
+	// and while active agents haven't recorded it, unless force (those
+	// agents must then re-enroll).
+	//
+	// B3: IssueToken, Approve, Revoke, RotateKey and the hub rotation RPCs
+	// need a peer uid in control.admin_uids (default: root); others get
+	// PERMISSION_DENIED. ListEnrollments shows a pending agent's pin only to
+	// admins.
 	BeginHubRotation(ctx context.Context, in *BeginHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error)
 	FinishHubRotation(ctx context.Context, in *FinishHubRotationRequest, opts ...grpc.CallOption) (*HubRotationResponse, error)
 }
@@ -459,10 +468,19 @@ type HubServer interface {
 	Delete(context.Context, *DeleteFileRequest) (*DeleteFileResponse, error)
 	// --- P5: fbhub's own key ---------------------------------------------
 	// BeginHubRotation creates fbhub's next key (or returns the one in
-	// progress) and announces it to agents, which then accept either key.
-	// FinishHubRotation switches to it and retires the old key everywhere;
-	// FAILED_PRECONDITION while active agents haven't recorded it, unless
-	// force (those agents must then re-enroll).
+	// progress) and its `statement`. Agents accept a hub key only with an
+	// authorization: the statement signed by an offline rotation key they
+	// list (B5). Called again with that authorization, fbhub checks it
+	// against hub.toml rotation_keys and announces the key to agents, which
+	// then accept either key. FinishHubRotation switches to it and retires
+	// the old key everywhere; FAILED_PRECONDITION before it is authorized,
+	// and while active agents haven't recorded it, unless force (those
+	// agents must then re-enroll).
+	//
+	// B3: IssueToken, Approve, Revoke, RotateKey and the hub rotation RPCs
+	// need a peer uid in control.admin_uids (default: root); others get
+	// PERMISSION_DENIED. ListEnrollments shows a pending agent's pin only to
+	// admins.
 	BeginHubRotation(context.Context, *BeginHubRotationRequest) (*HubRotationResponse, error)
 	FinishHubRotation(context.Context, *FinishHubRotationRequest) (*HubRotationResponse, error)
 	mustEmbedUnimplementedHubServer()

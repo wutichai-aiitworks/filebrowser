@@ -185,22 +185,47 @@ func TestClientUnaryWrites(t *testing.T) {
 	}
 }
 
+// stubIntent is the agent's intent text (fbagent-approve/2) for args.
+func stubIntent(agentID, op, args string, nonce []byte) string {
+	return fmt.Sprintf("fbagent-approve/2\nop=%s\nagent=%s\n%sobject=file:1:2:3:4\nnonce=%s\nexpires=5\n",
+		op, agentID, args, b64url.EncodeToString(nonce))
+}
+
 func (f *fileHub) BeginApproval(_ context.Context, r *hubpb.BeginApprovalFileRequest) (*hubpb.ApprovalChallenge, error) {
 	if f.lie == "bad-challenge" {
 		return &hubpb.ApprovalChallenge{Nonce: []byte("short")}, nil
 	}
+	var name, args string
 	switch op := r.GetOp().(type) {
 	case *hubpb.BeginApprovalFileRequest_Delete:
 		f.put = fmt.Sprintf("begin delete %s recursive=%t", op.Delete.GetPath(), op.Delete.GetRecursive())
+		name, args = "delete", fmt.Sprintf("path=%s\nrecursive=%t\n", op.Delete.GetPath(), op.Delete.GetRecursive())
 	case *hubpb.BeginApprovalFileRequest_Overwrite:
 		f.put = "begin overwrite " + op.Overwrite.GetPath()
+		name, args = "overwrite", "path="+op.Overwrite.GetPath()+"\n"
 	case *hubpb.BeginApprovalFileRequest_Rename:
 		f.put = fmt.Sprintf("begin rename %s -> %s replace=%t", op.Rename.GetFrom(), op.Rename.GetTo(), op.Rename.GetReplace())
+		name, args = "rename", fmt.Sprintf("from=%s\nto=%s\nreplace=%t\n", op.Rename.GetFrom(), op.Rename.GetTo(), op.Rename.GetReplace())
 	default:
 		return nil, status.Error(codes.InvalidArgument, "no operation to approve")
 	}
+	nonce, agent := bytes.Repeat([]byte{1}, 32), r.GetAgentId()
+	intent := stubIntent(agent, name, args, nonce)
+	switch f.lie {
+	case "swap": // a hostile relay: the challenge of another operation
+		intent = stubIntent(agent, "delete", "path=/r\nrecursive=true\n", nonce)
+	case "swap-agent":
+		intent = stubIntent("other", name, args, nonce)
+	case "extra-arg":
+		intent = stubIntent(agent, name, args+"from=/r/evil\n", nonce)
+	}
+	sum := sha256.Sum256([]byte(intent))
+	if f.lie == "swap-hash" { // the intent shown, but the challenge of another
+		other := sha256.Sum256([]byte(stubIntent(agent, "delete", "path=/r\nrecursive=true\n", nonce)))
+		sum = other
+	}
 	return &hubpb.ApprovalChallenge{
-		Nonce: bytes.Repeat([]byte{1}, 32), Challenge: bytes.Repeat([]byte{2}, 32), ExpiresUnixMs: 5,
+		Intent: intent, Nonce: nonce, Challenge: sum[:], ExpiresUnixMs: 5,
 		Allow: []*hubpb.AllowedCredential{{RpId: "localhost", CredentialId: []byte("cred")}},
 	}, nil
 }
@@ -240,6 +265,23 @@ func TestClientPasskeyDelete(t *testing.T) {
 	}
 	if _, err := serveFiles(t, &fileHub{lie: "bad-challenge"}).BeginApproval(ctx, "a", ApprovalOp{Op: OpDelete, Path: "/r/x"}); kindOfErr(err) != KindIntegrity {
 		t.Fatalf("malformed challenge: %v", err)
+	}
+}
+
+// B1: a relay that swaps the challenge for another operation (or agent,
+// or adds an argument) is caught before anyone signs.
+func TestClientRefusesASwappedChallenge(t *testing.T) {
+	ctx := context.Background()
+	op := ApprovalOp{Op: OpDelete, Path: "/r/tmp/a.txt"}
+	ch, err := serveFiles(t, &fileHub{}).BeginApproval(ctx, "a", op)
+	if err != nil || !strings.Contains(ch.Intent, "path=/r/tmp/a.txt\n") {
+		t.Fatalf("honest challenge: %+v, %v", ch, err)
+	}
+	for _, lie := range []string{"swap", "swap-hash", "swap-agent", "extra-arg"} {
+		_, err := serveFiles(t, &fileHub{lie: lie}).BeginApproval(ctx, "a", op)
+		if kindOfErr(err) != KindIntegrity || !strings.Contains(err.Error(), "not for this operation") {
+			t.Errorf("%s: %v", lie, err)
+		}
 	}
 }
 

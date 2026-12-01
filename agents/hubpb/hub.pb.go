@@ -2716,6 +2716,15 @@ type ApprovalChallenge struct {
 	Challenge     []byte                 `protobuf:"bytes,2,opt,name=challenge,proto3" json:"challenge,omitempty"`
 	ExpiresUnixMs int64                  `protobuf:"varint,3,opt,name=expires_unix_ms,json=expiresUnixMs,proto3" json:"expires_unix_ms,omitempty"`
 	Allow         []*AllowedCredential   `protobuf:"bytes,4,rep,name=allow,proto3" json:"allow,omitempty"`
+	// The exact text approved: `challenge` is its SHA-256. Lines key=value:
+	// fbagent-approve/2, op, agent, the operation's arguments (path and
+	// recursive; path; from, to and replace), the object found there
+	// (object=kind:dev:ino:size:ctime_ns, replaces=… for a rename's
+	// destination, entries and tree for a recursive delete), nonce
+	// (base64url) and expires. A client must check, before anyone signs,
+	// that SHA-256(intent) is `challenge` and that op, agent and arguments
+	// are the operation the person chose: the relay could swap them.
+	Intent        string `protobuf:"bytes,5,opt,name=intent,proto3" json:"intent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2776,6 +2785,13 @@ func (x *ApprovalChallenge) GetAllow() []*AllowedCredential {
 		return x.Allow
 	}
 	return nil
+}
+
+func (x *ApprovalChallenge) GetIntent() string {
+	if x != nil {
+		return x.Intent
+	}
+	return ""
 }
 
 type Approval struct {
@@ -2967,7 +2983,11 @@ func (x *DeleteFileResponse) GetApprovedBy() string {
 }
 
 type BeginHubRotationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// B5: the rotation key (ed25519 SPKI DER) and its signature over the
+	// statement; empty to create the next key and get the statement.
+	Authorizer    []byte `protobuf:"bytes,1,opt,name=authorizer,proto3" json:"authorizer,omitempty"`
+	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3000,6 +3020,20 @@ func (x *BeginHubRotationRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use BeginHubRotationRequest.ProtoReflect.Descriptor instead.
 func (*BeginHubRotationRequest) Descriptor() ([]byte, []int) {
 	return file_hub_v1_hub_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *BeginHubRotationRequest) GetAuthorizer() []byte {
+	if x != nil {
+		return x.Authorizer
+	}
+	return nil
+}
+
+func (x *BeginHubRotationRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
 }
 
 type FinishHubRotationRequest struct {
@@ -3054,6 +3088,10 @@ type HubRotationResponse struct {
 	NextHubPin string `protobuf:"bytes,2,opt,name=next_hub_pin,json=nextHubPin,proto3" json:"next_hub_pin,omitempty"`
 	// Begin: agents yet to record the next key; finish: agents left behind.
 	UnackedAgents []string `protobuf:"bytes,3,rep,name=unacked_agents,json=unackedAgents,proto3" json:"unacked_agents,omitempty"`
+	// Begin: what a rotation key signs to authorize the next key.
+	Statement string `protobuf:"bytes,4,opt,name=statement,proto3" json:"statement,omitempty"`
+	// Begin: whether the next key is authorized (and announced).
+	Authorized    bool `protobuf:"varint,5,opt,name=authorized,proto3" json:"authorized,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3107,6 +3145,20 @@ func (x *HubRotationResponse) GetUnackedAgents() []string {
 		return x.UnackedAgents
 	}
 	return nil
+}
+
+func (x *HubRotationResponse) GetStatement() string {
+	if x != nil {
+		return x.Statement
+	}
+	return ""
+}
+
+func (x *HubRotationResponse) GetAuthorized() bool {
+	if x != nil {
+		return x.Authorized
+	}
+	return false
 }
 
 var File_hub_v1_hub_proto protoreflect.FileDescriptor
@@ -3291,12 +3343,13 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\x02op\"M\n" +
 	"\x11AllowedCredential\x12\x13\n" +
 	"\x05rp_id\x18\x01 \x01(\tR\x04rpId\x12#\n" +
-	"\rcredential_id\x18\x02 \x01(\fR\fcredentialId\"\xa2\x01\n" +
+	"\rcredential_id\x18\x02 \x01(\fR\fcredentialId\"\xba\x01\n" +
 	"\x11ApprovalChallenge\x12\x14\n" +
 	"\x05nonce\x18\x01 \x01(\fR\x05nonce\x12\x1c\n" +
 	"\tchallenge\x18\x02 \x01(\fR\tchallenge\x12&\n" +
 	"\x0fexpires_unix_ms\x18\x03 \x01(\x03R\rexpiresUnixMs\x121\n" +
-	"\x05allow\x18\x04 \x03(\v2\x1b.fbhub.v1.AllowedCredentialR\x05allow\"\xa6\x01\n" +
+	"\x05allow\x18\x04 \x03(\v2\x1b.fbhub.v1.AllowedCredentialR\x05allow\x12\x16\n" +
+	"\x06intent\x18\x05 \x01(\tR\x06intent\"\xa6\x01\n" +
 	"\bApproval\x12#\n" +
 	"\rcredential_id\x18\x01 \x01(\fR\fcredentialId\x12-\n" +
 	"\x12authenticator_data\x18\x02 \x01(\fR\x11authenticatorData\x12(\n" +
@@ -3310,15 +3363,23 @@ const file_hub_v1_hub_proto_rawDesc = "" +
 	"\bapproval\x18\x05 \x01(\v2\x12.fbhub.v1.ApprovalR\bapproval\"5\n" +
 	"\x12DeleteFileResponse\x12\x1f\n" +
 	"\vapproved_by\x18\x01 \x01(\tR\n" +
-	"approvedBy\"\x19\n" +
-	"\x17BeginHubRotationRequest\"0\n" +
+	"approvedBy\"W\n" +
+	"\x17BeginHubRotationRequest\x12\x1e\n" +
+	"\n" +
+	"authorizer\x18\x01 \x01(\fR\n" +
+	"authorizer\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"0\n" +
 	"\x18FinishHubRotationRequest\x12\x14\n" +
-	"\x05force\x18\x01 \x01(\bR\x05force\"w\n" +
+	"\x05force\x18\x01 \x01(\bR\x05force\"\xb5\x01\n" +
 	"\x13HubRotationResponse\x12\x17\n" +
 	"\ahub_pin\x18\x01 \x01(\tR\x06hubPin\x12 \n" +
 	"\fnext_hub_pin\x18\x02 \x01(\tR\n" +
 	"nextHubPin\x12%\n" +
-	"\x0eunacked_agents\x18\x03 \x03(\tR\runackedAgents*s\n" +
+	"\x0eunacked_agents\x18\x03 \x03(\tR\runackedAgents\x12\x1c\n" +
+	"\tstatement\x18\x04 \x01(\tR\tstatement\x12\x1e\n" +
+	"\n" +
+	"authorized\x18\x05 \x01(\bR\n" +
+	"authorized*s\n" +
 	"\n" +
 	"AgentState\x12\x1b\n" +
 	"\x17AGENT_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +

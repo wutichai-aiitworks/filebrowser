@@ -865,6 +865,10 @@ const hubUnacked = computed(() => hub.value?.unackedAgents ?? []);
 const hubRotateBegin = () => {
   withPassword(t("agents.reauthHubRotate"), async (pw) => {
     const r = await api.hubRotateBegin(pw);
+    if (r.authorized === false) {
+      $showSuccess(t("agents.hubNeedsAuthorization"));
+      return;
+    }
     $showSuccess(
       r.unackedAgents.length
         ? t("agents.hubWaiting", { names: r.unackedAgents.join(", ") })

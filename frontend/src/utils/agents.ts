@@ -252,3 +252,84 @@ export function credentialsFor(
 ): AgentAllowedCredential[] {
   return allow.filter((a) => a.rpId === host || host.endsWith("." + a.rpId));
 }
+
+const INTENT_KEYS = new Set([
+  "op",
+  "agent",
+  "path",
+  "recursive",
+  "from",
+  "to",
+  "replace",
+  "object",
+  "replaces",
+  "entries",
+  "tree",
+  "nonce",
+  "expires",
+]);
+
+/** The intent lines `op` must carry (besides the agent's object binding). */
+function intentWant(
+  op: AgentApprovalOp,
+  agentId: string,
+  ch: AgentChallenge
+): Record<string, string> {
+  const want: Record<string, string> = {
+    op: op.op,
+    agent: agentId,
+    nonce: ch.nonce,
+    expires: String(ch.expiresUnixMs),
+  };
+  if (op.op === "delete") {
+    want.path = op.path;
+    want.recursive = String(op.recursive);
+  } else if (op.op === "overwrite") {
+    want.path = op.path;
+  } else {
+    want.from = op.from;
+    want.to = op.to;
+    want.replace = String(op.replace);
+  }
+  return want;
+}
+
+/** Parses intent lines; null on a duplicate, unknown or malformed line. */
+function intentLines(intent: string): Map<string, string> | null {
+  const lines = intent.slice(0, -1).split("\n");
+  if (lines[0] !== "fbagent-approve/2" || !intent.endsWith("\n")) return null;
+  const got = new Map<string, string>();
+  for (const l of lines.slice(1)) {
+    const i = l.indexOf("=");
+    const k = l.slice(0, i);
+    if (i < 0 || got.has(k) || !INTENT_KEYS.has(k)) return null;
+    got.set(k, l.slice(i + 1));
+  }
+  return got;
+}
+
+/**
+ * B1: whether `ch` is a challenge for exactly `op` on `agentId`: its
+ * challenge is SHA-256 of its intent, and the intent names that agent,
+ * operation and arguments (with this nonce and expiry). Checked before
+ * anyone signs, so a relay can't swap in another operation's challenge.
+ */
+export async function challengeIsFor(
+  ch: AgentChallenge,
+  op: AgentApprovalOp,
+  agentId: string
+): Promise<boolean> {
+  const intent = ch.intent ?? "";
+  if (intent.length > 8192) return false;
+  const sum = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(intent))
+  );
+  if (b64url(sum) !== ch.challenge) return false;
+  const got = intentLines(intent);
+  if (!got) return false;
+  const want = intentWant(op, agentId, ch);
+  for (const k of ["path", "recursive", "from", "to", "replace"]) {
+    if (!(k in want) && got.has(k)) return false;
+  }
+  return Object.entries(want).every(([k, v]) => got.get(k) === v);
+}

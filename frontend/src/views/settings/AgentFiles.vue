@@ -320,6 +320,7 @@ import { filesize } from "@/utils";
 import {
   b64url,
   bandwidth,
+  challengeIsFor,
   credentialsFor,
   crumbs,
   fromB64url,
@@ -558,12 +559,18 @@ const uploadPicked = async (ev: Event) => {
 
 /**
  * P5: a passkey approval for exactly `op`. The agent issues a one-time
- * challenge; the browser signs it with a passkey the agent lists as an
- * approver; the operation then carries the assertion, and the agent
- * verifies it before doing anything.
+ * challenge (SHA-256 of an intent naming the operation and the object
+ * found there); the browser checks it is for `op` (B1), then signs it with
+ * a passkey the agent lists as an approver; the operation then carries
+ * the assertion, and the agent verifies it, and that the object is
+ * unchanged, before doing anything.
  */
 const approve = async (op: AgentApprovalOp): Promise<AgentApproved> => {
   const ch = await api.approveBegin(agentId.value, op);
+  // B1: never sign a challenge that is not for exactly this operation.
+  if (!(await challengeIsFor(ch, op, agentId.value))) {
+    throw new Error(t("agents.challengeSwapped"));
+  }
   const mine = credentialsFor(ch.allow, location.hostname);
   if (!mine.length) throw new Error(t("agents.noApproverHere"));
   // A cancelled, timed-out or unanswerable ceremony is NotAllowedError.
