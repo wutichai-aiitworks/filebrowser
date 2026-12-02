@@ -37,6 +37,3 @@ build/
 
 default.nix
 Dockerfile.dev
-
-# CI: filebrowser-agent checkout (scripts/ci/agent-build.sh)
-/.agent-src/
