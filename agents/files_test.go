@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,11 +23,23 @@ import (
 // "" answers honestly with the file "/r/a.txt" = "hello".
 type fileHub struct {
 	hubpb.UnimplementedHubServer
-	lie  string
+	lie string // set before serving, read-only afterwards
+	// mu guards the recorded fields below: gRPC may still be running the
+	// handler of a stream the client already abandoned when the next RPC
+	// lands, so handlers write and tests read them only via set/get.
+	mu   sync.Mutex
 	user string
 	put  string
 	// approved records the approval a Put or Rename carried (P5).
 	approved string
+}
+
+func (f *fileHub) set(p *string, v string) { f.mu.Lock(); *p = v; f.mu.Unlock() }
+
+func (f *fileHub) get(p *string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return *p
 }
 
 func info(name string, kind hubpb.FileKind, size uint64) *hubpb.FileInfo {
@@ -35,7 +48,7 @@ func info(name string, kind hubpb.FileKind, size uint64) *hubpb.FileInfo {
 
 func (f *fileHub) Stat(ctx context.Context, r *hubpb.FileRequest) (*hubpb.FileInfo, error) {
 	if md, ok := metadata.FromIncomingContext(ctx); ok && len(md.Get("x-fb-user")) == 1 {
-		f.user = md.Get("x-fb-user")[0] + "/" + strings.Join(md.Get("x-fb-req"), "")
+		f.set(&f.user, md.Get("x-fb-user")[0]+"/"+strings.Join(md.Get("x-fb-req"), ""))
 	}
 	switch f.lie {
 	case "wrong-name":
@@ -164,8 +177,8 @@ func TestClientFiles(t *testing.T) {
 	if err != nil || fi.Name != "a.txt" || fi.Kind != KindFile || fi.Size != 5 || fi.Mode != 0o644 || fi.ModifiedUnixMs != 1000 {
 		t.Fatalf("Stat = %+v, %v", fi, err)
 	}
-	if f.user != "admin/req-1" {
-		t.Fatalf("audit metadata = %q", f.user)
+	if f.get(&f.user) != "admin/req-1" {
+		t.Fatalf("audit metadata = %q", f.get(&f.user))
 	}
 	if _, err := c.Lstat(context.Background(), "a", "/r/a.txt"); err != nil {
 		t.Fatal(err)
@@ -301,8 +314,8 @@ func TestTreeWritesAndMapsErrors(t *testing.T) {
 	if err := tr.Put("/r/x", strings.NewReader("data"), -1, false, time.UnixMilli(5000)); err != nil {
 		t.Fatal(err)
 	}
-	if f.put != "/r/x:false:0:5000=data" {
-		t.Fatalf("put reached the hub as %q", f.put)
+	if f.get(&f.put) != "/r/x:false:0:5000=data" {
+		t.Fatalf("put reached the hub as %q", f.get(&f.put))
 	}
 	for _, err := range []error{tr.CreateExcl("/r/x"), tr.MkdirAll("/r/x"), tr.Rename("/r/a", "/r/x", true), tr.Chmod("/r/x", 0o600)} {
 		if err != nil {

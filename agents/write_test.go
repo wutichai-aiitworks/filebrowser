@@ -28,7 +28,7 @@ func (f *fileHub) Put(st grpc.ClientStreamingServer[hubpb.PutFileMsg, hubpb.File
 	if h == nil {
 		return status.Error(codes.InvalidArgument, "header first")
 	}
-	f.approved = approvedOf(h.GetNonce(), h.GetApproval())
+	f.set(&f.approved, approvedOf(h.GetNonce(), h.GetApproval()))
 	var data bytes.Buffer
 	for {
 		m, err := st.Recv()
@@ -57,7 +57,7 @@ func (f *fileHub) Put(st grpc.ClientStreamingServer[hubpb.PutFileMsg, hubpb.File
 	case "wrong-name":
 		return st.SendAndClose(info("passwd", hubpb.FileKind_FILE_KIND_FILE, 1))
 	}
-	f.put = fmt.Sprintf("%s:%t:%d:%d=%s", h.GetPath(), h.GetReplace(), h.GetLimit(), h.GetMtimeUnixMs(), data.String())
+	f.set(&f.put, fmt.Sprintf("%s:%t:%d:%d=%s", h.GetPath(), h.GetReplace(), h.GetLimit(), h.GetMtimeUnixMs(), data.String()))
 	return st.SendAndClose(info(BaseName(h.GetPath()), hubpb.FileKind_FILE_KIND_FILE, uint64(data.Len())))
 }
 
@@ -82,7 +82,7 @@ func (f *fileHub) MkdirAll(_ context.Context, r *hubpb.FileRequest) (*hubpb.File
 }
 
 func (f *fileHub) Rename(_ context.Context, r *hubpb.RenameFileRequest) (*hubpb.FileInfo, error) {
-	f.approved = approvedOf(r.GetNonce(), r.GetApproval())
+	f.set(&f.approved, approvedOf(r.GetNonce(), r.GetApproval()))
 	return f.writeAnswer(r.GetTo(), hubpb.FileKind_FILE_KIND_FILE)
 }
 
@@ -110,8 +110,8 @@ func TestClientPutStreamsChunksAndTrailer(t *testing.T) {
 	if err != nil || fi.Name != "big.bin" || fi.Size != int64(len(big)) {
 		t.Fatalf("Put = %+v, %v", fi, err)
 	}
-	if want := "/r/big.bin:true:0:42=" + big; f.put != want {
-		t.Fatalf("hub received %d bytes, header %q", len(f.put), f.put[:40])
+	if want := "/r/big.bin:true:0:42=" + big; f.get(&f.put) != want {
+		t.Fatalf("hub received %d bytes, header %q", len(f.get(&f.put)), f.get(&f.put)[:40])
 	}
 	// Empty files work too.
 	if _, err := c.Put(context.Background(), "a", "/r/empty", strings.NewReader(""), PutOptions{}); err != nil {
@@ -140,8 +140,8 @@ func TestClientPutRefusals(t *testing.T) {
 	if _, err := c.Put(ctx, "a", "/r/x", &failingReader{n: 2}, PutOptions{}); err == nil || !strings.Contains(err.Error(), "disk on fire") {
 		t.Fatalf("a failing source must abandon the upload: %v", err)
 	}
-	if f.put != "" {
-		t.Fatalf("an abandoned upload was committed: %q", f.put)
+	if f.get(&f.put) != "" {
+		t.Fatalf("an abandoned upload was committed: %q", f.get(&f.put))
 	}
 	for lie, want := range map[string]Kind{"exists": KindExists, "too-large": KindTooLarge, "wrong-name": KindIntegrity} {
 		_, err := serveFiles(t, &fileHub{lie: lie}).Put(ctx, "a", "/r/x", strings.NewReader("d"), PutOptions{})
@@ -198,13 +198,13 @@ func (f *fileHub) BeginApproval(_ context.Context, r *hubpb.BeginApprovalFileReq
 	var name, args string
 	switch op := r.GetOp().(type) {
 	case *hubpb.BeginApprovalFileRequest_Delete:
-		f.put = fmt.Sprintf("begin delete %s recursive=%t", op.Delete.GetPath(), op.Delete.GetRecursive())
+		f.set(&f.put, fmt.Sprintf("begin delete %s recursive=%t", op.Delete.GetPath(), op.Delete.GetRecursive()))
 		name, args = "delete", fmt.Sprintf("path=%s\nrecursive=%t\n", op.Delete.GetPath(), op.Delete.GetRecursive())
 	case *hubpb.BeginApprovalFileRequest_Overwrite:
-		f.put = "begin overwrite " + op.Overwrite.GetPath()
+		f.set(&f.put, "begin overwrite "+op.Overwrite.GetPath())
 		name, args = "overwrite", "path="+op.Overwrite.GetPath()+"\n"
 	case *hubpb.BeginApprovalFileRequest_Rename:
-		f.put = fmt.Sprintf("begin rename %s -> %s replace=%t", op.Rename.GetFrom(), op.Rename.GetTo(), op.Rename.GetReplace())
+		f.set(&f.put, fmt.Sprintf("begin rename %s -> %s replace=%t", op.Rename.GetFrom(), op.Rename.GetTo(), op.Rename.GetReplace()))
 		name, args = "rename", fmt.Sprintf("from=%s\nto=%s\nreplace=%t\n", op.Rename.GetFrom(), op.Rename.GetTo(), op.Rename.GetReplace())
 	default:
 		return nil, status.Error(codes.InvalidArgument, "no operation to approve")
@@ -235,7 +235,7 @@ func (f *fileHub) Delete(_ context.Context, r *hubpb.DeleteFileRequest) (*hubpb.
 	if string(a.GetSignature()) != "sig" || len(r.GetNonce()) != 32 {
 		return nil, status.Error(codes.PermissionDenied, "agent: passkey approval rejected: signature does not verify")
 	}
-	f.put = fmt.Sprintf("deleted %s recursive=%t", r.GetPath(), r.GetRecursive())
+	f.set(&f.put, fmt.Sprintf("deleted %s recursive=%t", r.GetPath(), r.GetRecursive()))
 	return &hubpb.DeleteFileResponse{ApprovedBy: "alice"}, nil
 }
 
@@ -244,15 +244,15 @@ func TestClientPasskeyDelete(t *testing.T) {
 	f := &fileHub{}
 	c := serveFiles(t, f)
 	ch, err := c.BeginApproval(ctx, "a", ApprovalOp{Op: OpDelete, Path: "/r/x", Recursive: true})
-	if err != nil || len(ch.Allow) != 1 || ch.Allow[0].CredentialID != "Y3JlZA" || f.put != "begin delete /r/x recursive=true" {
-		t.Fatalf("BeginApproval = %+v, %v (%s)", ch, err, f.put)
+	if err != nil || len(ch.Allow) != 1 || ch.Allow[0].CredentialID != "Y3JlZA" || f.get(&f.put) != "begin delete /r/x recursive=true" {
+		t.Fatalf("BeginApproval = %+v, %v (%s)", ch, err, f.get(&f.put))
 	}
 	ok := Approved{Nonce: ch.Nonce, Approval: Approval{
 		CredentialID: "Y3JlZA", AuthenticatorData: "YQ", ClientDataJSON: "Yg", Signature: b64url.EncodeToString([]byte("sig")),
 	}}
 	who, err := c.Delete(ctx, "a", "/r/x", true, ok)
-	if err != nil || who != "alice" || f.put != "deleted /r/x recursive=true" {
-		t.Fatalf("Delete = %q, %v (%s)", who, err, f.put)
+	if err != nil || who != "alice" || f.get(&f.put) != "deleted /r/x recursive=true" {
+		t.Fatalf("Delete = %q, %v (%s)", who, err, f.get(&f.put))
 	}
 	bad := ok
 	bad.Approval.Signature = b64url.EncodeToString([]byte("forged"))
@@ -295,8 +295,8 @@ func TestClientPasskeyOverwriteAndRename(t *testing.T) {
 		{Op: OpRename, From: "/r/a", To: "/r/b", Replace: true}:      "begin rename /r/a -> /r/b replace=true",
 		{Op: OpRename, From: "/r/a", To: "/r/sub/a", Replace: false}: "begin rename /r/a -> /r/sub/a replace=false",
 	} {
-		if _, err := c.BeginApproval(ctx, "a", op); err != nil || f.put != want {
-			t.Errorf("BeginApproval(%+v) = %v, hub saw %q", op, err, f.put)
+		if _, err := c.BeginApproval(ctx, "a", op); err != nil || f.get(&f.put) != want {
+			t.Errorf("BeginApproval(%+v) = %v, hub saw %q", op, err, f.get(&f.put))
 		}
 	}
 	if _, err := c.BeginApproval(ctx, "a", ApprovalOp{Op: "chmod", Path: "/r/x"}); kindOfErr(err) != KindInvalid {
@@ -305,14 +305,14 @@ func TestClientPasskeyOverwriteAndRename(t *testing.T) {
 	a := &Approved{Nonce: b64url.EncodeToString(bytes.Repeat([]byte{1}, 32)), Approval: Approval{
 		CredentialID: "Y3JlZA", AuthenticatorData: "YQ", ClientDataJSON: "Yg", Signature: b64url.EncodeToString([]byte("sig")),
 	}}
-	if _, err := c.Put(ctx, "a", "/r/x", strings.NewReader("d"), PutOptions{Replace: true, Approved: a}); err != nil || f.approved != "nonce=32 sig=sig" {
-		t.Fatalf("Put with approval = %v, hub saw %q", err, f.approved)
+	if _, err := c.Put(ctx, "a", "/r/x", strings.NewReader("d"), PutOptions{Replace: true, Approved: a}); err != nil || f.get(&f.approved) != "nonce=32 sig=sig" {
+		t.Fatalf("Put with approval = %v, hub saw %q", err, f.get(&f.approved))
 	}
-	if _, err := c.Put(ctx, "a", "/r/x", strings.NewReader("d"), PutOptions{Replace: true}); err != nil || f.approved != "" {
-		t.Fatalf("Put without approval = %v, hub saw %q", err, f.approved)
+	if _, err := c.Put(ctx, "a", "/r/x", strings.NewReader("d"), PutOptions{Replace: true}); err != nil || f.get(&f.approved) != "" {
+		t.Fatalf("Put without approval = %v, hub saw %q", err, f.get(&f.approved))
 	}
-	if _, err := c.Rename(ctx, "a", "/r/a", "/r/b", true, a); err != nil || f.approved != "nonce=32 sig=sig" {
-		t.Fatalf("Rename with approval = %v, hub saw %q", err, f.approved)
+	if _, err := c.Rename(ctx, "a", "/r/a", "/r/b", true, a); err != nil || f.get(&f.approved) != "nonce=32 sig=sig" {
+		t.Fatalf("Rename with approval = %v, hub saw %q", err, f.get(&f.approved))
 	}
 	broken := *a
 	broken.Nonce = ""
