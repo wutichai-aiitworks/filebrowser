@@ -63,6 +63,7 @@ case "$NOTIFY_SCOPE" in
     ;;
   pipeline|main-ci|full)
     add_line "$(line_for test test)"
+    add_line "$(line_for contract contract)"
     add_line "$(line_for sonar sonar)"
     add_line "$(line_for build build)"
     add_line "$(line_for publish publish)"

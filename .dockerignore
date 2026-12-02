@@ -13,3 +13,6 @@ coverage.out
 docker/.env
 docker/data
 docker/backups
+
+# CI: filebrowser-agent checkout for the contract test (scripts/ci/agent-build.sh)
+.agent-src

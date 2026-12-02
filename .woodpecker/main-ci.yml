@@ -1,9 +1,14 @@
-# One pipeline: test (frontend -> backend) -> sonar -> build/push (multi-arch) -> notify.
+# The one pipeline of this repo:
+#   test (frontend -> backend) -> sonar ─┐
+#   agent-build (filebrowser-agent) ─────┴> contract (Go client vs real fbhub + agent)
+#   -> build/push (multi-arch) -> notify.
 # Mirrors supertokens-gateway/.woodpecker/main-ci.yml. Image: $REGISTRY_NAMESPACE/filebrowser
+# No pull_request trigger (it duplicated the push pipeline).
+# Secrets: SONAR_TOKEN, DOCKERHUB_USERNAME, DOCKERHUB_TOKEN, REGISTRY_NAMESPACE, DISCORD_WEBHOOK.
 when:
   - event: [push, manual]
   - event: tag
-    tag: v*
+    ref: refs/tags/v*
 
 steps:
   # Writes .ci-status/test as "running"; backend step flips it to success.
@@ -39,6 +44,45 @@ steps:
         go run golang.org/x/vuln/cmd/govulncheck@latest ./...
         echo success > .ci-status/test
 
+  # ── filebrowser-agent at the revision agents/hub.proto was vendored from
+  #    (agents/generate.go); fails if the vendored proto differs from it. ──
+  agent-build:
+    image: rust:1.97-bookworm
+    commands:
+      - |
+        set -e
+        mkdir -p .ci-status
+        chmod 777 .ci-status
+        echo running > .ci-status/contract
+        # protoc: tonic build scripts. cmake: aws-lc.
+        apt-get update
+        apt-get install -y --no-install-recommends protobuf-compiler cmake
+        rm -rf /var/lib/apt/lists/*
+        sh scripts/ci/agent-build.sh
+
+  # ── Contract: the Go client (agents/) against the real Rust fbhub and agent binaries:
+  #    enrollment, browse, writes, passkey approvals (B1/B4 swaps), admin tier (B3). ──
+  contract:
+    image: golang:1.26-bookworm
+    depends_on: [agent-build, test]
+    commands:
+      - |
+        set -e
+        echo running > .ci-status/contract
+        export FBHUB_BIN="$$PWD/.agent-src/target/debug/fbhub"
+        export FBAGENT_BIN="$$PWD/.agent-src/target/debug/filebrowser-agent"
+        # dash has no pipefail: capture the log, then judge the exit code itself.
+        if ! go test -race -count=1 -run '^TestRealFbhub$$' -v ./agents > /tmp/contract.log 2>&1; then
+          tail -150 /tmp/contract.log
+          exit 1
+        fi
+        grep -E '^(=== RUN|--- |ok|PASS)' /tmp/contract.log || true
+        # The test skips without the binaries: a skip is a failure here.
+        grep -q -- '--- PASS: TestRealFbhub' /tmp/contract.log
+        # The checkout and its target/ must not reach the image build context.
+        rm -rf ./.agent-src
+        echo success > .ci-status/contract
+
   sonar:
     image: sonarsource/sonar-scanner-cli:11
     depends_on: [test]
@@ -56,7 +100,7 @@ steps:
 
   build-and-push:
     image: docker:27-cli
-    depends_on: [sonar]
+    depends_on: [sonar, contract]
     environment:
       DOCKERHUB_USERNAME:
         from_secret: DOCKERHUB_USERNAME
@@ -112,7 +156,7 @@ steps:
 
   notify-discord:
     image: curlimages/curl:8.7.1
-    depends_on: [test, sonar, build-and-push]
+    depends_on: [test, agent-build, contract, sonar, build-and-push]
     when:
       status: [success, failure]
     environment:
