@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 	"time"
@@ -52,7 +53,11 @@ const (
 	KindNotFound         // no such agent
 	KindConflict         // wrong state, wrong fingerprint, name taken
 	KindExhausted        // too many tokens / agents
-	KindUnavailable      // fbhub unreachable, or not serving agents yet
+	KindUnavailable      // fbhub unreachable, not serving agents yet, or agent offline
+	KindDenied           // refused by the agent's local policy
+	KindIntegrity        // an agent answer failed validation (fbhub or here)
+	KindExists           // the target exists (put/create/rename without replace)
+	KindTooLarge         // over the upload size limit
 )
 
 // Error is a hub failure with a message that is safe to show an admin.
@@ -79,13 +84,21 @@ func classify(err error) error {
 		return &Error{Kind: KindInvalid, Msg: st.Message()}
 	case codes.NotFound:
 		return &Error{Kind: KindNotFound, Msg: st.Message()}
-	case codes.AlreadyExists, codes.FailedPrecondition:
+	case codes.AlreadyExists:
+		return &Error{Kind: KindExists, Msg: st.Message()}
+	case codes.FailedPrecondition:
 		return &Error{Kind: KindConflict, Msg: st.Message()}
+	case codes.OutOfRange:
+		return &Error{Kind: KindTooLarge, Msg: st.Message()}
 	case codes.ResourceExhausted:
 		return &Error{Kind: KindExhausted, Msg: st.Message()}
+	case codes.PermissionDenied:
+		return &Error{Kind: KindDenied, Msg: st.Message()}
+	case codes.DataLoss:
+		return &Error{Kind: KindIntegrity, Msg: st.Message()}
 	case codes.Unavailable, codes.DeadlineExceeded, codes.Canceled:
 		msg := "fbhub is unreachable: is it running, and is filebrowser's uid in control.allow_uids?"
-		if st.Code() == codes.Unavailable && st.Message() != "" && isHubMessage(st.Message()) {
+		if st.Code() != codes.Canceled && isHubMessage(st.Message()) {
 			msg = st.Message()
 		}
 		return &Error{Kind: KindUnavailable, Msg: msg}
@@ -94,10 +107,11 @@ func classify(err error) error {
 	}
 }
 
-// isHubMessage tells fbhub's own UNAVAILABLE reason ("the agent listener is
-// not serving yet") apart from grpc-go transport text.
+// isHubMessage tells fbhub's own reasons ("the agent listener is not
+// serving yet", "agent … is not connected", "agent: … timed out") apart
+// from grpc-go transport text.
 func isHubMessage(m string) bool {
-	return len(m) < 200 && strings.HasPrefix(m, "the agent listener")
+	return len(m) < 300 && (strings.HasPrefix(m, "the agent listener") || strings.HasPrefix(m, "agent"))
 }
 
 // State of an enrolled agent.
@@ -128,6 +142,10 @@ type Status struct {
 	HubPin   string `json:"hubPin"`
 	Version  string `json:"version"`
 	Sessions uint32 `json:"sessions"`
+	// P5: set while fbhub rotates its key; Unacked are the active agents
+	// that haven't recorded the next key yet.
+	NextHubPin string   `json:"nextHubPin,omitempty"`
+	Unacked    []string `json:"unackedAgents,omitempty"`
 }
 
 // Session is a live, authenticated agent connection. Hello facts
@@ -142,6 +160,8 @@ type Session struct {
 	Hostname            string `json:"hostname"`
 	ConnectedUnixMs     int64  `json:"connectedUnixMs"`
 	LastHeartbeatUnixMs int64  `json:"lastHeartbeatUnixMs"`
+	// Policy is the agent's exported roots and limits, as it reported them.
+	Policy *Policy `json:"policy,omitempty"`
 }
 
 // Enrollment is one registry record. Pin is withheld from the UI while the
@@ -158,6 +178,18 @@ type Enrollment struct {
 	ApprovedUnixMs int64  `json:"approvedUnixMs"`
 	RevokedUnixMs  int64  `json:"revokedUnixMs"`
 	Connected      bool   `json:"connected"`
+	// P4: when the key last rotated (0 = never), and whether a rotation is
+	// waiting for the agent to reconnect with its new key.
+	RotatedUnixMs   int64 `json:"rotatedUnixMs"`
+	RotationPending bool  `json:"rotationPending"`
+}
+
+// Rotated is the outcome of a key rotation. The agent's ID changes with
+// its key; Completed says whether it already reconnected with the new one.
+type Rotated struct {
+	NewAgentID string `json:"newAgentId"`
+	NewPin     string `json:"newPin"`
+	Completed  bool   `json:"completed"`
 }
 
 // Token is an outstanding enrollment token (never its secret).
@@ -187,6 +219,26 @@ type Hub interface {
 	CancelToken(ctx context.Context, tokenID string) (bool, error)
 	Approve(ctx context.Context, agentID, pin string) (*Enrollment, error)
 	Revoke(ctx context.Context, agentID string) (*Enrollment, bool, error)
+	// RotateKey has a live agent replace its key (P4).
+	RotateKey(ctx context.Context, agentID string) (*Rotated, error)
+	// P5: rotate fbhub's own key (see hubkey.go).
+	BeginHubRotation(ctx context.Context) (*HubRotation, error)
+	FinishHubRotation(ctx context.Context, force bool) (*HubRotation, error)
+	// P5: passkey approvals for delete, overwrite and rename (approve.go).
+	BeginApproval(ctx context.Context, agentID string, op ApprovalOp) (*Challenge, error)
+	Delete(ctx context.Context, agentID, p string, recursive bool, a Approved) (string, error)
+	// P2 read-only file access (see files.go).
+	Stat(ctx context.Context, agentID, p string) (*FileInfo, error)
+	Lstat(ctx context.Context, agentID, p string) (*FileInfo, error)
+	RealPath(ctx context.Context, agentID, p string) (string, error)
+	ReadDir(ctx context.Context, agentID, p string) (*Listing, error)
+	Open(ctx context.Context, agentID, p string, offset, limit int64) (FileStream, error)
+	// P3 writes (see write.go); approved is P5 (nil for none).
+	Put(ctx context.Context, agentID, p string, r io.Reader, o PutOptions) (*FileInfo, error)
+	CreateExcl(ctx context.Context, agentID, p string) (*FileInfo, error)
+	MkdirAll(ctx context.Context, agentID, p string) (*FileInfo, error)
+	Rename(ctx context.Context, agentID, from, to string, replace bool, approved *Approved) (*FileInfo, error)
+	Chmod(ctx context.Context, agentID, p string, mode uint32) (*FileInfo, error)
 	Close() error
 }
 
@@ -224,7 +276,17 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 	if err != nil {
 		return nil, classify(err)
 	}
-	return &Status{HubPin: r.GetHubPin(), Version: r.GetVersion(), Sessions: r.GetSessions()}, nil
+	st := &Status{HubPin: r.GetHubPin(), Version: r.GetVersion(), Sessions: r.GetSessions()}
+	if n := r.GetNextHubPin(); n != "" {
+		if !ValidPin(n) {
+			return nil, errBadAnswer
+		}
+		if st.Unacked, err = names(r.GetUnackedAgents()); err != nil {
+			return nil, err
+		}
+		st.NextHubPin = n
+	}
+	return st, nil
 }
 
 func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
@@ -240,6 +302,7 @@ func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
 			AgentID: a.GetAgentId(), Pin: a.GetPin(), RemoteAddr: a.GetRemoteAddr(),
 			AgentVersion: a.GetAgentVersion(), OS: a.GetOs(), Arch: a.GetArch(), Hostname: a.GetHostname(),
 			ConnectedUnixMs: a.GetConnectedUnixMs(), LastHeartbeatUnixMs: a.GetLastHeartbeatUnixMs(),
+			Policy: policyOf(a.GetPolicy()),
 		})
 	}
 	return out, nil
@@ -254,6 +317,7 @@ func enrollment(e *hubpb.Enrollment) *Enrollment {
 		ExpectedHost: e.GetExpectedHost(), ReportedHost: e.GetReportedHost(), EnrolledFrom: e.GetEnrolledFrom(),
 		CreatedUnixMs: e.GetCreatedUnixMs(), ApprovedUnixMs: e.GetApprovedUnixMs(),
 		RevokedUnixMs: e.GetRevokedUnixMs(), Connected: e.GetConnected(),
+		RotatedUnixMs: e.GetRotatedUnixMs(), RotationPending: e.GetRotationPending(),
 	}
 }
 
@@ -332,6 +396,23 @@ func (c *Client) Revoke(ctx context.Context, agentID string) (*Enrollment, bool,
 		return nil, false, &Error{Kind: KindInternal, Msg: "fbhub returned no agent"}
 	}
 	return enrollment(r.GetAgent()), r.GetWasConnected(), nil
+}
+
+// rotateTimeout covers fbhub waiting up to 10 s for the agent to
+// reconnect with its new key, plus its two agent round trips.
+const rotateTimeout = 45 * time.Second
+
+func (c *Client) RotateKey(ctx context.Context, agentID string) (*Rotated, error) {
+	ctx, cancel := bounded(ctx, rotateTimeout)
+	defer cancel()
+	r, err := c.hub.RotateKey(ctx, &hubpb.RotateKeyRequest{AgentId: agentID})
+	if err != nil {
+		return nil, classify(err)
+	}
+	if !ValidAgentID(r.GetNewAgentId()) || !ValidPin(r.GetNewPin()) {
+		return nil, errBadAnswer
+	}
+	return &Rotated{NewAgentID: r.GetNewAgentId(), NewPin: r.GetNewPin(), Completed: r.GetCompleted()}, nil
 }
 
 // AsError extracts an *Error (or reports false).

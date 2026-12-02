@@ -1,6 +1,7 @@
 <template>
   <header>
-    <img v-if="showLogo" :src="logoURL" alt="File Browser" />
+    <img v-if="showLogo" :src="logoURL" alt="" />
+    <span v-if="showLogo" class="brand-name">{{ name }}</span>
     <Action
       v-if="showMenu"
       class="menu-button"
@@ -37,7 +38,7 @@
 <script setup lang="ts">
 import { useLayoutStore } from "@/stores/layout";
 
-import { logoURL } from "@/utils/constants";
+import { logoURL, name } from "@/utils/constants";
 
 import Action from "@/components/header/Action.vue";
 import { computed, useSlots } from "vue";
@@ -53,7 +54,5 @@ const slots = useSlots();
 
 const { t } = useI18n();
 
-const ifActionsSlot = computed(() => (slots.actions ? true : false));
+const ifActionsSlot = computed(() => Boolean(slots.actions));
 </script>
-
-<style></style>

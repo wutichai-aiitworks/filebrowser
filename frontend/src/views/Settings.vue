@@ -2,6 +2,10 @@
   <div class="dashboard">
     <header-bar showMenu showLogo />
 
+    <div class="page-head settings-head">
+      <h1>{{ t("sidebar.settings") }}</h1>
+    </div>
+
     <div id="nav">
       <div class="wrapper">
         <ul>
@@ -40,6 +44,13 @@
               {{ t("sshKeys.title") }}
             </li></router-link
           >
+          <router-link to="/settings/agents" v-if="user?.perm.admin"
+            ><li
+              :class="{ active: $route.path.startsWith('/settings/agents') }"
+            >
+              {{ t("agents.title") }}
+            </li></router-link
+          >
           <router-link to="/settings/connectivity" v-if="user?.perm.admin"
             ><li :class="{ active: $route.path === '/settings/connectivity' }">
               {{ t("connectivity.title") }}
@@ -48,11 +59,6 @@
           <router-link to="/settings/repositories" v-if="user?.perm.admin"
             ><li :class="{ active: $route.path === '/settings/repositories' }">
               {{ t("scm.repositories") }}
-            </li></router-link
-          >
-          <router-link to="/settings/agents" v-if="user?.perm.admin"
-            ><li :class="{ active: $route.path === '/settings/agents' }">
-              {{ t("agents.title") }}
             </li></router-link
           >
         </ul>

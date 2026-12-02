@@ -42,24 +42,24 @@ ul{margin:6px 0 0 18px;padding:0}li{margin:2px 0}
 @media (max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static;max-height:none}.frame{height:520px}}
 </style></head><body>
 <div class="tbar"><button id="tt" type="button" aria-label="Toggle theme">◐ theme</button></div>
-<div class="wrap"><nav><a href="#overview">Overview</a><a href="#deployment">Deployment diagram</a><a href="#apis">API catalogue</a><a href="#legend">How to read the flows</a><div class="g">Core functions</div><a href="#hub-startup">fbhub startup (fbhub run)</a><a href="#agent-run">Agent run loop (filebrowser-agent run)</a><a href="#connection">Connection gate: TCP to authenticated peer</a><a href="#session-open">Session open (ALPN fbagent/1)</a><a href="#heartbeat">Heartbeat and liveness</a><a href="#registry-save">Registry mutation and persistence</a><a href="#keys-config">Keys and config files</a><div class="g">Control API (fbhub.v1.Hub)</div><a href="#ctl-status">Hub.Status</a><a href="#ctl-list-agents">Hub.ListAgents</a><a href="#ctl-disconnect">Hub.Disconnect</a><a href="#ctl-issue-token">Hub.IssueToken</a><a href="#ctl-cancel-token">Hub.CancelToken</a><a href="#ctl-list-enrollments">Hub.ListEnrollments</a><a href="#ctl-approve">Hub.Approve</a><a href="#ctl-revoke">Hub.Revoke (with Agent.Revoke)</a><div class="g">Agent protocol (fbagent.v1.Agent)</div><a href="#enroll">Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</a><a href="#agent-hello">Agent.Hello</a><a href="#agent-modes">Agent RPCs by connection mode</a><div class="g">filebrowser integration (this fork)</div><a href="#fb-approve">Admin action through filebrowser (Approve shown)</a><a href="#fb-refresh">Agents page refresh</a><div class="g">Reference</div><a href="#states">Agent states</a><a href="#invariants">Security invariants ↔ tests</a></nav><main><header><h1>filebrowser-agent · API &amp; core activity flows</h1>
-<p>fbhub (control-plane hub, Rust) · filebrowser-agent (Rust) · filebrowser (Go control plane) — phase P1, source revision <span class="mono">e1f9afc</span>, 2026-11-27</p></header><section id="overview"><h2>Overview</h2>
+<div class="wrap"><nav><a href="#overview">Overview</a><a href="#deployment">Deployment diagram</a><a href="#apis">API catalogue</a><a href="#legend">How to read the flows</a><div class="g">Core functions</div><a href="#hub-startup">fbhub startup (fbhub run)</a><a href="#agent-run">Agent run loop (filebrowser-agent run)</a><a href="#connection">Connection gate: TCP to authenticated peer</a><a href="#session-open">Session open (ALPN fbagent/1)</a><a href="#heartbeat">Heartbeat and liveness</a><a href="#registry-save">Registry mutation and persistence</a><a href="#keys-config">Keys and config files</a><div class="g">Control API (fbhub.v1.Hub)</div><a href="#ctl-status">Hub.Status</a><a href="#ctl-list-agents">Hub.ListAgents</a><a href="#ctl-disconnect">Hub.Disconnect</a><a href="#ctl-issue-token">Hub.IssueToken</a><a href="#ctl-cancel-token">Hub.CancelToken</a><a href="#ctl-list-enrollments">Hub.ListEnrollments</a><a href="#ctl-approve">Hub.Approve</a><a href="#ctl-revoke">Hub.Revoke (with Agent.Revoke)</a><div class="g">Agent protocol (fbagent.v1.Agent)</div><a href="#enroll">Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</a><a href="#agent-hello">Agent.Hello</a><a href="#agent-modes">Agent RPCs by connection mode</a><div class="g">filebrowser integration (this fork)</div><a href="#fb-approve">Admin action through filebrowser (Approve shown)</a><a href="#fb-refresh">Agents page refresh</a><div class="g">File access (P2)</div><a href="#agent-jail">Path resolution inside a root</a><a href="#fb-browse">Browse a directory (ReadDir)</a><a href="#fb-download">Download a file (Open)</a><div class="g">Writes (P3)</div><a href="#agent-put">Atomic upload on the agent (Put)</a><a href="#fb-upload">Upload from the Browse page</a><div class="g">Hardening (P4)</div><a href="#key-rotation">Agent key rotation (Rotate key / fbhub rotate)</a><a href="#release">Signed release: build, verify, install</a><div class="g">P5</div><a href="#passkey-delete">Passkey-approved delete</a><a href="#passkey-overwrite-rename">Passkey-gated overwrite and rename</a><a href="#hub-rotation">fbhub key rotation (fbhub rotate-hub --rotation-key)</a><div class="g">Reference</div><a href="#states">Agent states</a><a href="#invariants">Security invariants ↔ tests</a></nav><main><header><h1>filebrowser-agent · API &amp; core activity flows</h1>
+<p>fbhub (control-plane hub, Rust) · filebrowser-agent (Rust) · filebrowser (Go control plane) — phase P1, source revision <span class="mono">15643e9</span>, 2026-11-27</p></header><section id="overview"><h2>Overview</h2>
 <p>filebrowser reaches files on remote servers without SSH. Each target runs <b>filebrowser-agent</b>, which dials
 <b>fbhub</b> over WireGuard with mutually pinned TLS 1.3, then serves <span class="mono">fbagent.v1.Agent</span> as the HTTP/2
 <i>server</i> on that connection, so only fbhub can open calls. filebrowser (Go) never links Rust code: it talks to fbhub through
 the local, uid-checked control API <span class="mono">fbhub.v1.Hub</span> on a Unix socket.</p>
 <table><tr><th>Unit</th><th>Runs as</th><th>Listens</th><th>Owns</th></tr>
-<tr><td>filebrowser (Go)</td><td>its own user, member of <span class="mono">fbhub-ctl</span></td><td>HTTPS UI</td><td>users, <b>Settings → Agents</b>, admin API <span class="mono">/api/agents/*</span>, <span class="mono">currentPassword</span> re-auth; reaches fbhub with the <span class="mono">agents</span> Go client (<span class="mono">FB_AGENTS_ENABLE</span>, <span class="mono">FB_AGENTS_SOCKET</span>)</td></tr>
+<tr><td>filebrowser (Go)</td><td>its own user, member of <span class="mono">fbhub-ctl</span></td><td>HTTPS UI</td><td>users, <b>Settings → Agents</b>, admin API <span class="mono">/api/agents/*</span>, <span class="mono">currentPassword</span> re-auth, <b>Browse</b> (read-only listing + download via <span class="mono">/api/agents/{id}/fs</span>); reaches fbhub with the <span class="mono">agents</span> Go client (<span class="mono">FB_AGENTS_ENABLE</span>, <span class="mono">FB_AGENTS_SOCKET</span>)</td></tr>
 <tr><td>fbhub</td><td><span class="mono">fbhub</span> (systemd hardened)</td><td>WireGuard <span class="mono">10.8.0.1:8443</span> + <span class="mono">/run/fbhub/control.sock</span></td><td><span class="mono">hub.key</span>, <span class="mono">state.json</span> in <span class="mono">/var/lib/fbhub</span> (0700)</td></tr>
-<tr><td>filebrowser-agent</td><td><span class="mono">fbagent</span> (systemd hardened)</td><td>nothing (outbound only)</td><td><span class="mono">agent.key</span> (0600); reads root-owned <span class="mono">agent.toml</span></td></tr>
+<tr><td>filebrowser-agent</td><td><span class="mono">fbagent</span> (systemd hardened)</td><td>nothing (outbound only)</td><td><span class="mono">agent.key</span> (0600); reads root-owned <span class="mono">agent.toml</span>, which lists the exported <span class="mono">[[roots]]</span> (one cap-std capability each), limits and deny globs</td></tr>
 </table></section><section id="deployment"><h2>Deployment diagram</h2>
 <p class="trig">Code-backed (every component cites source at the pinned revision). Open it on its own for zoom, focus and source links:
 <a href="filebrowser-agent-deployment.html">filebrowser-agent-deployment.html</a>.</p>
 <iframe class="frame" src="filebrowser-agent-deployment.html" title="filebrowser-agent deployment diagram" loading="lazy"></iframe></section><section id="apis"><h2>API catalogue</h2>
 <h3>fbagent.v1.Agent — served by the agent, called only by fbhub</h3>
-<table><tr><th>RPC</th><th>When</th><th>What</th><th>Phase</th></tr><tr><td class='mono'>Hello</td><td>every new connection</td><td>protocol version, agent ID (checked against the TLS key), version, os, arch, hostname, clock</td><td>P0</td></tr><tr><td class='mono'>Heartbeat</td><td>once per session</td><td>server stream: one event per 1–60 s; silence for 3 intervals closes the session</td><td>P0</td></tr><tr><td class='mono'>Enroll</td><td>enrollment connection only</td><td>returns token id + 32-byte secret, at most once</td><td>P1</td></tr><tr><td class='mono'>EnrollResult</td><td>enrollment connection only</td><td>accepted, recorded agent ID, refusal reason</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>session connection only</td><td>agent deletes its key and exits 3</td><td>P1</td></tr><tr><td class='mono'>Stat · ReadDir · Open</td><td>—</td><td>read-only file operations</td><td>P2 (planned)</td></tr><tr><td class='mono'>Put · MkdirAll · Rename · Chmod</td><td>—</td><td>writes; no delete RPC exists in v1</td><td>P3 (planned)</td></tr></table>
+<table><tr><th>RPC</th><th>When</th><th>What</th><th>Phase</th></tr><tr><td class='mono'>Hello</td><td>every new connection</td><td>protocol version, agent ID (checked against the TLS key), version, os, arch, hostname, clock</td><td>P0</td></tr><tr><td class='mono'>Heartbeat</td><td>once per session</td><td>server stream: one event per 1–60 s; silence for 3 intervals closes the session</td><td>P0</td></tr><tr><td class='mono'>Enroll</td><td>enrollment connection only</td><td>returns token id + 32-byte secret, at most once</td><td>P1</td></tr><tr><td class='mono'>EnrollResult</td><td>enrollment connection only</td><td>accepted, recorded agent ID, refusal reason</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>session connection only</td><td>agent deletes its key and exits 3</td><td>P1</td></tr><tr><td class='mono'>Stat · Lstat · RealPath</td><td>session connection, a free slot</td><td>one FileInfo / resolved virtual path; jailed, deny-checked</td><td>P2</td></tr><tr><td class='mono'>ReadDir</td><td>session connection, a free slot</td><td>server stream: batches of 512 (lstat), cap 100 000, unsafe names skipped</td><td>P2</td></tr><tr><td class='mono'>Open</td><td>session connection, a free slot</td><td>server stream: info, ≤256 KiB chunks (paced), trailer with byte count + SHA-256</td><td>P2</td></tr><tr><td class='mono'>Put</td><td>session connection, rw root</td><td>client stream: header, ≤256 KiB chunks, trailer {bytes, sha256}; temp + fsync + RENAME_NOREPLACE; P5: header carries the overwrite approval</td><td>P3</td></tr><tr><td class='mono'>Rotate · RotateCommit</td><td>session connection</td><td>next key beside the current one (idempotent); commit renames it over the key and reconnects</td><td>P4</td></tr><tr><td class='mono'>CreateExcl · MkdirAll · Rename · Chmod</td><td>session connection, rw root</td><td>through an opened parent directory; Chmod only with chmod = true (0-0777)</td><td>P3</td></tr><tr><td class='mono'>BeginApproval · Delete</td><td>session connection; delete / overwrite / rename = passkey root</td><td>single-use nonce + challenge for one op; Delete, Put and Rename carry the assertion, verified on the agent first</td><td>P5</td></tr><tr><td class='mono'>TrustHubKey</td><td>session connection (pinned to a trusted hub key) + an offline rotation key&#x27;s authorization listed in agent.toml</td><td>records fbhub&#x27;s next key, or makes it exclusive (retires all others); a retired key is refused</td><td>P5</td></tr></table>
 <h3 style="margin-top:16px">fbhub.v1.Hub — local control API, called by filebrowser and the fbhub CLI</h3>
-<table><tr><th>RPC</th><th>What</th><th>Error codes</th><th>Phase</th></tr><tr><td class='mono'>Status</td><td>hub pin, version, live sessions</td><td>—</td><td>P0</td></tr><tr><td class='mono'>ListAgents</td><td>live sessions with Hello facts and last heartbeat</td><td>—</td><td>P0</td></tr><tr><td class='mono'>Disconnect</td><td>closes a session; an active agent reconnects</td><td>—</td><td>P0</td></tr><tr><td class='mono'>IssueToken</td><td>one-time fbe1 string (shown once)</td><td>INVALID_ARGUMENT, ALREADY_EXISTS, RESOURCE_EXHAUSTED, UNAVAILABLE</td><td>P1</td></tr><tr><td class='mono'>CancelToken</td><td>burns an outstanding token</td><td>—</td><td>P1</td></tr><tr><td class='mono'>ListEnrollments</td><td>all agents (any state) + outstanding tokens, no secrets</td><td>—</td><td>P1</td></tr><tr><td class='mono'>Approve</td><td>pending → active; needs the compared fingerprint</td><td>INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>→ revoked; live agent told, key deleted</td><td>NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr></table>
+<table><tr><th>RPC</th><th>What</th><th>Error codes</th><th>Phase</th></tr><tr><td class='mono'>Status</td><td>hub pin, version, live sessions</td><td>—</td><td>P0</td></tr><tr><td class='mono'>ListAgents</td><td>live sessions with Hello facts and last heartbeat</td><td>—</td><td>P0</td></tr><tr><td class='mono'>Disconnect</td><td>closes a session; an active agent reconnects</td><td>—</td><td>P0</td></tr><tr><td class='mono'>IssueToken</td><td>one-time fbe1 string (shown once)</td><td>INVALID_ARGUMENT, ALREADY_EXISTS, RESOURCE_EXHAUSTED, UNAVAILABLE</td><td>P1</td></tr><tr><td class='mono'>CancelToken</td><td>burns an outstanding token</td><td>—</td><td>P1</td></tr><tr><td class='mono'>ListEnrollments</td><td>all agents (any state) + outstanding tokens, no secrets</td><td>—</td><td>P1</td></tr><tr><td class='mono'>Approve</td><td>pending → active; needs the compared fingerprint</td><td>INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr><tr><td class='mono'>Revoke</td><td>→ revoked; live agent told, key deleted</td><td>NOT_FOUND, FAILED_PRECONDITION</td><td>P1</td></tr><tr><td class='mono'>Stat · Lstat · RealPath</td><td>forwarded to one agent; answer re-validated</td><td>INVALID_ARGUMENT, UNAVAILABLE, + agent&#x27;s NOT_FOUND / PERMISSION_DENIED / FAILED_PRECONDITION / RESOURCE_EXHAUSTED, DATA_LOSS</td><td>P2</td></tr><tr><td class='mono'>ReadDir</td><td>forwarded stream; entries re-validated, capped</td><td>as above</td><td>P2</td></tr><tr><td class='mono'>Open</td><td>forwarded stream; length + SHA-256 recomputed</td><td>as above; DATA_LOSS on any mismatch</td><td>P2</td></tr><tr><td class='mono'>Put</td><td>stream relayed; cap and SHA-256 re-checked before the trailer is forwarded</td><td>+ ALREADY_EXISTS, OUT_OF_RANGE, DATA_LOSS</td><td>P3</td></tr><tr><td class='mono'>RotateKey</td><td>rotates a connected agent&#x27;s key; ID follows the key</td><td>UNAVAILABLE (offline), FAILED_PRECONDITION (not active / abandoned)</td><td>P4</td></tr><tr><td class='mono'>CreateExcl · MkdirAll · Rename · Chmod</td><td>forwarded after the reported policy allows it (rw, chmod)</td><td>+ ALREADY_EXISTS, PERMISSION_DENIED</td><td>P3</td></tr><tr><td class='mono'>BeginApproval · Delete</td><td>forwarded when the reported policy gates the op; challenge re-validated; approvals relayed untouched</td><td>INVALID_ARGUMENT (not gated), PERMISSION_DENIED (approval refused or missing), + agent errors</td><td>P5</td></tr><tr><td class='mono'>BeginHubRotation · FinishHubRotation</td><td>next hub key announced; finish swaps keys and retires the old one</td><td>FAILED_PRECONDITION (agents not acked, unless force; no rotation)</td><td>P5</td></tr></table>
 <p class="src">Contracts: <span class="mono">proto/agent/v1/agent.proto</span>, <span class="mono">proto/hub/v1/hub.proto</span>. Transport caps on both: 1 MiB messages, 16 KiB headers, 8 concurrent streams.</p></section><section id="legend"><h2>How to read the flows</h2>
 <div class="legend"><span><i class="sw" style="background:var(--start);border-color:var(--startb)"></i>start / trigger</span>
 <span><i class="sw" style="background:var(--act);border-color:var(--actb)"></i>action</span>
@@ -160,16 +160,16 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="421.0" y="1451" width="178" height="48" rx="24.0"/>
 <text class="nt" x="510.0" y="1471.5" text-anchor="middle"><tspan x="510.0" dy="0">Remove control.sock; exit</tspan><tspan x="510.0" dy="15">0</tspan></text>
 </svg></div><ul><li>Both sockets are bound before anything is served: a bad control socket must not leave agents connected to a hub filebrowser can&#x27;t reach.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/main.rs:329-367</span> · <span class="mono">crates/hub/src/config.rs:96-140</span> · <span class="mono">crates/core/src/file.rs:23-40</span> · <span class="mono">crates/core/src/identity.rs:164-180</span> · <span class="mono">crates/hub/src/registry.rs:223-253</span> · <span class="mono">crates/hub/src/control.rs:73-100</span></p></section><section id="agent-run"><h2>Agent run loop (filebrowser-agent run)</h2><p class="trig">systemd starts the agent after enrollment and approval. It never listens; it dials out and reconnects with backoff.</p>
-<div class="scroll"><svg class="flow" viewBox="0 0 820 985" role="img" aria-label="Agent run loop (filebrowser-agent run) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<p class="src">Source: <span class="mono">crates/hub/src/main.rs:404-443</span> · <span class="mono">crates/hub/src/config.rs:100-152</span> · <span class="mono">crates/core/src/file.rs:23-40</span> · <span class="mono">crates/core/src/identity.rs:164-180</span> · <span class="mono">crates/hub/src/registry.rs:240-270</span> · <span class="mono">crates/hub/src/control.rs:79-106</span></p></section><section id="agent-run"><h2>Agent run loop (filebrowser-agent run)</h2><p class="trig">systemd starts the agent after enrollment and approval. It never listens; it dials out and reconnects with backoff.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1430" role="img" aria-label="Agent run loop (filebrowser-agent run) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-agent-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
-<rect class="lane0" x="10" y="0" width="200" height="985"/>
+<rect class="lane0" x="10" y="0" width="200" height="1430"/>
 <text class="lanet" x="110.0" y="25" text-anchor="middle">systemd</text>
-<rect class="lane1" x="210" y="0" width="200" height="985"/>
+<rect class="lane1" x="210" y="0" width="200" height="1430"/>
 <text class="lanet" x="310.0" y="25" text-anchor="middle">Agent run loop</text>
-<rect class="lane0" x="410" y="0" width="200" height="985"/>
+<rect class="lane0" x="410" y="0" width="200" height="1430"/>
 <text class="lanet" x="510.0" y="25" text-anchor="middle">Connection</text>
-<rect class="lane1" x="610" y="0" width="200" height="985"/>
+<rect class="lane1" x="610" y="0" width="200" height="1430"/>
 <text class="lanet" x="710.0" y="25" text-anchor="middle">Files</text>
 <line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
 <path class="edge" d="M110.0 106V121.0H710.0V136" marker-end="url(#ah-agent-run)"/>
@@ -177,16 +177,21 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <path class="edge" d="M710.0 184V214" marker-end="url(#ah-agent-run)"/>
 <path class="edge" d="M710.0 300V330" marker-end="url(#ah-agent-run)"/>
 <text class="el" x="716.0" y="319.0">yes</text>
-<path class="edge" d="M710.0 386V401.0H310.0V416" marker-end="url(#ah-agent-run)"/>
-<text class="el" x="510.0" y="397.0" text-anchor="middle">yes</text>
-<path class="edge" d="M310.0 494V509.0H510.0V524" marker-end="url(#ah-agent-run)"/>
-<text class="el" x="410.0" y="505.0" text-anchor="middle">loop</text>
-<path class="edge" d="M510.0 602V617.0H310.0V632" marker-end="url(#ah-agent-run)"/>
-<path class="edge" d="M310.0 688V718" marker-end="url(#ah-agent-run)"/>
-<text class="el" x="316.0" y="707.0">yes</text>
-<path class="edge" d="M310.0 804V819.0H710.0V834" marker-end="url(#ah-agent-run)"/>
-<text class="el" x="510.0" y="815.0" text-anchor="middle">Stopped::Revoked</text>
-<path class="edge" d="M710.0 872V887.0H110.0V902" marker-end="url(#ah-agent-run)"/>
+<path class="edge" d="M710.0 386V416" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="716.0" y="405.0">yes</text>
+<path class="edge" d="M710.0 562V592" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="716.0" y="581.0">yes</text>
+<path class="edge" d="M710.0 655V670.0H310.0V685" marker-end="url(#ah-agent-run)"/>
+<path class="edge" d="M310.0 831V861" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="316.0" y="850.0">yes</text>
+<path class="edge" d="M310.0 939V954.0H510.0V969" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="410.0" y="950.0" text-anchor="middle">loop</text>
+<path class="edge" d="M510.0 1047V1062.0H310.0V1077" marker-end="url(#ah-agent-run)"/>
+<path class="edge" d="M310.0 1133V1163" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="316.0" y="1152.0">yes</text>
+<path class="edge" d="M310.0 1249V1264.0H710.0V1279" marker-end="url(#ah-agent-run)"/>
+<text class="el" x="510.0" y="1260.0" text-anchor="middle">Stopped::Revoked</text>
+<path class="edge" d="M710.0 1317V1332.0H110.0V1347" marker-end="url(#ah-agent-run)"/>
 <rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">ExecStart: filebrowser-</tspan><tspan x="110.0" dy="15">agent run</tspan></text>
 <rect class="n io" x="621.0" y="136" width="178" height="48" rx="4"/>
@@ -204,29 +209,44 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <text class="el faill" x="610.0" y="353.0" text-anchor="middle">no</text>
 <rect class="n fail" x="421.0" y="345.0" width="178" height="26" rx="13.0"/>
 <text class="ft" x="510.0" y="363.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 1 (KeyPerms)</tspan></text>
-<rect class="n act" x="221.0" y="416" width="178" height="78" rx="9"/>
-<text class="nt" x="310.0" y="436.5" text-anchor="middle"><tspan x="310.0" dy="0">Agent::new: TLS client</tspan><tspan x="310.0" dy="15">config pinned to hub.pin,</tspan><tspan x="310.0" dy="15">ALPN fbagent/1, no</tspan><tspan x="310.0" dy="15">SNI/resumption</tspan></text>
-<rect class="n act" x="421.0" y="524" width="178" height="78" rx="9"/>
-<text class="nt" x="510.0" y="544.5" text-anchor="middle"><tspan x="510.0" dy="0">connect_once: dial,</tspan><tspan x="510.0" dy="15">pinned TLS, serve Agent</tspan><tspan x="510.0" dy="15">service (see Connection</tspan><tspan x="510.0" dy="15">flow)</tspan></text>
-<polygon class="n dec" points="237.0,632 383.0,632 399.0,660.0 383.0,688 237.0,688 221.0,660.0"/>
-<text class="nt" x="310.0" y="656.5" text-anchor="middle"><tspan x="310.0" dy="0">Session ended without</tspan><tspan x="310.0" dy="15">SIGTERM?</tspan></text>
-<path class="edge conte" d="M399.0 660.0H421.0" marker-end="url(#ah-agent-run)"/>
-<text class="el contl" x="410.0" y="655.0" text-anchor="middle">no</text>
-<rect class="n cont" x="421.0" y="640.0" width="178" height="40" rx="6"/>
-<text class="ft" x="510.0" y="658.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 0</tspan><tspan x="510.0" dy="14">(Stopped::Cancelled)</tspan></text>
-<polygon class="n dec" points="237.0,718 383.0,718 399.0,761.0 383.0,804 237.0,804 221.0,761.0"/>
-<text class="nt" x="310.0" y="765.0" text-anchor="middle"><tspan x="310.0" dy="0">Ended by hub Revoke?</tspan></text>
-<path class="edge conte" d="M399.0 761.0H421.0" marker-end="url(#ah-agent-run)"/>
-<text class="el contl" x="410.0" y="756.0" text-anchor="middle">no</text>
-<rect class="n cont" x="421.0" y="720.0" width="178" height="82" rx="6"/>
-<text class="ft" x="510.0" y="738.0" text-anchor="middle"><tspan x="510.0" dy="0">Backoff: jitter in [d/2,</tspan><tspan x="510.0" dy="14">d], d = 1 s doubling to</tspan><tspan x="510.0" dy="14">300 s; reset after a</tspan><tspan x="510.0" dy="14">session longer than 300 s;</tspan><tspan x="510.0" dy="14">dial again</tspan></text>
-<rect class="n io" x="621.0" y="834" width="178" height="38" rx="4"/>
-<rect class="iob" x="621.0" y="834" width="5" height="38"/>
-<text class="nt" x="710.0" y="857.0" text-anchor="middle"><tspan x="710.0" dy="0">Delete agent.key</tspan></text>
-<rect class="n end" x="21.0" y="902" width="178" height="63" rx="31.5"/>
-<text class="nt" x="110.0" y="922.5" text-anchor="middle"><tspan x="110.0" dy="0">Exit 3: RestartPreventExi</tspan><tspan x="110.0" dy="15">tStatus=3 keeps it</tspan><tspan x="110.0" dy="15">stopped</tspan></text>
+<polygon class="n dec" points="637.0,416 783.0,416 799.0,489.0 783.0,562 637.0,562 621.0,489.0"/>
+<text class="nt" x="710.0" y="440.5" text-anchor="middle"><tspan x="710.0" dy="0">P2: every [[roots]]</tspan><tspan x="710.0" dy="15">path exists; not</tspan><tspan x="710.0" dy="15">(inside) a system dir</tspan><tspan x="710.0" dy="15">unless</tspan><tspan x="710.0" dy="15">allow_dangerous_root;</tspan><tspan x="710.0" dy="15">never containing the</tspan><tspan x="710.0" dy="15">agent&#x27;s key or</tspan><tspan x="710.0" dy="15">config?</tspan></text>
+<path class="edge faile" d="M621.0 489.0H599.0" marker-end="url(#ahf-agent-run)"/>
+<text class="el faill" x="610.0" y="484.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="476.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="494.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 1 (PolicyError)</tspan></text>
+<rect class="n io" x="621.0" y="592" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="592" width="5" height="63"/>
+<text class="nt" x="710.0" y="612.5" text-anchor="middle"><tspan x="710.0" dy="0">Open one cap-std Dir</tspan><tspan x="710.0" dy="15">capability per root;</tspan><tspan x="710.0" dy="15">record key/config dev+ino</tspan></text>
+<polygon class="n dec" points="237.0,685 383.0,685 399.0,758.0 383.0,831 237.0,831 221.0,758.0"/>
+<text class="nt" x="310.0" y="709.5" text-anchor="middle"><tspan x="310.0" dy="0">P4: Landlock</tspan><tspan x="310.0" dy="15">restrict_self before</tspan><tspan x="310.0" dy="15">any thread: roots via</tspan><tspan x="310.0" dy="15">their handles, key</tspan><tspan x="310.0" dy="15">dir, config ro, hub</tspan><tspan x="310.0" dy="15">port only. Enforced,</tspan><tspan x="310.0" dy="15">or best-effort</tspan><tspan x="310.0" dy="15">allowed?</tspan></text>
+<path class="edge faile" d="M399.0 758.0H421.0" marker-end="url(#ahf-agent-run)"/>
+<text class="el faill" x="410.0" y="753.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="738.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="756.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 1: [sandbox] landlock</tspan><tspan x="510.0" dy="14">= required</tspan></text>
+<rect class="n act" x="221.0" y="861" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="881.5" text-anchor="middle"><tspan x="310.0" dy="0">Agent::new: TLS client</tspan><tspan x="310.0" dy="15">config pinned to hub.pin,</tspan><tspan x="310.0" dy="15">ALPN fbagent/1, no</tspan><tspan x="310.0" dy="15">SNI/resumption</tspan></text>
+<rect class="n act" x="421.0" y="969" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="989.5" text-anchor="middle"><tspan x="510.0" dy="0">connect_once: dial,</tspan><tspan x="510.0" dy="15">pinned TLS, serve Agent</tspan><tspan x="510.0" dy="15">service (see Connection</tspan><tspan x="510.0" dy="15">flow)</tspan></text>
+<polygon class="n dec" points="237.0,1077 383.0,1077 399.0,1105.0 383.0,1133 237.0,1133 221.0,1105.0"/>
+<text class="nt" x="310.0" y="1101.5" text-anchor="middle"><tspan x="310.0" dy="0">Session ended without</tspan><tspan x="310.0" dy="15">SIGTERM?</tspan></text>
+<path class="edge conte" d="M399.0 1105.0H421.0" marker-end="url(#ah-agent-run)"/>
+<text class="el contl" x="410.0" y="1100.0" text-anchor="middle">no</text>
+<rect class="n cont" x="421.0" y="1085.0" width="178" height="40" rx="6"/>
+<text class="ft" x="510.0" y="1103.0" text-anchor="middle"><tspan x="510.0" dy="0">Exit 0</tspan><tspan x="510.0" dy="14">(Stopped::Cancelled)</tspan></text>
+<polygon class="n dec" points="237.0,1163 383.0,1163 399.0,1206.0 383.0,1249 237.0,1249 221.0,1206.0"/>
+<text class="nt" x="310.0" y="1210.0" text-anchor="middle"><tspan x="310.0" dy="0">Ended by hub Revoke?</tspan></text>
+<path class="edge conte" d="M399.0 1206.0H421.0" marker-end="url(#ah-agent-run)"/>
+<text class="el contl" x="410.0" y="1201.0" text-anchor="middle">no</text>
+<rect class="n cont" x="421.0" y="1165.0" width="178" height="82" rx="6"/>
+<text class="ft" x="510.0" y="1183.0" text-anchor="middle"><tspan x="510.0" dy="0">Backoff: jitter in [d/2,</tspan><tspan x="510.0" dy="14">d], d = 1 s doubling to</tspan><tspan x="510.0" dy="14">300 s; reset after a</tspan><tspan x="510.0" dy="14">session longer than 300 s;</tspan><tspan x="510.0" dy="14">dial again</tspan></text>
+<rect class="n io" x="621.0" y="1279" width="178" height="38" rx="4"/>
+<rect class="iob" x="621.0" y="1279" width="5" height="38"/>
+<text class="nt" x="710.0" y="1302.0" text-anchor="middle"><tspan x="710.0" dy="0">Delete agent.key</tspan></text>
+<rect class="n end" x="21.0" y="1347" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1367.5" text-anchor="middle"><tspan x="110.0" dy="0">Exit 3: RestartPreventExi</tspan><tspan x="110.0" dy="15">tStatus=3 keeps it</tspan><tspan x="110.0" dy="15">stopped</tspan></text>
 </svg></div><ul><li>systemd restarts the agent on failure; the only exit it must not restart is 3 (revoked).</li></ul>
-<p class="src">Source: <span class="mono">crates/agent/src/main.rs:223-264</span> · <span class="mono">crates/agent/src/agent.rs:146-177</span> · <span class="mono">crates/agent/src/agent.rs:279-288</span> · <span class="mono">deploy/filebrowser-agent.service</span></p></section><section id="connection"><h2>Connection gate: TCP to authenticated peer</h2><p class="trig">Every agent connection, session or enrollment, passes the same gate on the hub before anything else happens.</p>
+<p class="src">Source: <span class="mono">crates/agent/src/main.rs:278-335</span> · <span class="mono">crates/agent/src/files.rs:244-287</span> · <span class="mono">crates/agent/src/sandbox.rs:45-63</span> · <span class="mono">crates/agent/src/sandbox.rs:104-193</span> · <span class="mono">crates/agent/src/config.rs:243-310</span> · <span class="mono">crates/agent/src/agent.rs:196-237</span> · <span class="mono">crates/agent/src/agent.rs:346-355</span> · <span class="mono">deploy/filebrowser-agent.service</span></p></section><section id="connection"><h2>Connection gate: TCP to authenticated peer</h2><p class="trig">Every agent connection, session or enrollment, passes the same gate on the hub before anything else happens.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 1049" role="img" aria-label="Connection gate: TCP to authenticated peer activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-connection" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-connection" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="1049"/>
@@ -304,7 +324,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="221.0" y="966" width="178" height="63" rx="31.5"/>
 <text class="nt" x="310.0" y="986.5" text-anchor="middle"><tspan x="310.0" dy="0">fbagent/1 → Session open</tspan><tspan x="310.0" dy="15">· fbagent-enroll/1 →</tspan><tspan x="310.0" dy="15">Enrollment</tspan></text>
 </svg></div><ul><li>Both custom verifiers call verify_tls13_signature themselves (Ed25519 only); each side has a test presenting a real certificate without its key.</li><li>No resumption, no tickets, no 0-RTT: every connection is a full handshake with fresh forward secrecy.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:218-300</span> · <span class="mono">crates/core/src/tls.rs:59-210</span> · <span class="mono">crates/hub/src/registry.rs:341-350</span></p></section><section id="session-open"><h2>Session open (ALPN fbagent/1)</h2><p class="trig">After the gate, an active agent becomes a Session the hub can call into. The hub is the HTTP/2 client on the agent&#x27;s own connection.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:227-313</span> · <span class="mono">crates/core/src/tls.rs:59-210</span> · <span class="mono">crates/hub/src/registry.rs:369-378</span></p></section><section id="session-open"><h2>Session open (ALPN fbagent/1)</h2><p class="trig">After the gate, an active agent becomes a Session the hub can call into. The hub is the HTTP/2 client on the agent&#x27;s own connection.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 620 902" role="img" aria-label="Session open (ALPN fbagent/1) activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-session-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-session-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="902"/>
@@ -362,7 +382,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="834" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="854.5" text-anchor="middle"><tspan x="110.0" dy="0">Session live: client()</tspan><tspan x="110.0" dy="15">usable until closed</tspan></text>
 </svg></div><ul><li>Self-reported Hello fields (hostname, os, version) are display only; identity comes from the TLS key.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:272-348</span> · <span class="mono">crates/hub/src/hub.rs:400-445</span> · <span class="mono">crates/hub/src/hub.rs:529-544</span> · <span class="mono">crates/agent/src/service.rs:114-136</span></p></section><section id="heartbeat"><h2>Heartbeat and liveness</h2><p class="trig">fbhub calls Heartbeat once per session and watches the stream. A healthy agent never ends it.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:285-373</span> · <span class="mono">crates/hub/src/hub.rs:425-481</span> · <span class="mono">crates/hub/src/hub.rs:666-681</span> · <span class="mono">crates/agent/src/service.rs:368-387</span></p></section><section id="heartbeat"><h2>Heartbeat and liveness</h2><p class="trig">fbhub calls Heartbeat once per session and watches the stream. A healthy agent never ends it.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 420 741" role="img" aria-label="Heartbeat and liveness activity diagram" style="width:420px;max-width:100%;min-width:420px;margin:0 auto">
 <defs><marker id="ah-heartbeat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-heartbeat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="741"/>
@@ -411,7 +431,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="673" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="693.5" text-anchor="middle"><tspan x="110.0" dy="0">Repeat until the session</tspan><tspan x="110.0" dy="15">closes</tspan></text>
 </svg></div><ul><li>HTTP/2 keepalive (15 s ping, 10 s timeout) on both ends is a second, transport-level liveness check.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:546-575</span> · <span class="mono">crates/agent/src/service.rs:138-168</span></p></section><section id="registry-save"><h2>Registry mutation and persistence</h2><p class="trig">Every change to state.json (issue, cancel, redeem, approve, revoke) goes through one function.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:683-712</span> · <span class="mono">crates/agent/src/service.rs:393-423</span></p></section><section id="registry-save"><h2>Registry mutation and persistence</h2><p class="trig">Every change to state.json (issue, cancel, redeem, approve, revoke) goes through one function.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 620 678" role="img" aria-label="Registry mutation and persistence activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-registry-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-registry-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="678"/>
@@ -457,7 +477,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="620" width="178" height="38" rx="19.0"/>
 <text class="nt" x="110.0" y="643.0" text-anchor="middle"><tspan x="110.0" dy="0">Return result</tspan></text>
 </svg></div><ul><li>Memory never runs ahead of disk: a failed write leaves the old state (test failed_save_leaves_memory_unchanged).</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/registry.rs:261-320</span></p></section><section id="keys-config"><h2>Keys and config files</h2><p class="trig">keygen / fingerprint / status on both binaries, and the checks every daemon applies to its own files.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/registry.rs:278-337</span></p></section><section id="keys-config"><h2>Keys and config files</h2><p class="trig">keygen / fingerprint / status on both binaries, and the checks every daemon applies to its own files.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 620 708" role="img" aria-label="Keys and config files activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-keys-config" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-keys-config" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="708"/>
@@ -502,7 +522,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="221.0" y="640" width="178" height="48" rx="24.0"/>
 <text class="nt" x="310.0" y="660.5" text-anchor="middle"><tspan x="310.0" dy="0">Print identity (status</tspan><tspan x="310.0" dy="15">adds hub address + pin)</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/core/src/identity.rs:144-180</span> · <span class="mono">crates/agent/src/main.rs:96-137</span> · <span class="mono">crates/hub/src/main.rs:115-175</span></p></section><section id="ctl-status"><h2>Hub.Status</h2><p class="trig">Shows the hub pin agents must be configured with, the version and the live session count.</p>
+<p class="src">Source: <span class="mono">crates/core/src/identity.rs:144-180</span> · <span class="mono">crates/agent/src/main.rs:115-150</span> · <span class="mono">crates/hub/src/main.rs:122-196</span></p></section><section id="ctl-status"><h2>Hub.Status</h2><p class="trig">Shows the hub pin agents must be configured with, the version and the live session count.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 461" role="img" aria-label="Hub.Status activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-status" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="461"/>
@@ -537,7 +557,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="393" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="413.5" text-anchor="middle"><tspan x="110.0" dy="0">StatusResponse{hub_pin,</tspan><tspan x="110.0" dy="15">version, sessions}</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:224-230</span></p></section><section id="ctl-list-agents"><h2>Hub.ListAgents</h2><p class="trig">Every live, authenticated session (not the registry: see ListEnrollments).</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:239-245</span></p></section><section id="ctl-list-agents"><h2>Hub.ListAgents</h2><p class="trig">Every live, authenticated session (not the registry: see ListEnrollments).</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 569" role="img" aria-label="Hub.ListAgents activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-list-agents" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-list-agents" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="569"/>
@@ -575,7 +595,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="501" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="521.5" text-anchor="middle"><tspan x="110.0" dy="0">ListAgentsResponse{agents</tspan><tspan x="110.0" dy="15">}</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:232-253</span> · <span class="mono">crates/hub/src/hub.rs:447-457</span></p></section><section id="ctl-disconnect"><h2>Hub.Disconnect</h2><p class="trig">Drops a live session without changing the registry, so an active agent reconnects after its backoff.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:247-269</span> · <span class="mono">crates/hub/src/hub.rs:483-493</span></p></section><section id="ctl-disconnect"><h2>Hub.Disconnect</h2><p class="trig">Drops a live session without changing the registry, so an active agent reconnects after its backoff.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 537" role="img" aria-label="Hub.Disconnect activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-disconnect" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-disconnect" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="537"/>
@@ -618,7 +638,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="479" width="178" height="38" rx="19.0"/>
 <text class="nt" x="110.0" y="502.0" text-anchor="middle"><tspan x="110.0" dy="0">was_connected = true</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:255-263</span> · <span class="mono">crates/hub/src/hub.rs:459-462</span></p></section><section id="ctl-issue-token"><h2>Hub.IssueToken</h2><p class="trig">Creates the one-time enrollment string. It is returned once and never stored; the hub keeps only the secret&#x27;s SHA-256.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:271-279</span> · <span class="mono">crates/hub/src/hub.rs:495-498</span></p></section><section id="ctl-issue-token"><h2>Hub.IssueToken</h2><p class="trig">Creates the one-time enrollment string. It is returned once and never stored; the hub keeps only the secret&#x27;s SHA-256.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 1182" role="img" aria-label="Hub.IssueToken activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-issue-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-issue-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="1182"/>
@@ -700,7 +720,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="1099" width="178" height="63" rx="31.5"/>
 <text class="nt" x="110.0" y="1119.5" text-anchor="middle"><tspan x="110.0" dy="0">IssueTokenResponse{token_</tspan><tspan x="110.0" dy="15">id, enrollment, expires}</tspan><tspan x="110.0" dy="15">(shown once)</tspan></text>
 </svg></div><ul><li>While any token is outstanding, unknown keys may complete the TLS handshake, and nothing more than enroll.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:265-283</span> · <span class="mono">crates/hub/src/hub.rs:473-490</span> · <span class="mono">crates/hub/src/registry.rs:360-402</span></p></section><section id="ctl-cancel-token"><h2>Hub.CancelToken</h2><p class="trig">Burns a token before use, for example when the string was shown to the wrong person.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:281-299</span> · <span class="mono">crates/hub/src/hub.rs:509-526</span> · <span class="mono">crates/hub/src/registry.rs:388-430</span></p></section><section id="ctl-cancel-token"><h2>Hub.CancelToken</h2><p class="trig">Burns a token before use, for example when the string was shown to the wrong person.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 491" role="img" aria-label="Hub.CancelToken activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-cancel-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-cancel-token" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="491"/>
@@ -735,7 +755,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="408" width="178" height="63" rx="31.5"/>
 <text class="nt" x="110.0" y="428.5" text-anchor="middle"><tspan x="110.0" dy="0">was_outstanding (true if</tspan><tspan x="110.0" dy="15">it was removed); logged</tspan><tspan x="110.0" dy="15">at warn</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:285-297</span> · <span class="mono">crates/hub/src/registry.rs:404-411</span></p></section><section id="ctl-list-enrollments"><h2>Hub.ListEnrollments</h2><p class="trig">The registry view: every agent in any state plus outstanding tokens, never their secrets.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:301-313</span> · <span class="mono">crates/hub/src/registry.rs:432-439</span></p></section><section id="ctl-list-enrollments"><h2>Hub.ListEnrollments</h2><p class="trig">The registry view: every agent in any state plus outstanding tokens, never their secrets.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 677" role="img" aria-label="Hub.ListEnrollments activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-list-enrollments" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-list-enrollments" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="677"/>
@@ -776,7 +796,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="609" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="629.5" text-anchor="middle"><tspan x="110.0" dy="0">ListEnrollmentsResponse{a</tspan><tspan x="110.0" dy="15">gents, tokens}</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:299-321</span> · <span class="mono">crates/hub/src/registry.rs:524-550</span></p></section><section id="ctl-approve"><h2>Hub.Approve</h2><p class="trig">Activates a pending agent. The admin must type the fingerprint shown on the target, so the out-of-band comparison can&#x27;t be skipped.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:315-337</span> · <span class="mono">crates/hub/src/registry.rs:624-650</span></p></section><section id="ctl-approve"><h2>Hub.Approve</h2><p class="trig">Activates a pending agent. The admin must type the fingerprint shown on the target, so the out-of-band comparison can&#x27;t be skipped.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 893" role="img" aria-label="Hub.Approve activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="893"/>
@@ -847,7 +867,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="810" width="178" height="63" rx="31.5"/>
 <text class="nt" x="110.0" y="830.5" text-anchor="middle"><tspan x="110.0" dy="0">ApproveResponse{agent};</tspan><tspan x="110.0" dy="15">the agent&#x27;s next</tspan><tspan x="110.0" dy="15">reconnect gets a session</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/hub/src/control.rs:323-334</span> · <span class="mono">crates/hub/src/registry.rs:485-505</span></p></section><section id="ctl-revoke"><h2>Hub.Revoke (with Agent.Revoke)</h2><p class="trig">Ends an agent for good: the key is refused from now on, and a live agent is told, deletes its key and stops.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/control.rs:339-350</span> · <span class="mono">crates/hub/src/registry.rs:516-536</span></p></section><section id="ctl-revoke"><h2>Hub.Revoke (with Agent.Revoke)</h2><p class="trig">Ends an agent for good: the key is refused from now on, and a live agent is told, deletes its key and stops.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 811" role="img" aria-label="Hub.Revoke (with Agent.Revoke) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-ctl-revoke" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-ctl-revoke" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="811"/>
@@ -901,7 +921,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="621.0" y="728" width="178" height="63" rx="31.5"/>
 <text class="nt" x="710.0" y="748.5" text-anchor="middle"><tspan x="710.0" dy="0">Delete agent.key; exit 3</tspan><tspan x="710.0" dy="15">(systemd does not restart</tspan><tspan x="710.0" dy="15">it)</tspan></text>
 </svg></div><ul><li>register() re-checks is_active after inserting a session, so a handshake racing with Revoke cannot keep a session.</li><li>A revoked key stays in the registry: it can&#x27;t use the enrollment window and can&#x27;t enroll again.</li></ul>
-<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:501-518</span> · <span class="mono">crates/hub/src/registry.rs:507-522</span> · <span class="mono">crates/agent/src/service.rs:210-218</span> · <span class="mono">crates/agent/src/main.rs:248-262</span></p></section><section id="enroll"><h2>Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</h2><p class="trig">On the target, as root, with the string from IssueToken. The agent pins the hub before sending anything; the hub burns the token on the first attempt.</p>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:537-554</span> · <span class="mono">crates/hub/src/registry.rs:538-622</span> · <span class="mono">crates/agent/src/service.rs:465-472</span> · <span class="mono">crates/agent/src/main.rs:318-332</span></p></section><section id="enroll"><h2>Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult</h2><p class="trig">On the target, as root, with the string from IssueToken. The agent pins the hub before sending anything; the hub burns the token on the first attempt.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 1842" role="img" aria-label="Enrollment: filebrowser-agent enroll + Agent.Enroll / EnrollResult activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-enroll" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-enroll" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="1842"/>
@@ -1023,7 +1043,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="1759" width="178" height="63" rx="31.5"/>
 <text class="nt" x="110.0" y="1779.5" text-anchor="middle"><tspan x="110.0" dy="0">Print agent ID +</tspan><tspan x="110.0" dy="15">fingerprint: PENDING</tspan><tspan x="110.0" dy="15">approval</tspan></text>
 </svg></div><ul><li>Every refusal reason is sent to the agent, but never whether a token ID exists.</li><li>The whole attempt is bounded by 30 s; there are no retries, because the token is single-use.</li><li>The agent still never calls the hub: Enroll and EnrollResult are hub-initiated calls it answers.</li></ul>
-<p class="src">Source: <span class="mono">crates/agent/src/main.rs:160-221</span> · <span class="mono">crates/agent/src/agent.rs:191-216</span> · <span class="mono">crates/hub/src/hub.rs:350-394</span> · <span class="mono">crates/hub/src/registry.rs:414-483</span> · <span class="mono">crates/agent/src/service.rs:170-208</span></p></section><section id="agent-hello"><h2>Agent.Hello</h2><p class="trig">Called by the hub on every new connection (session and enrollment).</p>
+<p class="src">Source: <span class="mono">crates/agent/src/main.rs:214-276</span> · <span class="mono">crates/agent/src/agent.rs:252-277</span> · <span class="mono">crates/hub/src/hub.rs:375-419</span> · <span class="mono">crates/hub/src/registry.rs:442-514</span> · <span class="mono">crates/agent/src/service.rs:425-463</span></p></section><section id="agent-hello"><h2>Agent.Hello</h2><p class="trig">Called by the hub on every new connection (session and enrollment).</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 420 469" role="img" aria-label="Agent.Hello activity diagram" style="width:420px;max-width:100%;min-width:420px;margin:0 auto">
 <defs><marker id="ah-agent-hello" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-hello" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="469"/>
@@ -1058,7 +1078,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="401" width="178" height="48" rx="24.0"/>
 <text class="nt" x="110.0" y="421.5" text-anchor="middle"><tspan x="110.0" dy="0">Hello facts kept for</tspan><tspan x="110.0" dy="15">display only</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/agent/src/service.rs:114-136</span> · <span class="mono">crates/hub/src/hub.rs:529-544</span></p></section><section id="agent-modes"><h2>Agent RPCs by connection mode</h2><p class="trig">The agent service refuses calls that don&#x27;t belong to the connection&#x27;s mode. Every call is initiated by the hub.</p>
+<p class="src">Source: <span class="mono">crates/agent/src/service.rs:368-387</span> · <span class="mono">crates/hub/src/hub.rs:666-681</span></p></section><section id="agent-modes"><h2>Agent RPCs by connection mode</h2><p class="trig">The agent service refuses calls that don&#x27;t belong to the connection&#x27;s mode. Every call is initiated by the hub.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 620 600" role="img" aria-label="Agent RPCs by connection mode activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-agent-modes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-modes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="600"/>
@@ -1102,7 +1122,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="421.0" y="517" width="178" height="63" rx="31.5"/>
 <text class="nt" x="510.0" y="537.5" text-anchor="middle"><tspan x="510.0" dy="0">Keep serving 2 s so the</tspan><tspan x="510.0" dy="15">answer reaches the hub,</tspan><tspan x="510.0" dy="15">then end</tspan></text>
 </svg></div>
-<p class="src">Source: <span class="mono">crates/agent/src/service.rs:170-218</span> · <span class="mono">crates/agent/src/agent.rs:218-277</span></p></section><section id="fb-approve"><h2>Admin action through filebrowser (Approve shown)</h2><p class="trig">Every change in the Agents page takes this path. Issue token and Revoke are identical apart from the call; Cancel token and Disconnect skip the password step.</p>
+<p class="src">Source: <span class="mono">crates/agent/src/service.rs:425-472</span> · <span class="mono">crates/agent/src/agent.rs:279-342</span></p></section><section id="fb-approve"><h2>Admin action through filebrowser (Approve shown)</h2><p class="trig">Every change in the Agents page takes this path. Issue token and Revoke are identical apart from the call; Cancel token and Disconnect skip the password step.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 1280" role="img" aria-label="Admin action through filebrowser (Approve shown) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-fb-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-approve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="1280"/>
@@ -1190,7 +1210,7 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="1197" width="178" height="63" rx="31.5"/>
 <text class="nt" x="110.0" y="1217.5" text-anchor="middle"><tspan x="110.0" dy="0">Toast; the card turns</tspan><tspan x="110.0" dy="15">Online when the agent</tspan><tspan x="110.0" dy="15">next reconnects</tspan></text>
 </svg></div><ul><li>Error codes: InvalidArgument → 400, NotFound → 404, AlreadyExists / FailedPrecondition → 409, ResourceExhausted → 429, Unavailable / timeout → 502.</li><li>The approve call is refused before fbhub sees it if the password is wrong (test TestAgentsSensitiveActionsNeedPassword checks fbhub received no call).</li></ul>
-<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: agents/client.go</span> · <span class="mono">crates/hub/src/control.rs:323-334</span> · <span class="mono">crates/hub/src/registry.rs:485-505</span></p></section><section id="fb-refresh"><h2>Agents page refresh</h2><p class="trig">On open and every 5 s while the tab is visible, the page rebuilds its view from three hub calls.</p>
+<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: agents/client.go</span> · <span class="mono">crates/hub/src/control.rs:339-350</span> · <span class="mono">crates/hub/src/registry.rs:516-536</span></p></section><section id="fb-refresh"><h2>Agents page refresh</h2><p class="trig">On open and every 5 s while the tab is visible, the page rebuilds its view from three hub calls.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 820 961" role="img" aria-label="Agents page refresh activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
 <defs><marker id="ah-fb-refresh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-refresh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
 <rect class="lane0" x="10" y="0" width="200" height="961"/>
@@ -1241,7 +1261,763 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n end" x="21.0" y="848" width="178" height="93" rx="46.5"/>
 <text class="nt" x="110.0" y="868.5" text-anchor="middle"><tspan x="110.0" dy="0">Countdowns tick each</tspan><tspan x="110.0" dy="15">second; the one-time</tspan><tspan x="110.0" dy="15">command is cleared on</tspan><tspan x="110.0" dy="15">expiry, Done or leaving</tspan><tspan x="110.0" dy="15">the page</tspan></text>
 </svg></div><ul><li>If fbhub is unreachable, the page shows the hint and a Retry button instead of stale data.</li></ul>
-<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: frontend/src/views/settings/Agents.vue</span> · <span class="mono">fork: frontend/src/utils/agents.ts</span></p></section><section id="states"><h2>Agent record states</h2><p class="trig">Stored in <span class="mono">state.json</span>. Only <b>active</b> keys get sessions; <b>revoked</b> is final and the key can never enroll again.</p>
+<p class="src">Source: <span class="mono">fork: http/agents.go</span> · <span class="mono">fork: frontend/src/views/settings/Agents.vue</span> · <span class="mono">fork: frontend/src/utils/agents.ts</span></p></section><section id="agent-jail"><h2>Path resolution inside a root</h2><p class="trig">Every file RPC on the agent resolves its path this way before touching a file. Nothing is opened during resolution.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1056" role="img" aria-label="Path resolution inside a root activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-agent-jail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-jail" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1056"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Agent service</text>
+<rect class="lane1" x="210" y="0" width="200" height="1056"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Path grammar</text>
+<rect class="lane0" x="410" y="0" width="200" height="1056"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Resolver</text>
+<rect class="lane1" x="610" y="0" width="200" height="1056"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">cap-std Dir (kernel)</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">parse</text>
+<path class="edge" d="M310.0 237V267" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="316.0" y="256.0">yes</text>
+<path class="edge" d="M310.0 323V353" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="316.0" y="342.0">yes</text>
+<path class="edge" d="M310.0 424V439.0H510.0V454" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="410.0" y="435.0" text-anchor="middle">components</text>
+<path class="edge" d="M510.0 532V547.0H710.0V562" marker-end="url(#ah-agent-jail)"/>
+<path class="edge" d="M710.0 663V678.0H510.0V693" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="610.0" y="674.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 749V779" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="516.0" y="768.0">yes</text>
+<path class="edge" d="M510.0 842V857.0H310.0V872" marker-end="url(#ah-agent-jail)"/>
+<path class="edge" d="M310.0 943V958.0H110.0V973" marker-end="url(#ah-agent-jail)"/>
+<text class="el" x="210.0" y="954.0" text-anchor="middle">yes</text>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Stat / Lstat / RealPath /</tspan><tspan x="110.0" dy="15">ReadDir / Open with a</tspan><tspan x="110.0" dy="15">virtual path</tspan></text>
+<polygon class="n dec" points="237.0,151 383.0,151 399.0,194.0 383.0,237 237.0,237 221.0,194.0"/>
+<text class="nt" x="310.0" y="175.5" text-anchor="middle"><tspan x="310.0" dy="0">&#x27;/&#x27; or &#x27;/&lt;root&gt;/…&#x27;,</tspan><tspan x="310.0" dy="15">path.Clean-stable, no</tspan><tspan x="310.0" dy="15">control chars, ≤4096</tspan><tspan x="310.0" dy="15">B, names ≤255 B?</tspan></text>
+<path class="edge faile" d="M399.0 194.0H421.0" marker-end="url(#ahf-agent-jail)"/>
+<text class="el faill" x="410.0" y="189.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="181.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="199.0" text-anchor="middle"><tspan x="510.0" dy="0">INVALID_ARGUMENT</tspan></text>
+<polygon class="n dec" points="237.0,267 383.0,267 399.0,295.0 383.0,323 237.0,323 221.0,295.0"/>
+<text class="nt" x="310.0" y="291.5" text-anchor="middle"><tspan x="310.0" dy="0">Root name listed in</tspan><tspan x="310.0" dy="15">the local policy?</tspan></text>
+<path class="edge faile" d="M399.0 295.0H421.0" marker-end="url(#ahf-agent-jail)"/>
+<text class="el faill" x="410.0" y="290.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="282.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="300.0" text-anchor="middle"><tspan x="510.0" dy="0">NOT_FOUND</tspan></text>
+<polygon class="n dec" points="237.0,353 383.0,353 399.0,388.5 383.0,424 237.0,424 221.0,388.5"/>
+<text class="nt" x="310.0" y="377.5" text-anchor="middle"><tspan x="310.0" dy="0">Requested path not</tspan><tspan x="310.0" dy="15">matched by a deny</tspan><tspan x="310.0" dy="15">glob?</tspan></text>
+<path class="edge faile" d="M399.0 388.5H421.0" marker-end="url(#ahf-agent-jail)"/>
+<text class="el faill" x="410.0" y="383.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="375.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="393.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED</tspan></text>
+<rect class="n act" x="421.0" y="454" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="474.5" text-anchor="middle"><tspan x="510.0" dy="0">Per component: &#x27;..&#x27; pops</tspan><tspan x="510.0" dy="15">(never above the root);</tspan><tspan x="510.0" dy="15">lstat through the</tspan><tspan x="510.0" dy="15">capability</tspan></text>
+<polygon class="n dec" points="637.0,562 783.0,562 799.0,612.5 783.0,663 637.0,663 621.0,612.5"/>
+<text class="nt" x="710.0" y="586.5" text-anchor="middle"><tspan x="710.0" dy="0">Inside the root?</tspan><tspan x="710.0" dy="15">(openat2</tspan><tspan x="710.0" dy="15">RESOLVE_BENEATH on</tspan><tspan x="710.0" dy="15">Linux, O_NOFOLLOW</tspan><tspan x="710.0" dy="15">walk elsewhere)</tspan></text>
+<path class="edge faile" d="M621.0 612.5H599.0" marker-end="url(#ahf-agent-jail)"/>
+<text class="el faill" x="610.0" y="607.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="592.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="610.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED: outside</tspan><tspan x="510.0" dy="14">the root</tspan></text>
+<polygon class="n dec" points="437.0,693 583.0,693 599.0,721.0 583.0,749 437.0,749 421.0,721.0"/>
+<text class="nt" x="510.0" y="717.5" text-anchor="middle"><tspan x="510.0" dy="0">Symlink? ≤40 links,</tspan><tspan x="510.0" dy="15">relative target only?</tspan></text>
+<path class="edge conte" d="M599.0 721.0H621.0" marker-end="url(#ah-agent-jail)"/>
+<text class="el contl" x="610.0" y="716.0" text-anchor="middle">no</text>
+<rect class="n cont" x="621.0" y="701.0" width="178" height="40" rx="6"/>
+<text class="ft" x="710.0" y="719.0" text-anchor="middle"><tspan x="710.0" dy="0">Not a link: keep the</tspan><tspan x="710.0" dy="14">component</tspan></text>
+<rect class="n act" x="421.0" y="779" width="178" height="63" rx="9"/>
+<text class="nt" x="510.0" y="799.5" text-anchor="middle"><tspan x="510.0" dy="0">readlink (cap-std refuses</tspan><tspan x="510.0" dy="15">absolute targets); push</tspan><tspan x="510.0" dy="15">the target&#x27;s components</tspan></text>
+<polygon class="n dec" points="237.0,872 383.0,872 399.0,907.5 383.0,943 237.0,943 221.0,907.5"/>
+<text class="nt" x="310.0" y="896.5" text-anchor="middle"><tspan x="310.0" dy="0">Resolved path not</tspan><tspan x="310.0" dy="15">matched by a deny</tspan><tspan x="310.0" dy="15">glob?</tspan></text>
+<path class="edge faile" d="M399.0 907.5H421.0" marker-end="url(#ahf-agent-jail)"/>
+<text class="el faill" x="410.0" y="902.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="880.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="898.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED (a</tspan><tspan x="510.0" dy="14">symlink can&#x27;t route around</tspan><tspan x="510.0" dy="14">a rule)</tspan></text>
+<rect class="n end" x="21.0" y="973" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="993.5" text-anchor="middle"><tspan x="110.0" dy="0">Operate on the resolved</tspan><tspan x="110.0" dy="15">path, last component not</tspan><tspan x="110.0" dy="15">followed</tspan></text>
+</svg></div><ul><li>Dir::canonicalize is not used: without O_PATH it opens the final component, which blocks on a FIFO (found by the escape suite).</li><li>A local writer inside a root can race intermediate components; the capability keeps the race inside the same root.</li></ul>
+<p class="src">Source: <span class="mono">crates/core/src/path.rs:66-98</span> · <span class="mono">crates/agent/src/files.rs:549-581</span> · <span class="mono">crates/agent/src/files.rs:585-598</span></p></section><section id="fb-browse"><h2>Browse a directory (ReadDir)</h2><p class="trig">Opening Browse on an online agent, or clicking a directory or breadcrumb.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 1020 1118" role="img" aria-label="Browse a directory (ReadDir) activity diagram" style="width:1020px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-fb-browse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-browse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1118"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Browse page)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1118"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser (http + agents client)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1118"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub (forwarder)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1118"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent service</text>
+<rect class="lane0" x="810" y="0" width="200" height="1118"/>
+<text class="lanet" x="910.0" y="25" text-anchor="middle">Agent jail (cap-std)</text>
+<line class="laneh" x1="10" y1="40" x2="1010" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">GET /api/agents/{id}/fs</text>
+<path class="edge" d="M310.0 207V237" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="316.0" y="226.0">yes</text>
+<path class="edge" d="M310.0 293V323" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="316.0" y="312.0">yes</text>
+<path class="edge" d="M310.0 386V401.0H510.0V416" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="410.0" y="397.0" text-anchor="middle">gRPC, Unix socket</text>
+<path class="edge" d="M510.0 502V517.0H710.0V532" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="610.0" y="513.0" text-anchor="middle">h2 stream on the agent&#x27;s connection</text>
+<path class="edge" d="M710.0 603V618.0H910.0V633" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="810.0" y="614.0" text-anchor="middle">yes</text>
+<path class="edge" d="M910.0 681V711" marker-end="url(#ah-fb-browse)"/>
+<path class="edge" d="M910.0 804V819.0H510.0V834" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="710.0" y="815.0" text-anchor="middle">stream</text>
+<path class="edge" d="M510.0 912V927.0H310.0V942" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="410.0" y="923.0" text-anchor="middle">stream</text>
+<path class="edge" d="M310.0 1005V1020.0H110.0V1035" marker-end="url(#ah-fb-browse)"/>
+<text class="el" x="210.0" y="1016.0" text-anchor="middle">JSON</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Admin opens /settings/age</tspan><tspan x="110.0" dy="15">nts/{id}/browse?path=…</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,171.5 383.0,207 237.0,207 221.0,171.5"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Admin session; agents</tspan><tspan x="310.0" dy="15">enabled; agent ID</tspan><tspan x="310.0" dy="15">[a-z2-7]{26}?</tspan></text>
+<path class="edge faile" d="M399.0 171.5H421.0" marker-end="url(#ahf-fb-browse)"/>
+<text class="el faill" x="410.0" y="166.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="158.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="176.5" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403 / 404</tspan></text>
+<polygon class="n dec" points="237.0,237 383.0,237 399.0,265.0 383.0,293 237.0,293 221.0,265.0"/>
+<text class="nt" x="310.0" y="261.5" text-anchor="middle"><tspan x="310.0" dy="0">Path passes the agent</tspan><tspan x="310.0" dy="15">grammar?</tspan></text>
+<path class="edge faile" d="M399.0 265.0H421.0" marker-end="url(#ahf-fb-browse)"/>
+<text class="el faill" x="410.0" y="260.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="252.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="270.0" text-anchor="middle"><tspan x="510.0" dy="0">400; fbhub is never called</tspan></text>
+<rect class="n act" x="221.0" y="323" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="343.5" text-anchor="middle"><tspan x="310.0" dy="0">ReadDir with x-fb-user +</tspan><tspan x="310.0" dy="15">x-fb-req metadata (2 min</tspan><tspan x="310.0" dy="15">bound)</tspan></text>
+<polygon class="n dec" points="437.0,416 583.0,416 599.0,459.0 583.0,502 437.0,502 421.0,459.0"/>
+<text class="nt" x="510.0" y="440.5" text-anchor="middle"><tspan x="510.0" dy="0">Peer uid allowed;</tspan><tspan x="510.0" dy="15">agent ID valid and</tspan><tspan x="510.0" dy="15">connected; path</tspan><tspan x="510.0" dy="15">grammar?</tspan></text>
+<path class="edge faile" d="M599.0 459.0H621.0" marker-end="url(#ahf-fb-browse)"/>
+<text class="el faill" x="610.0" y="454.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="446.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="464.0" text-anchor="middle"><tspan x="710.0" dy="0">502 (uid / offline) or 400</tspan></text>
+<polygon class="n dec" points="637.0,532 783.0,532 799.0,567.5 783.0,603 637.0,603 621.0,567.5"/>
+<text class="nt" x="710.0" y="556.5" text-anchor="middle"><tspan x="710.0" dy="0">Session connection</tspan><tspan x="710.0" dy="15">with a free</tspan><tspan x="710.0" dy="15">max_streams slot?</tspan></text>
+<path class="edge faile" d="M799.0 567.5H821.0" marker-end="url(#ahf-fb-browse)"/>
+<text class="el faill" x="810.0" y="562.5" text-anchor="middle">no</text>
+<rect class="n fail" x="821.0" y="547.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="910.0" y="565.5" text-anchor="middle"><tspan x="910.0" dy="0">429 (busy) / 409</tspan><tspan x="910.0" dy="14">(enrolling)</tspan></text>
+<rect class="n act" x="821.0" y="633" width="178" height="48" rx="9"/>
+<text class="nt" x="910.0" y="653.5" text-anchor="middle"><tspan x="910.0" dy="0">Resolve inside the root</tspan><tspan x="910.0" dy="15">(Path resolution flow)</tspan></text>
+<rect class="n act" x="821.0" y="711" width="178" height="93" rx="9"/>
+<text class="nt" x="910.0" y="731.5" text-anchor="middle"><tspan x="910.0" dy="0">Read entries (lstat);</tspan><tspan x="910.0" dy="15">skip unsafe names</tspan><tspan x="910.0" dy="15">(counted) and denied ones</tspan><tspan x="910.0" dy="15">(silent); batches of 512,</tspan><tspan x="910.0" dy="15">cap 100 000</tspan></text>
+<rect class="n act" x="421.0" y="834" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="854.5" text-anchor="middle"><tspan x="510.0" dy="0">Re-validate every entry</tspan><tspan x="510.0" dy="15">(name, kind, size); drop</tspan><tspan x="510.0" dy="15">+ count bad ones; cap 100</tspan><tspan x="510.0" dy="15">000; agent-op audit</tspan></text>
+<rect class="n act" x="221.0" y="942" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="962.5" text-anchor="middle"><tspan x="310.0" dy="0">Validate again; sort dirs</tspan><tspan x="310.0" dy="15">first then by name; audit</tspan><tspan x="310.0" dy="15">op=list</tspan></text>
+<rect class="n end" x="21.0" y="1035" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1055.5" text-anchor="middle"><tspan x="110.0" dy="0">Table with breadcrumbs;</tspan><tspan x="110.0" dy="15">symlinks are resolved</tspan><tspan x="110.0" dy="15">with stat when clicked</tspan></text>
+</svg></div><ul><li>Agent refusals keep their code with a sanitised message: PERMISSION_DENIED → 403, NOT_FOUND → 404, FAILED_PRECONDITION → 409, RESOURCE_EXHAUSTED → 429.</li><li>The policy card on the roots page shows what the agent reported in Hello: roots, limits and deny globs. Display only.</li></ul>
+<p class="src">Source: <span class="mono">fork: http/agents_fs.go</span> · <span class="mono">fork: agents/files.go</span> · <span class="mono">crates/hub/src/files.rs:207-231</span> · <span class="mono">crates/hub/src/files.rs:393-447</span> · <span class="mono">crates/agent/src/service.rs:157-176</span> · <span class="mono">crates/agent/src/service.rs:501-538</span> · <span class="mono">crates/agent/src/files.rs:420-492</span></p></section><section id="fb-download"><h2>Download a file (Open)</h2><p class="trig">Clicking a file or its download button. The page first calls stat, so a refusal shows as a toast rather than a broken download.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 1020 1239" role="img" aria-label="Download a file (Open) activity diagram" style="width:1020px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-fb-download" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-download" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1239"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Browse page)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1239"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser (http + agents client)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1239"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub (forwarder)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1239"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent service</text>
+<rect class="lane0" x="810" y="0" width="200" height="1239"/>
+<text class="lanet" x="910.0" y="25" text-anchor="middle">Agent jail (cap-std)</text>
+<line class="laneh" x1="10" y1="40" x2="1010" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">HTTPS</text>
+<path class="edge" d="M310.0 207V222.0H510.0V237" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="410.0" y="218.0" text-anchor="middle">Open</text>
+<path class="edge" d="M510.0 293V308.0H910.0V323" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="710.0" y="304.0" text-anchor="middle">h2 stream</text>
+<path class="edge" d="M910.0 371V401" marker-end="url(#ah-fb-download)"/>
+<path class="edge" d="M910.0 487V517" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="916.0" y="506.0">yes</text>
+<path class="edge" d="M910.0 588V603.0H710.0V618" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="810.0" y="599.0" text-anchor="middle">yes</text>
+<path class="edge" d="M710.0 726V741.0H510.0V756" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="610.0" y="737.0" text-anchor="middle">stream</text>
+<path class="edge" d="M510.0 872V887.0H310.0V902" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="410.0" y="883.0" text-anchor="middle">stream</text>
+<path class="edge" d="M310.0 1003V1033" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="316.0" y="1022.0">yes</text>
+<path class="edge" d="M310.0 1111V1126.0H110.0V1141" marker-end="url(#ah-fb-download)"/>
+<text class="el" x="210.0" y="1122.0" text-anchor="middle">200</text>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">GET …/fs/download?path=…</tspan><tspan x="110.0" dy="15">(auth cookie; the browser</tspan><tspan x="110.0" dy="15">streams to disk)</tspan></text>
+<polygon class="n dec" points="237.0,151 383.0,151 399.0,179.0 383.0,207 237.0,207 221.0,179.0"/>
+<text class="nt" x="310.0" y="175.5" text-anchor="middle"><tspan x="310.0" dy="0">Admin; path grammar;</tspan><tspan x="310.0" dy="15">not &#x27;/&#x27;?</tspan></text>
+<path class="edge faile" d="M399.0 179.0H421.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="410.0" y="174.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="166.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="184.0" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403 / 400</tspan></text>
+<polygon class="n dec" points="437.0,237 583.0,237 599.0,265.0 583.0,293 437.0,293 421.0,265.0"/>
+<text class="nt" x="510.0" y="261.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent connected; path</tspan><tspan x="510.0" dy="15">grammar?</tspan></text>
+<path class="edge faile" d="M599.0 265.0H621.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="610.0" y="260.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="252.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="270.0" text-anchor="middle"><tspan x="710.0" dy="0">502 / 400</tspan></text>
+<rect class="n act" x="821.0" y="323" width="178" height="48" rx="9"/>
+<text class="nt" x="910.0" y="343.5" text-anchor="middle"><tspan x="910.0" dy="0">Resolve inside the root;</tspan><tspan x="910.0" dy="15">deny globs on both paths</tspan></text>
+<polygon class="n dec" points="837.0,401 983.0,401 999.0,444.0 983.0,487 837.0,487 821.0,444.0"/>
+<text class="nt" x="910.0" y="425.5" text-anchor="middle"><tspan x="910.0" dy="0">Regular file (opened</tspan><tspan x="910.0" dy="15">O_NONBLOCK, last</tspan><tspan x="910.0" dy="15">component not</tspan><tspan x="910.0" dy="15">followed)?</tspan></text>
+<path class="edge faile" d="M821.0 444.0H799.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="810.0" y="439.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="431.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="449.0" text-anchor="middle"><tspan x="710.0" dy="0">409: not a regular file</tspan></text>
+<polygon class="n dec" points="837.0,517 983.0,517 999.0,552.5 983.0,588 837.0,588 821.0,552.5"/>
+<text class="nt" x="910.0" y="541.5" text-anchor="middle"><tspan x="910.0" dy="0">Not the agent&#x27;s key</tspan><tspan x="910.0" dy="15">or config (device +</tspan><tspan x="910.0" dy="15">inode)?</tspan></text>
+<path class="edge faile" d="M821.0 552.5H799.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="810.0" y="547.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="532.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="550.5" text-anchor="middle"><tspan x="710.0" dy="0">403: refused by the agent</tspan><tspan x="710.0" dy="14">policy</tspan></text>
+<rect class="n act" x="621.0" y="618" width="178" height="108" rx="9"/>
+<text class="nt" x="710.0" y="638.5" text-anchor="middle"><tspan x="710.0" dy="0">info, then ≤256 KiB</tspan><tspan x="710.0" dy="15">chunks paced to</tspan><tspan x="710.0" dy="15">max_bandwidth_bps, then</tspan><tspan x="710.0" dy="15">trailer {bytes, sha256};</tspan><tspan x="710.0" dy="15">each send within</tspan><tspan x="710.0" dy="15">rpc_timeout</tspan></text>
+<polygon class="n dec" points="437.0,756 583.0,756 599.0,814.0 583.0,872 437.0,872 421.0,814.0"/>
+<text class="nt" x="510.0" y="780.5" text-anchor="middle"><tspan x="510.0" dy="0">Info first with the</tspan><tspan x="510.0" dy="15">requested name;</tspan><tspan x="510.0" dy="15">chunks ≤256 KiB and</tspan><tspan x="510.0" dy="15">within the announced</tspan><tspan x="510.0" dy="15">length; count and</tspan><tspan x="510.0" dy="15">SHA-256 recomputed?</tspan></text>
+<path class="edge faile" d="M599.0 814.0H621.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="610.0" y="809.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="801.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="819.0" text-anchor="middle"><tspan x="710.0" dy="0">DATA_LOSS ends the stream</tspan></text>
+<polygon class="n dec" points="237.0,902 383.0,902 399.0,952.5 383.0,1003 237.0,1003 221.0,952.5"/>
+<text class="nt" x="310.0" y="926.5" text-anchor="middle"><tspan x="310.0" dy="0">Client checks again:</tspan><tspan x="310.0" dy="15">count, SHA-256, and</tspan><tspan x="310.0" dy="15">the file did not</tspan><tspan x="310.0" dy="15">change length mid-</tspan><tspan x="310.0" dy="15">read?</tspan></text>
+<path class="edge faile" d="M399.0 952.5H421.0" marker-end="url(#ahf-fb-download)"/>
+<text class="el faill" x="410.0" y="947.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="925.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="943.5" text-anchor="middle"><tspan x="510.0" dy="0">Connection aborted: no</tspan><tspan x="510.0" dy="14">complete file is ever</tspan><tspan x="510.0" dy="14">saved</tspan></text>
+<rect class="n act" x="221.0" y="1033" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="1053.5" text-anchor="middle"><tspan x="310.0" dy="0">octet-stream attachment,</tspan><tspan x="310.0" dy="15">nosniff, CSP sandbox, no-</tspan><tspan x="310.0" dy="15">store, Content-Length;</tspan><tspan x="310.0" dy="15">audit op=download bytes=…</tspan></text>
+<rect class="n end" x="21.0" y="1141" width="178" height="78" rx="39.0"/>
+<text class="nt" x="110.0" y="1161.5" text-anchor="middle"><tspan x="110.0" dy="0">File saved; filebrowser,</tspan><tspan x="110.0" dy="15">fbhub and the agent each</tspan><tspan x="110.0" dy="15">log it under one request</tspan><tspan x="110.0" dy="15">ID</tspan></text>
+</svg></div><ul><li>Content from another host is never rendered by filebrowser: downloads only, no preview, in v1.</li></ul>
+<p class="src">Source: <span class="mono">fork: http/agents_fs.go</span> · <span class="mono">fork: agents/files.go</span> · <span class="mono">crates/hub/src/files.rs:468-565</span> · <span class="mono">crates/agent/src/service.rs:545-609</span> · <span class="mono">crates/agent/src/files.rs:496-527</span></p></section><section id="agent-put"><h2>Atomic upload on the agent (Put)</h2><p class="trig">Every upload ends here. Only roots marked mode = &quot;rw&quot; in the local policy accept it; there is no delete RPC at all.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1272" role="img" aria-label="Atomic upload on the agent (Put) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-agent-put" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-agent-put" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1272"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">fbhub</text>
+<rect class="lane1" x="210" y="0" width="200" height="1272"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Agent service</text>
+<rect class="lane0" x="410" y="0" width="200" height="1272"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Write jail</text>
+<rect class="lane1" x="610" y="0" width="200" height="1272"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Parent directory (capability)</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 106V121.0H310.0V136" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="210.0" y="117.0" text-anchor="middle">client stream</text>
+<path class="edge" d="M310.0 207V222.0H510.0V237" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="410.0" y="218.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 323V353" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="516.0" y="342.0">yes</text>
+<path class="edge" d="M510.0 431V446.0H710.0V461" marker-end="url(#ah-agent-put)"/>
+<path class="edge" d="M710.0 539V569" marker-end="url(#ah-agent-put)"/>
+<path class="edge" d="M710.0 655V685" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="716.0" y="674.0">yes</text>
+<path class="edge" d="M710.0 748V763.0H310.0V778" marker-end="url(#ah-agent-put)"/>
+<path class="edge" d="M310.0 864V894" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="316.0" y="883.0">yes</text>
+<path class="edge" d="M310.0 980V995.0H710.0V1010" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="510.0" y="991.0" text-anchor="middle">yes</text>
+<path class="edge" d="M710.0 1058V1088" marker-end="url(#ah-agent-put)"/>
+<path class="edge" d="M710.0 1174V1189.0H110.0V1204" marker-end="url(#ah-agent-put)"/>
+<text class="el" x="410.0" y="1185.0" text-anchor="middle">reply</text>
+<rect class="n start" x="21.0" y="58" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Put stream: header {path,</tspan><tspan x="110.0" dy="15">replace, limit, mtime}</tspan></text>
+<polygon class="n dec" points="237.0,136 383.0,136 399.0,171.5 383.0,207 237.0,207 221.0,171.5"/>
+<text class="nt" x="310.0" y="160.5" text-anchor="middle"><tspan x="310.0" dy="0">Session connection</tspan><tspan x="310.0" dy="15">with a free</tspan><tspan x="310.0" dy="15">max_streams slot?</tspan></text>
+<path class="edge faile" d="M399.0 171.5H421.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="410.0" y="166.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="151.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="169.5" text-anchor="middle"><tspan x="510.0" dy="0">FAILED_PRECONDITION /</tspan><tspan x="510.0" dy="14">RESOURCE_EXHAUSTED</tspan></text>
+<polygon class="n dec" points="437.0,237 583.0,237 599.0,280.0 583.0,323 437.0,323 421.0,280.0"/>
+<text class="nt" x="510.0" y="261.5" text-anchor="middle"><tspan x="510.0" dy="0">Path grammar; root</tspan><tspan x="510.0" dy="15">listed and mode = rw;</tspan><tspan x="510.0" dy="15">not / or the root</tspan><tspan x="510.0" dy="15">itself?</tspan></text>
+<path class="edge faile" d="M599.0 280.0H621.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="610.0" y="275.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="260.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="278.0" text-anchor="middle"><tspan x="710.0" dy="0">INVALID_ARGUMENT /</tspan><tspan x="710.0" dy="14">PERMISSION_DENIED</tspan></text>
+<rect class="n act" x="421.0" y="353" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="373.5" text-anchor="middle"><tspan x="510.0" dy="0">Resolve the parent inside</tspan><tspan x="510.0" dy="15">the root; deny globs on</tspan><tspan x="510.0" dy="15">requested and resolved</tspan><tspan x="510.0" dy="15">target</tspan></text>
+<rect class="n act" x="621.0" y="461" width="178" height="78" rx="9"/>
+<text class="nt" x="710.0" y="481.5" text-anchor="middle"><tspan x="710.0" dy="0">Open the parent as its</tspan><tspan x="710.0" dy="15">own capability; every</tspan><tspan x="710.0" dy="15">later step names one</tspan><tspan x="710.0" dy="15">component</tspan></text>
+<polygon class="n dec" points="637.0,569 783.0,569 799.0,612.0 783.0,655 637.0,655 621.0,612.0"/>
+<text class="nt" x="710.0" y="593.5" text-anchor="middle"><tspan x="710.0" dy="0">Target absent, or</tspan><tspan x="710.0" dy="15">replace and it is a</tspan><tspan x="710.0" dy="15">file (not the agent&#x27;s</tspan><tspan x="710.0" dy="15">key or config)?</tspan></text>
+<path class="edge faile" d="M621.0 612.0H599.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="610.0" y="607.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="585.0" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="603.0" text-anchor="middle"><tspan x="510.0" dy="0">ALREADY_EXISTS /</tspan><tspan x="510.0" dy="14">FAILED_PRECONDITION /</tspan><tspan x="510.0" dy="14">PERMISSION_DENIED</tspan></text>
+<rect class="n io" x="621.0" y="685" width="178" height="63" rx="4"/>
+<rect class="iob" x="621.0" y="685" width="5" height="63"/>
+<text class="nt" x="710.0" y="705.5" text-anchor="middle"><tspan x="710.0" dy="0">Create .fbagent-</tspan><tspan x="710.0" dy="15">put-&lt;random&gt; exclusively,</tspan><tspan x="710.0" dy="15">mode 0600</tspan></text>
+<polygon class="n dec" points="237.0,778 383.0,778 399.0,821.0 383.0,864 237.0,864 221.0,821.0"/>
+<text class="nt" x="310.0" y="802.5" text-anchor="middle"><tspan x="310.0" dy="0">Each chunk ≤256 KiB</tspan><tspan x="310.0" dy="15">and the total within</tspan><tspan x="310.0" dy="15">min(limit,</tspan><tspan x="310.0" dy="15">max_file_bytes)?</tspan></text>
+<path class="edge faile" d="M399.0 821.0H421.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="410.0" y="816.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="801.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="819.0" text-anchor="middle"><tspan x="510.0" dy="0">OUT_OF_RANGE; temp file</tspan><tspan x="510.0" dy="14">removed</tspan></text>
+<polygon class="n dec" points="237.0,894 383.0,894 399.0,937.0 383.0,980 237.0,980 221.0,937.0"/>
+<text class="nt" x="310.0" y="918.5" text-anchor="middle"><tspan x="310.0" dy="0">Trailer arrived and</tspan><tspan x="310.0" dy="15">its byte count +</tspan><tspan x="310.0" dy="15">SHA-256 match the</tspan><tspan x="310.0" dy="15">data?</tspan></text>
+<path class="edge faile" d="M399.0 937.0H421.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="410.0" y="932.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="917.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="935.0" text-anchor="middle"><tspan x="510.0" dy="0">DATA_LOSS / CANCELLED;</tspan><tspan x="510.0" dy="14">temp file removed</tspan></text>
+<rect class="n act" x="621.0" y="1010" width="178" height="48" rx="9"/>
+<text class="nt" x="710.0" y="1030.5" text-anchor="middle"><tspan x="710.0" dy="0">Set mode (old file&#x27;s or</tspan><tspan x="710.0" dy="15">0644) and mtime; fsync</tspan></text>
+<polygon class="n dec" points="637.0,1088 783.0,1088 799.0,1131.0 783.0,1174 637.0,1174 621.0,1131.0"/>
+<text class="nt" x="710.0" y="1112.5" text-anchor="middle"><tspan x="710.0" dy="0">renameat2</tspan><tspan x="710.0" dy="15">RENAME_NOREPLACE</tspan><tspan x="710.0" dy="15">(macOS RENAME_EXCL)</tspan><tspan x="710.0" dy="15">unless replace?</tspan></text>
+<path class="edge faile" d="M621.0 1131.0H599.0" marker-end="url(#ahf-agent-put)"/>
+<text class="el faill" x="610.0" y="1126.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1111.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1129.0" text-anchor="middle"><tspan x="510.0" dy="0">ALREADY_EXISTS (a file</tspan><tspan x="510.0" dy="14">appeared); temp removed</tspan></text>
+<rect class="n end" x="21.0" y="1204" width="178" height="48" rx="24.0"/>
+<text class="nt" x="110.0" y="1224.5" text-anchor="middle"><tspan x="110.0" dy="0">FileInfo of the new file;</tspan><tspan x="110.0" dy="15">agent-op audit line</tspan></text>
+</svg></div><ul><li>Rename and MkdirAll use the same parent-handle pattern; Rename stays in one root and only replaces a file; Chmod needs chmod = true and takes 0-0777 only.</li><li>A live parent-swap race test (a directory swapped for a symlink out of the root during 1500 uploads) never wrote outside the root.</li></ul>
+<p class="src">Source: <span class="mono">crates/agent/src/service.rs:611-648</span> · <span class="mono">crates/agent/src/write.rs:88-102</span> · <span class="mono">crates/agent/src/write.rs:112-153</span> · <span class="mono">crates/agent/src/write.rs:326-369</span></p></section><section id="fb-upload"><h2>Upload from the Browse page</h2><p class="trig">Upload, New folder, Rename and Permissions appear only inside roots the agent reports as rw.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1000" role="img" aria-label="Upload from the Browse page activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-fb-upload" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-fb-upload" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1000"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Browse page)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1000"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser (http + agents client)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1000"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub (forwarder)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1000"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 136V151.0H310.0V166" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="210.0" y="147.0" text-anchor="middle">HTTPS</text>
+<path class="edge" d="M310.0 267V297" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="316.0" y="286.0">yes</text>
+<path class="edge" d="M310.0 360V375.0H510.0V390" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="410.0" y="371.0" text-anchor="middle">client stream</text>
+<path class="edge" d="M510.0 476V506" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="516.0" y="495.0">yes</text>
+<path class="edge" d="M510.0 592V607.0H710.0V622" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="610.0" y="603.0" text-anchor="middle">forwarded stream</text>
+<path class="edge" d="M710.0 670V685.0H310.0V700" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="510.0" y="681.0" text-anchor="middle">FileInfo</text>
+<path class="edge" d="M310.0 756V771.0H110.0V786" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="210.0" y="767.0" text-anchor="middle">JSON</text>
+<path class="edge" d="M110.0 857V887" marker-end="url(#ah-fb-upload)"/>
+<text class="el" x="116.0" y="876.0">yes</text>
+<rect class="n start" x="21.0" y="58" width="178" height="78" rx="39.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Admin picks files; XHR</tspan><tspan x="110.0" dy="15">POST …/fs/upload?path=…&amp;r</tspan><tspan x="110.0" dy="15">eplace=false&amp;mtime=… with</tspan><tspan x="110.0" dy="15">X-Auth</tspan></text>
+<polygon class="n dec" points="237.0,166 383.0,166 399.0,216.5 383.0,267 237.0,267 221.0,216.5"/>
+<text class="nt" x="310.0" y="190.5" text-anchor="middle"><tspan x="310.0" dy="0">Admin; path</tspan><tspan x="310.0" dy="15">/&lt;root&gt;/…; mtime</tspan><tspan x="310.0" dy="15">valid? (POST needs</tspan><tspan x="310.0" dy="15">the header, so no</tspan><tspan x="310.0" dy="15">CSRF)</tspan></text>
+<path class="edge faile" d="M399.0 216.5H421.0" marker-end="url(#ahf-fb-upload)"/>
+<text class="el faill" x="410.0" y="211.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="203.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="221.5" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403 / 400</tspan></text>
+<rect class="n act" x="221.0" y="297" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="317.5" text-anchor="middle"><tspan x="310.0" dy="0">Stream the body in 256</tspan><tspan x="310.0" dy="15">KiB chunks, hashing;</tspan><tspan x="310.0" dy="15">trailer {bytes, sha256}</tspan></text>
+<polygon class="n dec" points="437.0,390 583.0,390 599.0,433.0 583.0,476 437.0,476 421.0,433.0"/>
+<text class="nt" x="510.0" y="414.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent connected;</tspan><tspan x="510.0" dy="15">reported policy says</tspan><tspan x="510.0" dy="15">rw and the size fits</tspan><tspan x="510.0" dy="15">max_file_bytes?</tspan></text>
+<path class="edge faile" d="M599.0 433.0H621.0" marker-end="url(#ahf-fb-upload)"/>
+<text class="el faill" x="610.0" y="428.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="420.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="438.0" text-anchor="middle"><tspan x="710.0" dy="0">502 / 403 / 413</tspan></text>
+<polygon class="n dec" points="437.0,506 583.0,506 599.0,549.0 583.0,592 437.0,592 421.0,549.0"/>
+<text class="nt" x="510.0" y="530.5" text-anchor="middle"><tspan x="510.0" dy="0">Chunks ≤256 KiB,</tspan><tspan x="510.0" dy="15">total within the cap,</tspan><tspan x="510.0" dy="15">recomputed trailer</tspan><tspan x="510.0" dy="15">matches?</tspan></text>
+<path class="edge faile" d="M599.0 549.0H621.0" marker-end="url(#ahf-fb-upload)"/>
+<text class="el faill" x="610.0" y="544.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="529.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="547.0" text-anchor="middle"><tspan x="710.0" dy="0">DATA_LOSS: trailer</tspan><tspan x="710.0" dy="14">withheld, agent discards</tspan></text>
+<rect class="n act" x="621.0" y="622" width="178" height="48" rx="9"/>
+<text class="nt" x="710.0" y="642.5" text-anchor="middle"><tspan x="710.0" dy="0">Atomic upload (see Put</tspan><tspan x="710.0" dy="15">flow)</tspan></text>
+<polygon class="n dec" points="237.0,700 383.0,700 399.0,728.0 383.0,756 237.0,756 221.0,728.0"/>
+<text class="nt" x="310.0" y="724.5" text-anchor="middle"><tspan x="310.0" dy="0">Answer valid (same</tspan><tspan x="310.0" dy="15">name, known kind)?</tspan></text>
+<path class="edge faile" d="M399.0 728.0H421.0" marker-end="url(#ahf-fb-upload)"/>
+<text class="el faill" x="410.0" y="723.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="715.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="733.0" text-anchor="middle"><tspan x="510.0" dy="0">502: answer rejected</tspan></text>
+<polygon class="n dec" points="37.0,786 183.0,786 199.0,821.5 183.0,857 37.0,857 21.0,821.5"/>
+<text class="nt" x="110.0" y="810.5" text-anchor="middle"><tspan x="110.0" dy="0">409: the file exists.</tspan><tspan x="110.0" dy="15">Admin confirms</tspan><tspan x="110.0" dy="15">Replace?</tspan></text>
+<path class="edge faile" d="M199.0 821.5H221.0" marker-end="url(#ahf-fb-upload)"/>
+<text class="el faill" x="210.0" y="816.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="808.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="826.5" text-anchor="middle"><tspan x="310.0" dy="0">Skipped; nothing changed</tspan></text>
+<rect class="n end" x="21.0" y="887" width="178" height="93" rx="46.5"/>
+<text class="nt" x="110.0" y="907.5" text-anchor="middle"><tspan x="110.0" dy="0">Retried with</tspan><tspan x="110.0" dy="15">replace=true; listing</tspan><tspan x="110.0" dy="15">refreshes; audited in</tspan><tspan x="110.0" dy="15">filebrowser, fbhub and</tspan><tspan x="110.0" dy="15">the agent</tspan></text>
+</svg></div><ul><li>Delete is a separate, passkey-approved flow (P5); agents.Tree.Remove still returns ErrNoDelete.</li></ul>
+<p class="src">Source: <span class="mono">fork: http/agents_write.go</span> · <span class="mono">fork: agents/write.go</span> · <span class="mono">crates/hub/src/write.rs:31-54</span> · <span class="mono">crates/hub/src/write.rs:200-291</span></p></section><section id="key-rotation"><h2>Agent key rotation (Rotate key / fbhub rotate)</h2><p class="trig">An admin rotates a connected agent&#x27;s key. Each step is persisted before the next, so either side can go offline at any point.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1110" role="img" aria-label="Agent key rotation (Rotate key / fbhub rotate) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-key-rotation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-key-rotation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1110"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Admin (filebrowser or CLI)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1110"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">fbhub</text>
+<rect class="lane0" x="410" y="0" width="200" height="1110"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Registry (state.json)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1110"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">RotateKey</text>
+<path class="edge" d="M310.0 207V222.0H710.0V237" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="510.0" y="218.0" text-anchor="middle">reverse gRPC</text>
+<path class="edge" d="M710.0 315V330.0H310.0V345" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="510.0" y="326.0" text-anchor="middle">next pin</text>
+<path class="edge" d="M310.0 416V431.0H510.0V446" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="410.0" y="427.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 509V524.0H710.0V539" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="610.0" y="520.0" text-anchor="middle">commit</text>
+<path class="edge" d="M710.0 610V640" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="716.0" y="629.0">yes</text>
+<path class="edge" d="M710.0 703V733" marker-end="url(#ah-key-rotation)"/>
+<path class="edge" d="M710.0 796V811.0H310.0V826" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="510.0" y="807.0" text-anchor="middle">TLS 1.3</text>
+<path class="edge" d="M310.0 889V904.0H510.0V919" marker-end="url(#ah-key-rotation)"/>
+<path class="edge" d="M510.0 997V1012.0H110.0V1027" marker-end="url(#ah-key-rotation)"/>
+<text class="el" x="310.0" y="1008.0" text-anchor="middle">completed</text>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Rotate key; filebrowser</tspan><tspan x="110.0" dy="15">asks for the admin&#x27;s</tspan><tspan x="110.0" dy="15">password first</tspan></text>
+<polygon class="n dec" points="237.0,151 383.0,151 399.0,179.0 383.0,207 237.0,207 221.0,179.0"/>
+<text class="nt" x="310.0" y="175.5" text-anchor="middle"><tspan x="310.0" dy="0">Agent active and</tspan><tspan x="310.0" dy="15">connected?</tspan></text>
+<path class="edge faile" d="M399.0 179.0H421.0" marker-end="url(#ahf-key-rotation)"/>
+<text class="el faill" x="410.0" y="174.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="159.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="177.0" text-anchor="middle"><tspan x="510.0" dy="0">UNAVAILABLE: rotation</tspan><tspan x="510.0" dy="14">needs a live session</tspan></text>
+<rect class="n act" x="621.0" y="237" width="178" height="78" rx="9"/>
+<text class="nt" x="710.0" y="257.5" text-anchor="middle"><tspan x="710.0" dy="0">Rotate: write</tspan><tspan x="710.0" dy="15">agent.key.next (0600)</tspan><tspan x="710.0" dy="15">beside the key, or return</tspan><tspan x="710.0" dy="15">the pending one</tspan></text>
+<polygon class="n dec" points="237.0,345 383.0,345 399.0,380.5 383.0,416 237.0,416 221.0,380.5"/>
+<text class="nt" x="310.0" y="369.5" text-anchor="middle"><tspan x="310.0" dy="0">Next pin well-formed</tspan><tspan x="310.0" dy="15">and not the current</tspan><tspan x="310.0" dy="15">key?</tspan></text>
+<path class="edge faile" d="M399.0 380.5H421.0" marker-end="url(#ahf-key-rotation)"/>
+<text class="el faill" x="410.0" y="375.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="367.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="385.5" text-anchor="middle"><tspan x="510.0" dy="0">Refused; nothing recorded</tspan></text>
+<rect class="n io" x="421.0" y="446" width="178" height="63" rx="4"/>
+<rect class="iob" x="421.0" y="446" width="5" height="63"/>
+<text class="nt" x="510.0" y="466.5" text-anchor="middle"><tspan x="510.0" dy="0">begin_rotation: record</tspan><tspan x="510.0" dy="15">next_pin (both keys</tspan><tspan x="510.0" dy="15">admitted); persist</tspan></text>
+<polygon class="n dec" points="637.0,539 783.0,539 799.0,574.5 783.0,610 637.0,610 621.0,574.5"/>
+<text class="nt" x="710.0" y="563.5" text-anchor="middle"><tspan x="710.0" dy="0">RotateCommit(next</tspan><tspan x="710.0" dy="15">pin): pending key</tspan><tspan x="710.0" dy="15">present and matching?</tspan></text>
+<path class="edge faile" d="M621.0 574.5H599.0" marker-end="url(#ahf-key-rotation)"/>
+<text class="el faill" x="610.0" y="569.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="547.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="565.5" text-anchor="middle"><tspan x="510.0" dy="0">Abandoned: next_pin</tspan><tspan x="510.0" dy="14">cleared, old key stays</tspan><tspan x="510.0" dy="14">valid</tspan></text>
+<rect class="n act" x="621.0" y="640" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="660.5" text-anchor="middle"><tspan x="710.0" dy="0">Rename agent.key.next</tspan><tspan x="710.0" dy="15">over agent.key; fsync;</tspan><tspan x="710.0" dy="15">drop the session</tspan></text>
+<rect class="n act" x="621.0" y="733" width="178" height="63" rx="9"/>
+<text class="nt" x="710.0" y="753.5" text-anchor="middle"><tspan x="710.0" dy="0">Reload the key; reconnect</tspan><tspan x="710.0" dy="15">at once with the new key</tspan><tspan x="710.0" dy="15">(pinned TLS)</tspan></text>
+<rect class="n act" x="221.0" y="826" width="178" height="63" rx="9"/>
+<text class="nt" x="310.0" y="846.5" text-anchor="middle"><tspan x="310.0" dy="0">Handshake with the next</tspan><tspan x="310.0" dy="15">key is admitted; Hello ID</tspan><tspan x="310.0" dy="15">= new key&#x27;s ID</tspan></text>
+<rect class="n io" x="421.0" y="919" width="178" height="78" rx="4"/>
+<rect class="iob" x="421.0" y="919" width="5" height="78"/>
+<text class="nt" x="510.0" y="939.5" text-anchor="middle"><tspan x="510.0" dy="0">complete_rotation: new</tspan><tspan x="510.0" dy="15">key and ID; old key</tspan><tspan x="510.0" dy="15">retired (refused</tspan><tspan x="510.0" dy="15">forever); persist</tspan></text>
+<rect class="n end" x="21.0" y="1027" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1047.5" text-anchor="middle"><tspan x="110.0" dy="0">Card shows the new ID;</tspan><tspan x="110.0" dy="15">audit in filebrowser and</tspan><tspan x="110.0" dy="15">fbhub</tspan></text>
+</svg></div><ul><li>Offline after begin_rotation: on reconnect with the old key, fbhub resumes the commit (or abandons it if the agent lost the next key).</li><li>Crash after the rename: the agent starts with the new key, which completes the rotation on its first connection.</li><li>A retired key is refused even while an enrollment window is open, so it can&#x27;t come back as a new agent.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:560-614</span> · <span class="mono">crates/hub/src/registry.rs:588-608</span> · <span class="mono">crates/agent/src/service.rs:691-732</span> · <span class="mono">crates/agent/src/agent.rs:178-191</span></p></section><section id="release"><h2>Signed release: build, verify, install</h2><p class="trig">How an agent or hub binary reaches a server. The trust anchor is an allowed-signers file you install out of band.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 620 765" role="img" aria-label="Signed release: build, verify, install activity diagram" style="width:620px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-release" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-release" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="765"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Maintainer (offline key)</text>
+<rect class="lane1" x="210" y="0" width="200" height="765"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">Download</text>
+<rect class="lane0" x="410" y="0" width="200" height="765"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Target server (root)</text>
+<line class="laneh" x1="10" y1="40" x2="610" y2="40"/>
+<path class="edge" d="M110.0 151V181" marker-end="url(#ah-release)"/>
+<path class="edge" d="M110.0 259V274.0H310.0V289" marker-end="url(#ah-release)"/>
+<text class="el" x="210.0" y="270.0" text-anchor="middle">release</text>
+<path class="edge" d="M310.0 327V342.0H510.0V357" marker-end="url(#ah-release)"/>
+<text class="el" x="410.0" y="338.0" text-anchor="middle">before extracting</text>
+<path class="edge" d="M510.0 458V488" marker-end="url(#ah-release)"/>
+<text class="el" x="516.0" y="477.0">yes</text>
+<path class="edge" d="M510.0 559V589" marker-end="url(#ah-release)"/>
+<text class="el" x="516.0" y="578.0">yes</text>
+<path class="edge" d="M510.0 667V697" marker-end="url(#ah-release)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="93" rx="46.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">scripts/package.sh:</tspan><tspan x="110.0" dy="15">static musl build;</tspan><tspan x="110.0" dy="15">tarball with bin/, units,</tspan><tspan x="110.0" dy="15">examples, install.sh,</tspan><tspan x="110.0" dy="15">SHA256SUMS</tspan></text>
+<rect class="n act" x="21.0" y="181" width="178" height="78" rx="9"/>
+<text class="nt" x="110.0" y="201.5" text-anchor="middle"><tspan x="110.0" dy="0">ssh-keygen -Y sign</tspan><tspan x="110.0" dy="15">(ed25519, namespace</tspan><tspan x="110.0" dy="15">filebrowser-agent-</tspan><tspan x="110.0" dy="15">release) → .tar.gz.sig</tspan></text>
+<rect class="n io" x="221.0" y="289" width="178" height="38" rx="4"/>
+<rect class="iob" x="221.0" y="289" width="5" height="38"/>
+<text class="nt" x="310.0" y="312.0" text-anchor="middle"><tspan x="310.0" dy="0">tarball + .sig published</tspan></text>
+<polygon class="n dec" points="437.0,357 583.0,357 599.0,407.5 583.0,458 437.0,458 421.0,407.5"/>
+<text class="nt" x="510.0" y="381.5" text-anchor="middle"><tspan x="510.0" dy="0">verify-release.sh:</tspan><tspan x="510.0" dy="15">signature valid for</tspan><tspan x="510.0" dy="15">this exact file under</tspan><tspan x="510.0" dy="15">the local allowed-</tspan><tspan x="510.0" dy="15">signers?</tspan></text>
+<path class="edge faile" d="M421.0 407.5H399.0" marker-end="url(#ahf-release)"/>
+<text class="el faill" x="410.0" y="402.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="380.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="310.0" y="398.5" text-anchor="middle"><tspan x="310.0" dy="0">Stop: tampered, wrong</tspan><tspan x="310.0" dy="14">signer or foreign</tspan><tspan x="310.0" dy="14">signature</tspan></text>
+<polygon class="n dec" points="437.0,488 583.0,488 599.0,523.5 583.0,559 437.0,559 421.0,523.5"/>
+<text class="nt" x="510.0" y="512.5" text-anchor="middle"><tspan x="510.0" dy="0">install.sh: internal</tspan><tspan x="510.0" dy="15">SHA256SUMS matches</tspan><tspan x="510.0" dy="15">every extracted file?</tspan></text>
+<path class="edge faile" d="M421.0 523.5H399.0" marker-end="url(#ahf-release)"/>
+<text class="el faill" x="410.0" y="518.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="503.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="521.5" text-anchor="middle"><tspan x="310.0" dy="0">Stop: partial or altered</tspan><tspan x="310.0" dy="14">extraction</tspan></text>
+<rect class="n act" x="421.0" y="589" width="178" height="78" rx="9"/>
+<text class="nt" x="510.0" y="609.5" text-anchor="middle"><tspan x="510.0" dy="0">Users, binaries root:root</tspan><tspan x="510.0" dy="15">0755, units and examples;</tspan><tspan x="510.0" dy="15">edited files kept (writes</tspan><tspan x="510.0" dy="15">.new); nothing started</tspan></text>
+<rect class="n end" x="421.0" y="697" width="178" height="48" rx="24.0"/>
+<text class="nt" x="510.0" y="717.5" text-anchor="middle"><tspan x="510.0" dy="0">Enroll, add roots, enable</tspan><tspan x="510.0" dy="15">the unit</tspan></text>
+</svg></div><ul><li>scripts/linux-check.sh package proves each refusal and the install in a clean container.</li></ul>
+<p class="src">Source: <span class="mono">scripts/package.sh</span> · <span class="mono">deploy/verify-release.sh</span> · <span class="mono">deploy/install.sh</span></p></section><section id="passkey-delete"><h2>Passkey-approved delete</h2><p class="trig">Only on roots with delete = &quot;passkey&quot; in agent.toml. The agent verifies the approval and binds it to what it found (the file, or a directory&#x27;s whole tree); filebrowser and the browser check the challenge names the chosen delete, so fbhub can&#x27;t swap it.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1506" role="img" aria-label="Passkey-approved delete activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-passkey-delete" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-passkey-delete" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1506"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Browse page + passkey)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1506"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser (http + agents client)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1506"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub (forwarder)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1506"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">POST …/fs/approve {op: delete}</text>
+<path class="edge" d="M310.0 197V212.0H510.0V227" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="410.0" y="208.0" text-anchor="middle">BeginApproval(delete)</text>
+<path class="edge" d="M510.0 313V328.0H710.0V343" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="610.0" y="324.0" text-anchor="middle">reverse gRPC</text>
+<path class="edge" d="M710.0 481V496.0H510.0V511" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="610.0" y="492.0" text-anchor="middle">intent + challenge</text>
+<path class="edge" d="M510.0 582V597.0H310.0V612" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="410.0" y="593.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 698V713.0H110.0V728" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="210.0" y="709.0" text-anchor="middle">JSON</text>
+<path class="edge" d="M110.0 829V844.0H310.0V859" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="210.0" y="840.0" text-anchor="middle">POST …/fs/delete</text>
+<path class="edge" d="M310.0 907V922.0H710.0V937" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="510.0" y="918.0" text-anchor="middle">Delete</text>
+<path class="edge" d="M710.0 1008V1038" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="716.0" y="1027.0">yes</text>
+<path class="edge" d="M710.0 1169V1199" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="716.0" y="1188.0">yes</text>
+<path class="edge" d="M710.0 1315V1345" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="716.0" y="1334.0">yes</text>
+<path class="edge" d="M710.0 1393V1408.0H110.0V1423" marker-end="url(#ah-passkey-delete)"/>
+<text class="el" x="410.0" y="1404.0" text-anchor="middle">removed count + approver</text>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Admin clicks Delete on an</tspan><tspan x="110.0" dy="15">entry of a delete =</tspan><tspan x="110.0" dy="15">passkey root</tspan></text>
+<polygon class="n dec" points="237.0,151 383.0,151 399.0,174.0 383.0,197 237.0,197 221.0,174.0"/>
+<text class="nt" x="310.0" y="178.0" text-anchor="middle"><tspan x="310.0" dy="0">Admin; path valid?</tspan></text>
+<path class="edge faile" d="M399.0 174.0H421.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="410.0" y="169.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="161.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="179.0" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403 / 400</tspan></text>
+<polygon class="n dec" points="437.0,227 583.0,227 599.0,270.0 583.0,313 437.0,313 421.0,270.0"/>
+<text class="nt" x="510.0" y="251.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent connected and</tspan><tspan x="510.0" dy="15">its reported policy</tspan><tspan x="510.0" dy="15">allows delete on this</tspan><tspan x="510.0" dy="15">root?</tspan></text>
+<path class="edge faile" d="M599.0 270.0H621.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="610.0" y="265.0" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="257.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="275.0" text-anchor="middle"><tspan x="710.0" dy="0">502 / 403</tspan></text>
+<rect class="n act" x="621.0" y="343" width="178" height="138" rx="9"/>
+<text class="nt" x="710.0" y="363.5" text-anchor="middle"><tspan x="710.0" dy="0">Single-use nonce (2 min,</tspan><tspan x="710.0" dy="15">≤32 pending); intent:</tspan><tspan x="710.0" dy="15">agent, op, path,</tspan><tspan x="710.0" dy="15">recursive, object (dev,</tspan><tspan x="710.0" dy="15">ino, type, size, ctime),</tspan><tspan x="710.0" dy="15">entries + tree digest,</tspan><tspan x="710.0" dy="15">nonce, expiry; challenge</tspan><tspan x="710.0" dy="15">= SHA-256(intent)</tspan></text>
+<polygon class="n dec" points="437.0,511 583.0,511 599.0,546.5 583.0,582 437.0,582 421.0,546.5"/>
+<text class="nt" x="510.0" y="535.5" text-anchor="middle"><tspan x="510.0" dy="0">Answer well-formed;</tspan><tspan x="510.0" dy="15">SHA-256(intent) =</tspan><tspan x="510.0" dy="15">challenge?</tspan></text>
+<path class="edge faile" d="M599.0 546.5H621.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="610.0" y="541.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="533.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="551.5" text-anchor="middle"><tspan x="710.0" dy="0">502: answer rejected</tspan></text>
+<polygon class="n dec" points="237.0,612 383.0,612 399.0,655.0 383.0,698 237.0,698 221.0,655.0"/>
+<text class="nt" x="310.0" y="636.5" text-anchor="middle"><tspan x="310.0" dy="0">Intent names exactly</tspan><tspan x="310.0" dy="15">this agent, delete,</tspan><tspan x="310.0" dy="15">path and recursion</tspan><tspan x="310.0" dy="15">(B1)?</tspan></text>
+<path class="edge faile" d="M399.0 655.0H421.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="410.0" y="650.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="642.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="660.0" text-anchor="middle"><tspan x="510.0" dy="0">Refused before signing</tspan></text>
+<polygon class="n dec" points="37.0,728 183.0,728 199.0,778.5 183.0,829 37.0,829 21.0,778.5"/>
+<text class="nt" x="110.0" y="752.5" text-anchor="middle"><tspan x="110.0" dy="0">Same check in the</tspan><tspan x="110.0" dy="15">browser; then navigat</tspan><tspan x="110.0" dy="15">or.credentials.get:</tspan><tspan x="110.0" dy="15">user touches the</tspan><tspan x="110.0" dy="15">passkey</tspan></text>
+<path class="edge faile" d="M199.0 778.5H221.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="210.0" y="773.5" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="758.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="310.0" y="776.5" text-anchor="middle"><tspan x="310.0" dy="0">Not signed; nothing</tspan><tspan x="310.0" dy="14">changed</tspan></text>
+<rect class="n act" x="221.0" y="859" width="178" height="48" rx="9"/>
+<text class="nt" x="310.0" y="879.5" text-anchor="middle"><tspan x="310.0" dy="0">Forward the assertion</tspan><tspan x="310.0" dy="15">unchanged</tspan></text>
+<polygon class="n dec" points="637.0,937 783.0,937 799.0,972.5 783.0,1008 637.0,1008 621.0,972.5"/>
+<text class="nt" x="710.0" y="961.5" text-anchor="middle"><tspan x="710.0" dy="0">Nonce unspent and</tspan><tspan x="710.0" dy="15">unexpired, for this</tspan><tspan x="710.0" dy="15">path and recursion?</tspan></text>
+<path class="edge faile" d="M621.0 972.5H599.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="610.0" y="967.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="952.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="970.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED; nothing</tspan><tspan x="510.0" dy="14">deleted</tspan></text>
+<polygon class="n dec" points="637.0,1038 783.0,1038 799.0,1103.5 783.0,1169 637.0,1169 621.0,1103.5"/>
+<text class="nt" x="710.0" y="1062.5" text-anchor="middle"><tspan x="710.0" dy="0">Listed approver;</tspan><tspan x="710.0" dy="15">clientData type,</tspan><tspan x="710.0" dy="15">challenge, origin,</tspan><tspan x="710.0" dy="15">not cross-origin; RP</tspan><tspan x="710.0" dy="15">ID hash; UP + UV;</tspan><tspan x="710.0" dy="15">ES256/Ed25519</tspan><tspan x="710.0" dy="15">signature?</tspan></text>
+<path class="edge faile" d="M621.0 1103.5H599.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="610.0" y="1098.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1083.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1101.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED; nothing</tspan><tspan x="510.0" dy="14">deleted</tspan></text>
+<polygon class="n dec" points="637.0,1199 783.0,1199 799.0,1257.0 783.0,1315 637.0,1315 621.0,1257.0"/>
+<text class="nt" x="710.0" y="1223.5" text-anchor="middle"><tspan x="710.0" dy="0">Re-walk: nothing</tspan><tspan x="710.0" dy="15">denied, protected or</tspan><tspan x="710.0" dy="15">over 100 000 entries,</tspan><tspan x="710.0" dy="15">and object + tree</tspan><tspan x="710.0" dy="15">unchanged since</tspan><tspan x="710.0" dy="15">approved (B4)?</tspan></text>
+<path class="edge faile" d="M621.0 1257.0H599.0" marker-end="url(#ahf-passkey-delete)"/>
+<text class="el faill" x="610.0" y="1252.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1237.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1255.0" text-anchor="middle"><tspan x="510.0" dy="0">Refused whole; nothing</tspan><tspan x="510.0" dy="14">removed</tspan></text>
+<rect class="n act" x="621.0" y="1345" width="178" height="48" rx="9"/>
+<text class="nt" x="710.0" y="1365.5" text-anchor="middle"><tspan x="710.0" dy="0">Remove (links as links);</tspan><tspan x="710.0" dy="15">audit names the approver</tspan></text>
+<rect class="n end" x="21.0" y="1423" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1443.5" text-anchor="middle"><tspan x="110.0" dy="0">Listing refreshes;</tspan><tspan x="110.0" dy="15">audited in filebrowser,</tspan><tspan x="110.0" dy="15">fbhub and the agent</tspan></text>
+</svg></div><ul><li>Approver passkeys are registered on Settings → Agents; root pastes the [[approvers]] snippet into agent.toml.</li><li>A forged or replayed approval is 403, and nothing is deleted (Playwright with Chromium&#x27;s virtual authenticator).</li><li>Not covered: a compromised filebrowser serves the JavaScript that shows the operation, so it could ask the passkey to sign another.</li></ul>
+<p class="src">Source: <span class="mono">crates/agent/src/approve.rs:194-465</span> · <span class="mono">crates/agent/src/write.rs:481-595</span> · <span class="mono">crates/agent/src/service.rs:816-906</span> · <span class="mono">crates/hub/src/write.rs:345-382</span> · <span class="mono">fork: agents/approve.go (checkIntent)</span> · <span class="mono">fork: frontend/src/utils/agents.ts (challengeIsFor)</span></p></section><section id="passkey-overwrite-rename"><h2>Passkey-gated overwrite and rename</h2><p class="trig">Only on roots with overwrite = &quot;passkey&quot; (replacing an existing file, by upload or by rename onto it) or rename = &quot;passkey&quot; (every rename). Both default to &quot;allow&quot;. The agent verifies the approval for exactly that operation.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1684" role="img" aria-label="Passkey-gated overwrite and rename activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-passkey-overwrite-rename" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-passkey-overwrite-rename" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1684"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Browser (Browse page + passkey)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1684"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">filebrowser (http + agents client)</text>
+<rect class="lane0" x="410" y="0" width="200" height="1684"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">fbhub (forwarder)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1684"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 166V181.0H310.0V196" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="210.0" y="177.0" text-anchor="middle">POST …/fs/approve {op: overwrite | rename}</text>
+<path class="edge" d="M310.0 267V282.0H510.0V297" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="410.0" y="278.0" text-anchor="middle">BeginApproval</text>
+<path class="edge" d="M510.0 368V383.0H710.0V398" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="610.0" y="379.0" text-anchor="middle">reverse gRPC</text>
+<path class="edge" d="M710.0 499V529" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="716.0" y="518.0">yes</text>
+<path class="edge" d="M710.0 637V652.0H310.0V667" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="510.0" y="648.0" text-anchor="middle">intent + challenge</text>
+<path class="edge" d="M310.0 753V768.0H110.0V783" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="210.0" y="764.0" text-anchor="middle">challenge</text>
+<path class="edge" d="M110.0 876V891.0H310.0V906" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="210.0" y="887.0" text-anchor="middle">POST …/fs/upload · …/fs/rename</text>
+<path class="edge" d="M310.0 984V999.0H510.0V1014" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="410.0" y="995.0" text-anchor="middle">Put header · Rename</text>
+<path class="edge" d="M510.0 1085V1100.0H710.0V1115" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="610.0" y="1096.0" text-anchor="middle">yes</text>
+<path class="edge" d="M710.0 1231V1261" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="716.0" y="1250.0">yes</text>
+<path class="edge" d="M710.0 1362V1392" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="716.0" y="1381.0">yes</text>
+<path class="edge" d="M710.0 1493V1523" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="716.0" y="1512.0">yes</text>
+<path class="edge" d="M710.0 1571V1586.0H110.0V1601" marker-end="url(#ah-passkey-overwrite-rename)"/>
+<text class="el" x="410.0" y="1582.0" text-anchor="middle">FileInfo</text>
+<rect class="n start" x="21.0" y="58" width="178" height="108" rx="54.0"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">Upload over an existing</tspan><tspan x="110.0" dy="15">file (409, admin</tspan><tspan x="110.0" dy="15">confirms) on an overwrite</tspan><tspan x="110.0" dy="15">= passkey root, or Rename</tspan><tspan x="110.0" dy="15">on a rename = passkey</tspan><tspan x="110.0" dy="15">root</tspan></text>
+<polygon class="n dec" points="237.0,196 383.0,196 399.0,231.5 383.0,267 237.0,267 221.0,231.5"/>
+<text class="nt" x="310.0" y="220.5" text-anchor="middle"><tspan x="310.0" dy="0">Admin; op, paths</tspan><tspan x="310.0" dy="15">valid (rename within</tspan><tspan x="310.0" dy="15">one root)?</tspan></text>
+<path class="edge faile" d="M399.0 231.5H421.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="410.0" y="226.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="218.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="236.5" text-anchor="middle"><tspan x="510.0" dy="0">401 / 403 / 400</tspan></text>
+<polygon class="n dec" points="437.0,297 583.0,297 599.0,332.5 583.0,368 437.0,368 421.0,332.5"/>
+<text class="nt" x="510.0" y="321.5" text-anchor="middle"><tspan x="510.0" dy="0">Agent connected;</tspan><tspan x="510.0" dy="15">reported policy gates</tspan><tspan x="510.0" dy="15">this op on this root?</tspan></text>
+<path class="edge faile" d="M599.0 332.5H621.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="327.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="319.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="710.0" y="337.5" text-anchor="middle"><tspan x="710.0" dy="0">502 / 400 (not gated)</tspan></text>
+<polygon class="n dec" points="637.0,398 783.0,398 799.0,448.5 783.0,499 637.0,499 621.0,448.5"/>
+<text class="nt" x="710.0" y="422.5" text-anchor="middle"><tspan x="710.0" dy="0">Gated and allowed: a</tspan><tspan x="710.0" dy="15">file to replace</tspan><tspan x="710.0" dy="15">(overwrite), source</tspan><tspan x="710.0" dy="15">present, not</tspan><tspan x="710.0" dy="15">protected?</tspan></text>
+<path class="edge faile" d="M621.0 448.5H599.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="443.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="435.5" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="453.5" text-anchor="middle"><tspan x="510.0" dy="0">No challenge issued</tspan></text>
+<rect class="n act" x="621.0" y="529" width="178" height="108" rx="9"/>
+<text class="nt" x="710.0" y="549.5" text-anchor="middle"><tspan x="710.0" dy="0">Single-use nonce; intent:</tspan><tspan x="710.0" dy="15">agent, op, path | from,</tspan><tspan x="710.0" dy="15">to, replace, object (+</tspan><tspan x="710.0" dy="15">replaces), nonce, expiry;</tspan><tspan x="710.0" dy="15">challenge =</tspan><tspan x="710.0" dy="15">SHA-256(intent)</tspan></text>
+<polygon class="n dec" points="237.0,667 383.0,667 399.0,710.0 383.0,753 237.0,753 221.0,710.0"/>
+<text class="nt" x="310.0" y="691.5" text-anchor="middle"><tspan x="310.0" dy="0">SHA-256(intent) =</tspan><tspan x="310.0" dy="15">challenge and the</tspan><tspan x="310.0" dy="15">intent names exactly</tspan><tspan x="310.0" dy="15">this op (B1)?</tspan></text>
+<path class="edge faile" d="M399.0 710.0H421.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="410.0" y="705.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="697.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="715.0" text-anchor="middle"><tspan x="510.0" dy="0">Refused before signing</tspan></text>
+<rect class="n act" x="21.0" y="783" width="178" height="93" rx="9"/>
+<text class="nt" x="110.0" y="803.5" text-anchor="middle"><tspan x="110.0" dy="0">Browser repeats the</tspan><tspan x="110.0" dy="15">check;</tspan><tspan x="110.0" dy="15">navigator.credentials.get</tspan><tspan x="110.0" dy="15">(cancel → nothing</tspan><tspan x="110.0" dy="15">changed)</tspan></text>
+<rect class="n act" x="221.0" y="906" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="926.5" text-anchor="middle"><tspan x="310.0" dy="0">Upload: X-Agent-Approval</tspan><tspan x="310.0" dy="15">header (base64url JSON);</tspan><tspan x="310.0" dy="15">rename: nonce + approval</tspan><tspan x="310.0" dy="15">in the body</tspan></text>
+<polygon class="n dec" points="437.0,1014 583.0,1014 599.0,1049.5 583.0,1085 437.0,1085 421.0,1049.5"/>
+<text class="nt" x="510.0" y="1038.5" text-anchor="middle"><tspan x="510.0" dy="0">Rename on a rename =</tspan><tspan x="510.0" dy="15">passkey root carries</tspan><tspan x="510.0" dy="15">an approval?</tspan></text>
+<path class="edge faile" d="M599.0 1049.5H621.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="1044.5" text-anchor="middle">no</text>
+<rect class="n fail" x="621.0" y="1029.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="710.0" y="1047.5" text-anchor="middle"><tspan x="710.0" dy="0">PERMISSION_DENIED before</tspan><tspan x="710.0" dy="14">any agent round trip</tspan></text>
+<polygon class="n dec" points="637.0,1115 783.0,1115 799.0,1173.0 783.0,1231 637.0,1231 621.0,1173.0"/>
+<text class="nt" x="710.0" y="1139.5" text-anchor="middle"><tspan x="710.0" dy="0">Assertion verifies</tspan><tspan x="710.0" dy="15">for exactly this op</tspan><tspan x="710.0" dy="15">(nonce, every</tspan><tspan x="710.0" dy="15">argument, approver,</tspan><tspan x="710.0" dy="15">origin, RP, UP + UV,</tspan><tspan x="710.0" dy="15">signature)?</tspan></text>
+<path class="edge faile" d="M621.0 1173.0H599.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="1168.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1153.0" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1171.0" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED; file</tspan><tspan x="510.0" dy="14">untouched</tspan></text>
+<polygon class="n dec" points="637.0,1261 783.0,1261 799.0,1311.5 783.0,1362 637.0,1362 621.0,1311.5"/>
+<text class="nt" x="710.0" y="1285.5" text-anchor="middle"><tspan x="710.0" dy="0">Source / replaced</tspan><tspan x="710.0" dy="15">file still the</tspan><tspan x="710.0" dy="15">approved object, now</tspan><tspan x="710.0" dy="15">and at the final</tspan><tspan x="710.0" dy="15">rename (B4)?</tspan></text>
+<path class="edge faile" d="M621.0 1311.5H599.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="1306.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1291.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="1309.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED: changed</tspan><tspan x="510.0" dy="14">since it was approved</tspan></text>
+<polygon class="n dec" points="637.0,1392 783.0,1392 799.0,1442.5 783.0,1493 637.0,1493 621.0,1442.5"/>
+<text class="nt" x="710.0" y="1416.5" text-anchor="middle"><tspan x="710.0" dy="0">No approval on a</tspan><tspan x="710.0" dy="15">gated root: replace</tspan><tspan x="710.0" dy="15">downgraded to</tspan><tspan x="710.0" dy="15">RENAME_NOREPLACE;</tspan><tspan x="710.0" dy="15">target exists?</tspan></text>
+<path class="edge faile" d="M621.0 1442.5H599.0" marker-end="url(#ahf-passkey-overwrite-rename)"/>
+<text class="el faill" x="610.0" y="1437.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="1415.5" width="178" height="54" rx="27.0"/>
+<text class="ft" x="510.0" y="1433.5" text-anchor="middle"><tspan x="510.0" dy="0">Created, never clobbers a</tspan><tspan x="510.0" dy="14">file that appears</tspan><tspan x="510.0" dy="14">meanwhile</tspan></text>
+<rect class="n act" x="621.0" y="1523" width="178" height="48" rx="9"/>
+<text class="nt" x="710.0" y="1543.5" text-anchor="middle"><tspan x="710.0" dy="0">Replace / rename; audit</tspan><tspan x="710.0" dy="15">line names the approver</tspan></text>
+<rect class="n end" x="21.0" y="1601" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="1621.5" text-anchor="middle"><tspan x="110.0" dy="0">Listing refreshes;</tspan><tspan x="110.0" dy="15">audited in filebrowser,</tspan><tspan x="110.0" dy="15">fbhub and the agent</tspan></text>
+</svg></div><ul><li>agents.Tree (transfers) never carries an approval, so a gated overwrite or rename fails there as denied.</li><li>An overwrite approval binds the target file, not the new content.</li><li>Real binaries from Go (TestRealFbhub, P-256 assertions signed in Go) and Playwright with the virtual authenticator.</li></ul>
+<p class="src">Source: <span class="mono">crates/agent/src/write.rs:164-424</span> · <span class="mono">crates/agent/src/service.rs:370-400</span> · <span class="mono">crates/hub/src/write.rs:126-382</span> · <span class="mono">fork: agents/approve.go</span> · <span class="mono">fork: frontend/src/views/settings/AgentFiles.vue</span></p></section><section id="hub-rotation"><h2>fbhub key rotation (fbhub rotate-hub --rotation-key)</h2><p class="trig">fbhub replaces its own key without re-enrolling agents. Every new key needs an offline rotation key&#x27;s signature that agents check against agent.toml; agents never trust a retired hub key again.</p>
+<div class="scroll"><svg class="flow" viewBox="0 0 820 1469" role="img" aria-label="fbhub key rotation (fbhub rotate-hub --rotation-key) activity diagram" style="width:820px;max-width:100%;min-width:600px;margin:0 auto">
+<defs><marker id="ah-hub-rotation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker><marker id="ahf-hub-rotation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahf"/></marker></defs>
+<rect class="lane0" x="10" y="0" width="200" height="1469"/>
+<text class="lanet" x="110.0" y="25" text-anchor="middle">Admin (root, fbhub CLI)</text>
+<rect class="lane1" x="210" y="0" width="200" height="1469"/>
+<text class="lanet" x="310.0" y="25" text-anchor="middle">fbhub</text>
+<rect class="lane0" x="410" y="0" width="200" height="1469"/>
+<text class="lanet" x="510.0" y="25" text-anchor="middle">Registry (state.json)</text>
+<rect class="lane1" x="610" y="0" width="200" height="1469"/>
+<text class="lanet" x="710.0" y="25" text-anchor="middle">Agent</text>
+<line class="laneh" x1="10" y1="40" x2="810" y2="40"/>
+<path class="edge" d="M110.0 121V136.0H310.0V151" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="210.0" y="132.0" text-anchor="middle">BeginHubRotation</text>
+<path class="edge" d="M310.0 244V259.0H510.0V274" marker-end="url(#ah-hub-rotation)"/>
+<path class="edge" d="M510.0 322V337.0H110.0V352" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="310.0" y="333.0" text-anchor="middle">BeginHubRotation(authorization)</text>
+<path class="edge" d="M110.0 415V430.0H310.0V445" marker-end="url(#ah-hub-rotation)"/>
+<path class="edge" d="M310.0 531V546.0H510.0V561" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="410.0" y="542.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 609V624.0H710.0V639" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="610.0" y="620.0" text-anchor="middle">live sessions + on connect</text>
+<path class="edge" d="M710.0 740V755.0H510.0V770" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="610.0" y="751.0" text-anchor="middle">yes</text>
+<path class="edge" d="M510.0 808V823.0H110.0V838" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="310.0" y="819.0" text-anchor="middle">FinishHubRotation</text>
+<path class="edge" d="M110.0 924V939.0H310.0V954" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="210.0" y="935.0" text-anchor="middle">yes</text>
+<path class="edge" d="M310.0 1032V1047.0H510.0V1062" marker-end="url(#ah-hub-rotation)"/>
+<path class="edge" d="M510.0 1140V1155.0H710.0V1170" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="610.0" y="1151.0" text-anchor="middle">connected agents</text>
+<path class="edge" d="M710.0 1263V1293" marker-end="url(#ah-hub-rotation)"/>
+<text class="el" x="716.0" y="1282.0">TLS 1.3</text>
+<path class="edge" d="M710.0 1341V1356.0H110.0V1371" marker-end="url(#ah-hub-rotation)"/>
+<rect class="n start" x="21.0" y="58" width="178" height="63" rx="31.5"/>
+<text class="nt" x="110.0" y="78.5" text-anchor="middle"><tspan x="110.0" dy="0">fbhub rotate-hub begin</tspan><tspan x="110.0" dy="15">--rotation-key PATH (peer</tspan><tspan x="110.0" dy="15">uid in admin_uids)</tspan></text>
+<rect class="n act" x="221.0" y="151" width="178" height="93" rx="9"/>
+<text class="nt" x="310.0" y="171.5" text-anchor="middle"><tspan x="310.0" dy="0">Generate the next key;</tspan><tspan x="310.0" dy="15">write hub.key.next</tspan><tspan x="310.0" dy="15">(0600), or reuse the</tspan><tspan x="310.0" dy="15">pending one; return the</tspan><tspan x="310.0" dy="15">statement</tspan></text>
+<rect class="n io" x="421.0" y="274" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="274" width="5" height="48"/>
+<text class="nt" x="510.0" y="294.5" text-anchor="middle"><tspan x="510.0" dy="0">hub_rotation_begin:</tspan><tspan x="510.0" dy="15">next_pin, acked = []</tspan></text>
+<rect class="n act" x="21.0" y="352" width="178" height="63" rx="9"/>
+<text class="nt" x="110.0" y="372.5" text-anchor="middle"><tspan x="110.0" dy="0">CLI signs fbagent-</tspan><tspan x="110.0" dy="15">hubkey/1 + pin with the</tspan><tspan x="110.0" dy="15">offline rotation key</tspan></text>
+<polygon class="n dec" points="237.0,445 383.0,445 399.0,488.0 383.0,531 237.0,531 221.0,488.0"/>
+<text class="nt" x="310.0" y="469.5" text-anchor="middle"><tspan x="310.0" dy="0">Signed by a key in</tspan><tspan x="310.0" dy="15">hub.toml</tspan><tspan x="310.0" dy="15">rotation_keys, for</tspan><tspan x="310.0" dy="15">this next key?</tspan></text>
+<path class="edge faile" d="M399.0 488.0H421.0" marker-end="url(#ahf-hub-rotation)"/>
+<text class="el faill" x="410.0" y="483.0" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="475.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="510.0" y="493.0" text-anchor="middle"><tspan x="510.0" dy="0">Refused; nothing announced</tspan></text>
+<rect class="n io" x="421.0" y="561" width="178" height="48" rx="4"/>
+<rect class="iob" x="421.0" y="561" width="5" height="48"/>
+<text class="nt" x="510.0" y="581.5" text-anchor="middle"><tspan x="510.0" dy="0">hub_rotation_authorize:</tspan><tspan x="510.0" dy="15">authorization stored</tspan></text>
+<polygon class="n dec" points="637.0,639 783.0,639 799.0,689.5 783.0,740 637.0,740 621.0,689.5"/>
+<text class="nt" x="710.0" y="663.5" text-anchor="middle"><tspan x="710.0" dy="0">TrustHubKey(next,</tspan><tspan x="710.0" dy="15">authorization):</tspan><tspan x="710.0" dy="15">signer listed in</tspan><tspan x="710.0" dy="15">agent.toml</tspan><tspan x="710.0" dy="15">rotation_keys?</tspan></text>
+<path class="edge faile" d="M621.0 689.5H599.0" marker-end="url(#ahf-hub-rotation)"/>
+<text class="el faill" x="610.0" y="684.5" text-anchor="middle">no</text>
+<rect class="n fail" x="421.0" y="669.5" width="178" height="40" rx="20.0"/>
+<text class="ft" x="510.0" y="687.5" text-anchor="middle"><tspan x="510.0" dy="0">PERMISSION_DENIED; nothing</tspan><tspan x="510.0" dy="14">recorded</tspan></text>
+<rect class="n io" x="421.0" y="770" width="178" height="38" rx="4"/>
+<rect class="iob" x="421.0" y="770" width="5" height="38"/>
+<text class="nt" x="510.0" y="793.0" text-anchor="middle"><tspan x="510.0" dy="0">hub_rotation_ack(agent)</tspan></text>
+<polygon class="n dec" points="37.0,838 183.0,838 199.0,881.0 183.0,924 37.0,924 21.0,881.0"/>
+<text class="nt" x="110.0" y="862.5" text-anchor="middle"><tspan x="110.0" dy="0">Finish: authorized,</tspan><tspan x="110.0" dy="15">and every active</tspan><tspan x="110.0" dy="15">agent acked (or</tspan><tspan x="110.0" dy="15">force)?</tspan></text>
+<path class="edge faile" d="M199.0 881.0H221.0" marker-end="url(#ahf-hub-rotation)"/>
+<text class="el faill" x="210.0" y="876.0" text-anchor="middle">no</text>
+<rect class="n fail" x="221.0" y="868.0" width="178" height="26" rx="13.0"/>
+<text class="ft" x="310.0" y="886.0" text-anchor="middle"><tspan x="310.0" dy="0">409 naming what is missing</tspan></text>
+<rect class="n act" x="221.0" y="954" width="178" height="78" rx="9"/>
+<text class="nt" x="310.0" y="974.5" text-anchor="middle"><tspan x="310.0" dy="0">Check hub.key.next is</tspan><tspan x="310.0" dy="15">that key; rename over</tspan><tspan x="310.0" dy="15">hub.key; fsync; swap the</tspan><tspan x="310.0" dy="15">TLS identity</tspan></text>
+<rect class="n io" x="421.0" y="1062" width="178" height="78" rx="4"/>
+<rect class="iob" x="421.0" y="1062" width="5" height="78"/>
+<text class="nt" x="510.0" y="1082.5" text-anchor="middle"><tspan x="510.0" dy="0">hub_rotation_finish: old</tspan><tspan x="510.0" dy="15">pin retired;</tspan><tspan x="510.0" dy="15">exclusive_due = every</tspan><tspan x="510.0" dy="15">active agent</tspan></text>
+<rect class="n act" x="621.0" y="1170" width="178" height="93" rx="9"/>
+<text class="nt" x="710.0" y="1190.5" text-anchor="middle"><tspan x="710.0" dy="0">TrustHubKey(new,</tspan><tspan x="710.0" dy="15">exclusive,</tspan><tspan x="710.0" dy="15">authorization): every</tspan><tspan x="710.0" dy="15">other key retired, never</tspan><tspan x="710.0" dy="15">dropped</tspan></text>
+<rect class="n act" x="621.0" y="1293" width="178" height="48" rx="9"/>
+<text class="nt" x="710.0" y="1313.5" text-anchor="middle"><tspan x="710.0" dy="0">Reconnect against the new</tspan><tspan x="710.0" dy="15">key (trusted pins only)</tspan></text>
+<rect class="n end" x="21.0" y="1371" width="178" height="78" rx="39.0"/>
+<text class="nt" x="110.0" y="1391.5" text-anchor="middle"><tspan x="110.0" dy="0">Hub pin updated in</tspan><tspan x="110.0" dy="15">Settings → Agents; set</tspan><tspan x="110.0" dy="15">hub.pin in agent.toml for</tspan><tspan x="110.0" dy="15">new enrollments</tspan></text>
+</svg></div><ul><li>An agent offline at the finish but acked trusts both keys; on reconnect it gets the exclusive announcement (exclusive_due).</li><li>Restart: a pending rotation resumes; a finish that crashed after the rename is completed; one whose next key vanished is abandoned.</li><li>A forced finish strands unacked agents: they still trust only the old key and must re-enroll.</li></ul>
+<p class="src">Source: <span class="mono">crates/hub/src/hub.rs:104-121</span> · <span class="mono">crates/hub/src/hub.rs:718-868</span> · <span class="mono">crates/hub/src/registry.rs:665-787</span> · <span class="mono">crates/core/src/hubkey.rs:20-57</span> · <span class="mono">crates/agent/src/hubpins.rs:84-120</span> · <span class="mono">crates/agent/src/service.rs:908-939</span></p></section><section id="states"><h2>Agent record states</h2><p class="trig">Stored in <span class="mono">state.json</span>. Only <b>active</b> keys get sessions; <b>revoked</b> is final and the key can never enroll again.</p>
 <div class="scroll"><svg class="flow" viewBox="0 0 760 210" role="img" aria-label="Agent record state machine" style="width:760px;max-width:100%;min-width:560px;margin:0 auto">
 <defs><marker id="ahs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ahd"/></marker></defs>
 <rect class="n start" x="10" y="80" width="120" height="44" rx="22"/><text class="nt" x="70" y="99" text-anchor="middle"><tspan x="70">token issued</tspan><tspan x="70" dy="14">(no record yet)</tspan></text>
@@ -1255,8 +2031,8 @@ Every control API flow starts with the same socket gate (peer uid check). Source
 <rect class="n fail" x="230" y="8" width="340" height="34" rx="17"/><text class="ft" x="400" y="29" text-anchor="middle">refused: token burned, no record created</text>
 <path class="edge faile" d="M70 80V25H228" marker-end="url(#ahs)"/><text class="el faill" x="150" y="19" text-anchor="middle">any refusal</text>
 </svg></div></section><section id="invariants"><h2>Security invariants ↔ tests</h2>
-<table><tr><th>Invariant</th><th>How it is enforced</th><th>Test(s)</th></tr><tr><td>The agent can never call the hub</td><td>The agent is the HTTP/2 server on its own connection; its binary has no gRPC client code</td><td class='mono'>hub.rs agent_cannot_call_hub</td></tr><tr><td>Both ends prove key possession</td><td>Custom verifiers call verify_tls13_signature (Ed25519 only)</td><td class='mono'>rejects_cp_cert_without_its_key · rejects_agent_cert_without_its_key (mutation-checked)</td></tr><tr><td>Unknown keys are refused in TLS by default</td><td>admits() opens only while a token is outstanding, and only for unknown keys</td><td class='mono'>closed_window_and_forged_tokens (mutation-checked)</td></tr><tr><td>Tokens are single use</td><td>Burned and persisted before any check; constant-time hash compare</td><td class='mono'>tokens_are_single_use_and_burned_on_failure (mutation-checked), reused_token_is_refused</td></tr><tr><td>Expired / wrong host / wrong source refused</td><td>TTL ≤ 15 min; expected host; pre-TLS source filter keeps the token</td><td class='mono'>expired_token_is_refused · wrong_host_is_refused · wrong_source_is_refused_before_tls_and_keeps_the_token</td></tr><tr><td>A human compares fingerprints</td><td>Approve requires the pin printed on the target</td><td class='mono'>enroll_pending_approve_session_revoke · enrollment_over_the_control_api</td></tr><tr><td>Revoke is immediate and final</td><td>Registry first, then Revoke RPC and close; register re-checks; key deleted, exit 3</td><td class='mono'>binaries_enroll_approve_session_revoke (real processes)</td></tr><tr><td>Self-reported data is never trusted</td><td>Hello ID must equal the TLS key ID; spoofed Hello never spends a token</td><td class='mono'>hub_verifies_hello · hostile_enrollment_attempts</td></tr><tr><td>Only filebrowser reaches the control API</td><td>Kernel peer uid, closed dir, socket 0660, never deletes a non-socket</td><td class='mono'>refuses_uid_not_allowed · bind_refusals · TestRealFbhub (uid not allowed → 502 hint)</td></tr><tr><td>Only a re-authenticated admin changes agents</td><td>withAdmin + currentPassword before fbhub is called (issue, approve, revoke)</td><td class='mono'>TestAgentsAdminOnly · TestAgentsSensitiveActionsNeedPassword</td></tr><tr><td>The UI can&#x27;t skip the fingerprint comparison</td><td>GET /api/agents withholds a pending agent&#x27;s pin; approve needs the pasted one</td><td class='mono'>TestAgentsListWithholdsPendingFingerprint (mutation-checked) · Playwright walkthrough</td></tr><tr><td>No secrets at rest on the hub</td><td>state.json holds pins + token hashes; 0600; validated on load</td><td class='mono'>persists_and_reloads · open_refuses_unsafe_or_corrupt_files</td></tr></table>
-<p class="src">Agent repo: 79 tests (core + agent + hub) incl. 2 binary-to-binary e2e tests; 94.3% line coverage; SonarQube gate OK at e1f9afc. filebrowser side: Go client + handler tests, <span class="mono">TestRealFbhub</span> against the real binaries, vitest helpers, a Playwright walkthrough of the whole lifecycle, and a local Sonar gate on the change.</p></section></main></div>
+<table><tr><th>Invariant</th><th>How it is enforced</th><th>Test(s)</th></tr><tr><td>The agent can never call the hub</td><td>The agent is the HTTP/2 server on its own connection; its binary has no gRPC client code</td><td class='mono'>hub.rs agent_cannot_call_hub</td></tr><tr><td>Both ends prove key possession</td><td>Custom verifiers call verify_tls13_signature (Ed25519 only)</td><td class='mono'>rejects_cp_cert_without_its_key · rejects_agent_cert_without_its_key (mutation-checked)</td></tr><tr><td>Unknown keys are refused in TLS by default</td><td>admits() opens only while a token is outstanding, and only for unknown keys</td><td class='mono'>closed_window_and_forged_tokens (mutation-checked)</td></tr><tr><td>Tokens are single use</td><td>Burned and persisted before any check; constant-time hash compare</td><td class='mono'>tokens_are_single_use_and_burned_on_failure (mutation-checked), reused_token_is_refused</td></tr><tr><td>Expired / wrong host / wrong source refused</td><td>TTL ≤ 15 min; expected host; pre-TLS source filter keeps the token</td><td class='mono'>expired_token_is_refused · wrong_host_is_refused · wrong_source_is_refused_before_tls_and_keeps_the_token</td></tr><tr><td>A human compares fingerprints</td><td>Approve requires the pin printed on the target</td><td class='mono'>enroll_pending_approve_session_revoke · enrollment_over_the_control_api</td></tr><tr><td>Revoke is immediate and final</td><td>Registry first, then Revoke RPC and close; register re-checks; key deleted, exit 3</td><td class='mono'>binaries_enroll_approve_session_revoke (real processes)</td></tr><tr><td>Self-reported data is never trusted</td><td>Hello ID must equal the TLS key ID; spoofed Hello never spends a token</td><td class='mono'>hub_verifies_hello · hostile_enrollment_attempts</td></tr><tr><td>Only filebrowser reaches the control API</td><td>Kernel peer uid, closed dir, socket 0660, never deletes a non-socket</td><td class='mono'>refuses_uid_not_allowed · bind_refusals · TestRealFbhub (uid not allowed → 502 hint)</td></tr><tr><td>Only a re-authenticated admin changes agents</td><td>withAdmin + currentPassword before fbhub is called (issue, approve, revoke)</td><td class='mono'>TestAgentsAdminOnly · TestAgentsSensitiveActionsNeedPassword</td></tr><tr><td>The UI can&#x27;t skip the fingerprint comparison</td><td>GET /api/agents withholds a pending agent&#x27;s pin; approve needs the pasted one</td><td class='mono'>TestAgentsListWithholdsPendingFingerprint (mutation-checked) · Playwright walkthrough</td></tr><tr><td>No path leaves an exported root</td><td>Grammar on all three hops; a cap-std capability per root; non-opening resolver (no absolute targets, no .. above the root)</td><td class='mono'>files.rs escape suite: symlinks_out_of_the_root_fail_closed · symlink_swap_race_never_escapes · grammar_violations_never_touch_the_filesystem; path_fuzz (proptest)</td></tr><tr><td>Deny rules can&#x27;t be routed around</td><td>Deny globs on the requested and the resolved path; denied entries hidden</td><td class='mono'>deny_globs_apply_to_requested_and_resolved_paths (mutation-checked) · TestRealFbhub · Playwright</td></tr><tr><td>The agent never serves its own key</td><td>Roots containing key/config refused at start; Open refuses them by device + inode</td><td class='mono'>special_files_and_the_agent_key_are_refused (mutation-checked) · dangerous_and_self_exporting_roots_are_refused</td></tr><tr><td>A hostile agent can&#x27;t feed the CP bad data</td><td>fbhub re-validates names, kinds, RealPath root, counts, chunk sizes and the SHA-256 trailer; filebrowser re-checks</td><td class='mono'>hub_rejects_hostile_file_answers (mutation-checked) · TestClientRejectsHostileFileAnswers</td></tr><tr><td>No cut or altered file is saved as complete</td><td>Integrity failure after the headers aborts the HTTP connection</td><td class='mono'>TestAgentsFSDownloadAbortsOnMidStreamFailure</td></tr><tr><td>Writes only where the policy allows; delete only with a passkey</td><td>mode = rw roots only (checked by fbhub and the agent); delete only on delete = passkey roots, approved per delete; overwrite / rename approved per op where gated</td><td class='mono'>read_only_roots_top_and_roots_themselves_refuse_writes · TestRealFbhub (ro root refused, ErrNoDelete) · Playwright</td></tr><tr><td>A write can&#x27;t land outside its root</td><td>Parent resolved and opened as a capability; one component per syscall</td><td class='mono'>symlinks_and_deny_globs_never_redirect_a_write · parent_swap_race_never_writes_outside</td></tr><tr><td>No upload is half-written or silently overwrites</td><td>Temp file, verified trailer, fsync, RENAME_NOREPLACE; temp removed on any failure</td><td class='mono'>put_never_overwrites_by_accident · bad_trailers_sizes_and_abandoned_uploads_leave_nothing (both mutation-checked) · writes_over_the_control_api (fbhub check mutation-checked)</td></tr><tr><td>The kernel confines the agent even if its code is wrong</td><td>Landlock from the jail&#x27;s handles; hub port only; required mode fails closed</td><td class='mono'>sandbox.rs landlock_confines_the_agent_to_its_roots_key_config_and_hub (mutation-checked, Linux) · systemd smoke test</td></tr><tr><td>The shipped units are hardened and actually run</td><td>systemd-analyze ≤ 1.5; both daemons boot under the units with Landlock required</td><td class='mono'>scripts/linux-check.sh units · systemd</td></tr><tr><td>A rotated-out key never comes back</td><td>Retired pins are known and refused, even during enrollment</td><td class='mono'>rotation_switches_keys_and_retires_the_old_one (mutation-checked) · TestRealFbhub</td></tr><tr><td>Only signed releases install</td><td>SSH signature against an out-of-band allowed-signers file, checked before extraction; manifest on install</td><td class='mono'>scripts/ci/package-test.sh</td></tr><tr><td>No secrets at rest on the hub</td><td>state.json holds pins + token hashes; 0600; validated on load</td><td class='mono'>persists_and_reloads · open_refuses_unsafe_or_corrupt_files</td></tr><tr><td>Only a person&#x27;s passkey approves a delete, or a gated overwrite or rename</td><td>The agent verifies the WebAuthn assertion against approvers in its own agent.toml; single-use nonce bound to the agent, the op and every argument</td><td class='mono'>approve.rs verification suite (mutation-checked) · approvals_bind_the_operation_and_its_arguments (mutation-checked) · passkey_approvals_over_the_control_api · TestRealFbhub · Playwright (forged 403)</td></tr><tr><td>A gated root never clobbers without an approval</td><td>Unapproved replace downgraded to RENAME_NOREPLACE, so a file that appears mid-upload is refused atomically</td><td class='mono'>gates.rs an_unapproved_upload_never_replaces_a_file_that_appears (mutation-checked) · overwrite_needs_an_approval_new_files_dont</td></tr><tr><td>A retired hub key is never trusted again</td><td>Exclusive announcement retires every other key, agent.toml pin included; trust() refuses retired pins</td><td class='mono'>rotation_then_exclusive_retires_the_old_keys · hub_rotate.rs (4 tests) · Playwright hub rotation</td></tr></table>
+<p class="src">Agent repo: 79 tests (core + agent + hub) incl. 2 binary-to-binary e2e tests; 94.3% line coverage; SonarQube gate OK at 15643e9. filebrowser side: Go client + handler tests, <span class="mono">TestRealFbhub</span> against the real binaries, vitest helpers, a Playwright walkthrough of the whole lifecycle, and a local Sonar gate on the change.</p></section></main></div>
 <script>(function(){var r=document.documentElement,b=document.getElementById('tt');try{var t=localStorage.getItem('fbflows-theme');if(t)r.setAttribute('data-theme',t)}catch(e){}
 b.onclick=function(){var d=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');var n=d==='dark'?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('fbflows-theme',n)}catch(e){}}})();</script>
 </body></html>

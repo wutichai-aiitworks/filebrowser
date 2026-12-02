@@ -12,10 +12,11 @@ import ProfileSettings from "@/views/settings/Profile.vue";
 import Shares from "@/views/settings/Shares.vue";
 import Remotes from "@/views/settings/Remotes.vue";
 import SshKeys from "@/views/settings/SshKeys.vue";
+import Agents from "@/views/settings/Agents.vue";
+import AgentFiles from "@/views/settings/AgentFiles.vue";
 import Connectivity from "@/views/settings/Connectivity.vue";
 import RemoteExplorer from "@/views/remote/RemoteExplorer.vue";
 import Repositories from "@/views/settings/Repositories.vue";
-import Agents from "@/views/settings/Agents.vue";
 import SourceControl from "@/views/scm/SourceControl.vue";
 import Errors from "@/views/Errors.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -35,10 +36,11 @@ const titles = {
   Users: "settings.users",
   Remotes: "remotes.title",
   SshKeys: "sshKeys.title",
+  Agents: "agents.title",
+  AgentFiles: "agents.filesNav",
   Connectivity: "connectivity.title",
   RemoteExplorer: "remotes.title",
   Repositories: "scm.repositories",
-  Agents: "agents.title",
   SourceControl: "scm.title",
   User: "settings.user",
   Forbidden: "errors.forbidden",
@@ -176,6 +178,14 @@ const routes = [
             path: "agents",
             name: "Agents",
             component: Agents,
+            meta: {
+              requiresAdmin: true,
+            },
+          },
+          {
+            path: "agents/:id([a-z2-7]{26})/browse",
+            name: "AgentFiles",
+            component: AgentFiles,
             meta: {
               requiresAdmin: true,
             },

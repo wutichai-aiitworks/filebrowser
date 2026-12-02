@@ -8,6 +8,7 @@
       </button>
       <button
         class="action"
+        :class="{ active: $route.path.startsWith('/files') }"
         @click="toRoot"
         :aria-label="$t('sidebar.myFiles')"
         :title="$t('sidebar.myFiles')"
@@ -82,6 +83,7 @@
       <div v-if="user.perm.admin">
         <button
           class="action"
+          :class="{ active: $route.path.startsWith('/settings') }"
           @click="toGlobalSettings"
           :aria-label="$t('sidebar.settings')"
           :title="$t('sidebar.settings')"
@@ -267,9 +269,10 @@ export default {
           total: prettyBytes(usage.total, { binary: true }),
           usedPercentage: Math.round((usage.used / usage.total) * 100),
         };
-      } finally {
-        return Object.assign(this.usage, usageStats);
+      } catch {
+        // Aborted or unavailable: show the defaults rather than an error.
       }
+      return Object.assign(this.usage, usageStats);
     },
     toRoot() {
       this.$router.push({ path: "/files" });

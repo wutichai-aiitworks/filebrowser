@@ -1,7 +1,7 @@
 package agents
 
 // hub.proto is vendored byte-for-byte from hyper/filebrowser-agent
-// (proto/hub/v1/hub.proto, revision 78ed153); refresh it from there, then
+// (proto/hub/v1/hub.proto, revision f6ff449); refresh it from there, then
 // regenerate with protoc-gen-go and protoc-gen-go-grpc on PATH:
 //
 //go:generate protoc -I proto --go_out=. --go_opt=module=github.com/filebrowser/filebrowser/v2/agents --go_opt=Mhub/v1/hub.proto=github.com/filebrowser/filebrowser/v2/agents/hubpb --go-grpc_out=. --go-grpc_opt=module=github.com/filebrowser/filebrowser/v2/agents --go-grpc_opt=Mhub/v1/hub.proto=github.com/filebrowser/filebrowser/v2/agents/hubpb hub/v1/hub.proto
