@@ -31,6 +31,17 @@ describe("quiet-luxury presentation layer", () => {
     expect(fonts).not.toMatch(/fraunces|inter/i);
   });
 
+  it("uses pumpkin #ff7518 as the brand, with ink text on it, in both themes", () => {
+    const vars = read("_variables.css");
+    const dark = vars.slice(vars.indexOf(":root.dark"));
+    for (const block of [vars, dark]) {
+      expect(block).toContain("--ds-brand: #ff7518;");
+      expect(block).toContain("--ds-accent: #ff7518;");
+      expect(block).toContain("--ds-on-brand: #131418;");
+      expect(block).toContain("--ds-brand-text:");
+    }
+  });
+
   it("keeps keyboard focus visible and respects reduced motion", () => {
     const luxe = read("luxe.css");
     expect(luxe).toContain(":focus-visible { outline: 2px solid");

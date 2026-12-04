@@ -17,8 +17,10 @@
   /* Titles share the body family; hierarchy comes from size and weight. */
   --ds-font-display: var(--ds-font);
 
-  /* Palette — quiet luxury: warm ivory paper, ink-black type and actions,
-     one champagne accent reserved for focus, selection and emphasis. */
+  /* Palette — warm ivory paper and ink type, with one brand colour:
+     pumpkin #ff7518 for primary actions, focus, selection and emphasis.
+     White on #ff7518 is only 2.7:1, so text on brand fills is ink (6.8:1)
+     and orange *text* uses the deeper --ds-brand-text (4.6:1 on ivory). */
   --ds-canvas: #f7f5f0;
   --ds-surface: #fffdf9;
   --ds-surface-2: #f2efe8;
@@ -30,16 +32,17 @@
   --ds-border: rgba(19, 20, 24, 0.08);
   --ds-border-strong: rgba(19, 20, 24, 0.15);
 
-  --ds-brand: #17181c;
-  --ds-brand-hover: #000000;
-  --ds-brand-soft: rgba(23, 24, 28, 0.045);
-  --ds-brand-ring: rgba(166, 128, 72, 0.34);
-  --ds-on-brand: #fbf8f2;
+  --ds-brand: #ff7518;
+  --ds-brand-hover: #f06a0f;
+  --ds-brand-soft: rgba(255, 117, 24, 0.07);
+  --ds-brand-ring: rgba(255, 117, 24, 0.4);
+  --ds-on-brand: #131418;
+  --ds-brand-text: #c2510a;
 
-  --ds-accent: #a68048;
-  --ds-accent-strong: #8a6936;
-  --ds-accent-soft: rgba(166, 128, 72, 0.12);
-  --ds-folder: #b08c55;
+  --ds-accent: #ff7518;
+  --ds-accent-strong: #c2510a;
+  --ds-accent-soft: rgba(255, 117, 24, 0.12);
+  --ds-folder: #f5953f;
 
   --ds-danger: #b4232a;
   --ds-danger-hover: #951b21;
@@ -62,8 +65,10 @@
   --ds-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* Legacy aliases */
-  --blue: var(--ds-brand);
-  --dark-blue: var(--ds-brand-hover);
+  /* Legacy sheets put white text on --blue and also use it as a text
+     colour, so it maps to the deep brand shade (white on it: 4.9:1). */
+  --blue: var(--ds-brand-text);
+  --dark-blue: #a8460a;
   --red: var(--ds-danger);
   --dark-red: var(--ds-danger-hover);
   --moon-grey: var(--ds-surface-2);
@@ -85,7 +90,7 @@
   --surfacePrimary: var(--ds-surface);
   --surfaceSecondary: var(--ds-surface-2);
   --divider: var(--ds-border);
-  --iconPrimary: var(--ds-brand);
+  --iconPrimary: var(--ds-ink);
   --iconSecondary: #ffffff;
   --iconTertiary: var(--ds-subtle);
   --textPrimary: var(--ds-muted);
@@ -100,7 +105,7 @@
 :root.dark {
   color-scheme: dark;
 
-  /* Warm graphite; primary actions turn ivory, the accent stays champagne. */
+  /* Warm graphite; the brand stays pumpkin with ink text on fills. */
   --ds-canvas: #101012;
   --ds-surface: #16161a;
   --ds-surface-2: #1d1d22;
@@ -112,16 +117,17 @@
   --ds-border: rgba(244, 239, 230, 0.07);
   --ds-border-strong: rgba(244, 239, 230, 0.14);
 
-  --ds-brand: #ece5d6;
-  --ds-brand-hover: #ffffff;
-  --ds-brand-soft: rgba(244, 239, 230, 0.06);
-  --ds-brand-ring: rgba(207, 174, 116, 0.42);
-  --ds-on-brand: #15161a;
+  --ds-brand: #ff7518;
+  --ds-brand-hover: #ff8a3d;
+  --ds-brand-soft: rgba(255, 117, 24, 0.1);
+  --ds-brand-ring: rgba(255, 117, 24, 0.5);
+  --ds-on-brand: #131418;
+  --ds-brand-text: #ff9a52;
 
-  --ds-accent: #cfae74;
-  --ds-accent-strong: #e0c38f;
-  --ds-accent-soft: rgba(207, 174, 116, 0.14);
-  --ds-folder: #c9a86c;
+  --ds-accent: #ff7518;
+  --ds-accent-strong: #ff9a52;
+  --ds-accent-soft: rgba(255, 117, 24, 0.16);
+  --ds-folder: #ff9a52;
 
   --ds-danger: #d4555b;
   --ds-danger-hover: #e06a70;
@@ -137,6 +143,8 @@
   --input-red: rgba(212, 85, 91, 0.18);
   --input-green: rgba(60, 154, 107, 0.2);
 
+  --blue: #d9580a;
+  --dark-blue: #c2510a;
   --action: var(--ds-muted);
   --iconPrimary: var(--ds-text);
   --iconSecondary: #ffffff;

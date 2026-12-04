@@ -481,7 +481,7 @@
 }
 .scm-ref.head {
   background: var(--ds-accent);
-  color: #fff;
+  color: var(--ds-on-brand);
 }
 .scm-ref.remote {
   background: rgba(74, 111, 165, 0.14);

@@ -70,7 +70,7 @@ h3 {
 }
 
 .link {
-  color: var(--ds-brand);
+  color: var(--ds-brand-text);
   text-decoration: underline;
   text-decoration-color: var(--ds-border-strong);
   text-underline-offset: 3px;
@@ -133,7 +133,7 @@ header .header-title {
 
 .action .counter {
   background: var(--ds-accent);
-  color: #fff;
+  color: var(--ds-on-brand);
   border: 2px solid var(--ds-surface);
   font-weight: 600;
   line-height: 1.45em;
@@ -639,7 +639,7 @@ header .overlay {
 }
 
 .file-list li[aria-selected="true"] {
-  background: var(--ds-brand) !important;
+  background: var(--blue) !important;
 }
 
 .file-list li:hover {

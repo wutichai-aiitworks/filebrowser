@@ -5,7 +5,7 @@
  * not fork them), so operator branding (custom.css) and every existing
  * component keep working. Principles:
  *   - ink-black type and primary actions on warm ivory paper;
- *   - one champagne accent, reserved for focus, selection and emphasis;
+ *   - one brand colour (pumpkin #ff7518) for actions, focus and selection;
  *   - Roboto (variable) throughout, with a slightly larger, calmer body size;
  *     titles differ by size and weight, not family;
  *   - hairlines before shadows; generous, consistent spacing.
@@ -38,7 +38,7 @@ body {
   letter-spacing: -0.012em;
 }
 
-/* Keyboard focus: a champagne ring, never a browser default. */
+/* Keyboard focus: a brand-orange ring, never a browser default. */
 :focus-visible {
   outline: 2px solid var(--ds-brand-ring);
   outline-offset: 2px;
@@ -597,13 +597,13 @@ input[type="radio"] {
   background:
     radial-gradient(
       110% 70% at 100% 0%,
-      rgba(207, 174, 116, 0.18) 0%,
-      rgba(207, 174, 116, 0) 55%
+      rgba(255, 117, 24, 0.2) 0%,
+      rgba(255, 117, 24, 0) 55%
     ),
     radial-gradient(
       80% 60% at 0% 100%,
-      rgba(120, 100, 70, 0.22) 0%,
-      rgba(120, 100, 70, 0) 60%
+      rgba(150, 60, 10, 0.24) 0%,
+      rgba(150, 60, 10, 0) 60%
     ),
     linear-gradient(165deg, #1c1c20 0%, #121215 55%, #0b0b0d 100%);
 }
