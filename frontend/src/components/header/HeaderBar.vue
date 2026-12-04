@@ -27,6 +27,8 @@
       @action="layoutStore.showHover('more')"
     />
 
+    <UserMenu />
+
     <div
       class="overlay"
       v-show="layoutStore.currentPromptName == 'more'"
@@ -41,6 +43,7 @@ import { useLayoutStore } from "@/stores/layout";
 import { logoURL, name } from "@/utils/constants";
 
 import Action from "@/components/header/Action.vue";
+import UserMenu from "@/components/header/UserMenu.vue";
 import { computed, useSlots } from "vue";
 import { useI18n } from "vue-i18n";
 

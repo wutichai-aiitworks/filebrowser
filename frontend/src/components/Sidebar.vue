@@ -2,10 +2,6 @@
   <div v-show="active" @click="closeHovers" class="overlay"></div>
   <nav :class="{ active }">
     <template v-if="isLoggedIn">
-      <button @click="toAccountSettings" class="action account">
-        <i class="material-icons">person</i>
-        <span>{{ user.username }}</span>
-      </button>
       <button
         class="action"
         :class="{ active: $route.path.startsWith('/files') }"
@@ -92,17 +88,6 @@
           <span>{{ $t("sidebar.settings") }}</span>
         </button>
       </div>
-      <button
-        v-if="canLogout"
-        @click="logout"
-        class="action"
-        id="logout"
-        :aria-label="$t('sidebar.logout')"
-        :title="$t('sidebar.logout')"
-      >
-        <i class="material-icons">exit_to_app</i>
-        <span>{{ $t("sidebar.logout") }}</span>
-      </button>
     </template>
     <template v-else>
       <router-link
@@ -159,15 +144,11 @@ import { useAuthStore } from "@/stores/auth";
 import { useFileStore } from "@/stores/file";
 import { useLayoutStore } from "@/stores/layout";
 
-import * as auth from "@/utils/auth";
 import {
   version,
   signup,
   hideLoginButton,
   disableUsedPercentage,
-  noAuth,
-  logoutPage,
-  loginPage,
 } from "@/utils/constants";
 import { files as api, remotes as remotesApi, scm as scmApi } from "@/api";
 import { targetAddress, targetIcon, useRemotesStatus } from "@/utils/remotes";
@@ -208,7 +189,6 @@ export default {
     hideLoginButton: () => hideLoginButton,
     version: () => version,
     disableUsedPercentage: () => disableUsedPercentage,
-    canLogout: () => !noAuth && (loginPage || logoutPage !== "/login"),
   },
   methods: {
     targetAddress,
@@ -278,10 +258,6 @@ export default {
       this.$router.push({ path: "/files" });
       this.closeHovers();
     },
-    toAccountSettings() {
-      this.$router.push({ path: "/settings/profile" });
-      this.closeHovers();
-    },
     toGlobalSettings() {
       this.$router.push({ path: "/settings/global" });
       this.closeHovers();
@@ -289,7 +265,6 @@ export default {
     help() {
       this.showHover("help");
     },
-    logout: auth.logout,
   },
   watch: {
     $route: {

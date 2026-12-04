@@ -292,41 +292,6 @@ nav > div:not(.sidebar-footer)::before {
   background: var(--ds-border);
 }
 
-/* Account row */
-nav .action.account {
-  margin-bottom: 0.4em;
-  padding: 0.6em 0.7em;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  box-shadow: var(--ds-shadow-xs);
-  font-weight: 600;
-  color: var(--ds-ink);
-}
-
-nav .action.account i {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: var(--ds-brand);
-  color: var(--ds-on-brand);
-  font-size: 1.1rem;
-}
-
-nav .action.account:hover i {
-  color: var(--ds-on-brand);
-}
-
-nav #logout:hover,
-nav #logout:hover i {
-  color: var(--ds-danger);
-}
-
-nav #logout:hover {
-  background: var(--ds-danger-soft);
-}
-
 .credits {
   font-size: 0.72em;
   color: var(--ds-subtle);

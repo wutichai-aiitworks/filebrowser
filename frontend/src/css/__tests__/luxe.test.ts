@@ -16,7 +16,7 @@ describe("quiet-luxury presentation layer", () => {
     );
   });
 
-  it("defines the display serif and the accent for both themes", () => {
+  it("uses Roboto throughout and defines the accent for both themes", () => {
     const vars = read("_variables.css");
     expect(vars).toContain("--ds-font-display:");
     const dark = vars.slice(vars.indexOf(":root.dark"));
@@ -24,7 +24,11 @@ describe("quiet-luxury presentation layer", () => {
       expect(vars.indexOf(token)).toBeGreaterThan(-1);
       expect(dark).toContain(token);
     }
-    expect(read("fonts.css")).toContain("@fontsource-variable/fraunces");
+    expect(vars).toContain('--ds-font: "Roboto Variable", "Roboto"');
+    expect(vars).toContain("--ds-font-display: var(--ds-font);");
+    const fonts = read("fonts.css");
+    expect(fonts).toContain("@fontsource-variable/roboto");
+    expect(fonts).not.toMatch(/fraunces|inter/i);
   });
 
   it("keeps keyboard focus visible and respects reduced motion", () => {

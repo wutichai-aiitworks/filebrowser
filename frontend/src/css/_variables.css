@@ -10,14 +10,12 @@
 
   /* Typography */
   --ds-font:
-    "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Roboto Variable", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI",
     "Helvetica Neue", Arial, sans-serif;
   --ds-font-mono:
     ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-  /* Display serif for titles: quiet, editorial, used sparingly. */
-  --ds-font-display:
-    "Fraunces Variable", "Fraunces", "Iowan Old Style", "Palatino Linotype",
-    Georgia, serif;
+  /* Titles share the body family; hierarchy comes from size and weight. */
+  --ds-font-display: var(--ds-font);
 
   /* Palette — quiet luxury: warm ivory paper, ink-black type and actions,
      one champagne accent reserved for focus, selection and emphasis. */

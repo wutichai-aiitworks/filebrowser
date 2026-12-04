@@ -302,12 +302,13 @@
     "currentPassword": "Your Current Password"
   },
   "sidebar": {
+    "account": "Account",
     "diskUsed": "{used} of {total} used",
     "help": "Help",
     "hugoNew": "Hugo New",
     "login": "Login",
     "logout": "Logout",
-    "myFiles": "My files",
+    "myFiles": "My Drive",
     "newFile": "New file",
     "newFolder": "New folder",
     "preview": "Preview",
