@@ -186,6 +186,14 @@ html[dir="rtl"] .user-menu__popup {
   max-width: 34rem;
   height: 2.6rem;
 }
+/* The search box is the one header item that gives way, so the actions
+   and the avatar stay on screen at tablet widths. */
+header > #search:not(.active) {
+  flex: 1 1 34rem;
+  width: auto;
+  min-width: 0;
+  margin-right: 0.5rem;
+}
 #search #input {
   border-radius: 999px;
   background: var(--ds-surface-2);
@@ -402,6 +410,17 @@ input[type="radio"] {
 .card-content table {
   margin: 0 -1.75rem;
 }
+/* Cells never run into each other on narrow screens (Shares, Users). */
+.card-content table th:not(:last-child),
+.card-content table td:not(:last-child) {
+  padding-right: 0.75rem;
+}
+.card-content:has(> table) {
+  overflow-x: auto;
+}
+.card-content table td.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
 .card pre {
   overflow-x: auto;
   max-width: 100%;
@@ -425,6 +444,45 @@ input[type="radio"] {
 }
 #listing.list .item .name {
   font-size: 0.95rem;
+}
+/* Columns: Name · Kind · Size · Last modified. Kind is desktop-only;
+   narrower screens fall back to the original three columns. */
+#listing .item .kind {
+  font-size: 0.9em;
+  color: var(--ds-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#listing.list .item .name {
+  width: 42%;
+}
+#listing.list .item .kind {
+  width: 22%;
+  padding-right: 1rem;
+}
+#listing.list .item .size {
+  width: 14%;
+}
+#listing.list .item .modified {
+  width: 22%;
+}
+#listing.mosaic .item .kind {
+  display: none;
+}
+@media (max-width: 1024px) {
+  #listing.list .item .kind {
+    display: none;
+  }
+}
+@media (min-width: 737px) and (max-width: 1024px) {
+  #listing.list .item .name {
+    width: 50%;
+  }
+  #listing.list .item .size,
+  #listing.list .item .modified {
+    width: 25%;
+  }
 }
 #listing.list .item:not(.header):hover {
   background: color-mix(in srgb, var(--ds-surface-2) 70%, var(--ds-surface));
@@ -454,6 +512,16 @@ input[type="radio"] {
   font-family: var(--ds-font-display);
   font-size: 1.35rem;
   font-weight: 500;
+}
+
+/* A settings column stacks its cards (Profile: password over sessions)
+   instead of squeezing them side by side. */
+.dashboard .row .column {
+  flex-direction: column;
+  gap: 0;
+}
+.dashboard .row .column > .card:not(:only-child) {
+  flex-grow: 0;
 }
 
 /* ───────────────────────── Settings ─────────────────────────
@@ -563,6 +631,15 @@ input[type="radio"] {
 
 /* ───────────────────────── Phones ───────────────────────── */
 @media (max-width: 736px) {
+  /* Editor and previewer are focused views with their own close button;
+     on phones their toolbar needs the room more than the avatar does. */
+  table .hide-phone {
+    display: none;
+  }
+  #editor-container header > .user-menu,
+  #previewer header > .user-menu {
+    display: none;
+  }
   html {
     font-size: 15px;
   }

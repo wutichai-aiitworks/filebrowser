@@ -1,6 +1,7 @@
 package files
 
 import (
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -26,6 +27,8 @@ func (l Listing) ApplySort() {
 			sort.Sort(sort.Reverse(bySize(l)))
 		case "modified":
 			sort.Sort(sort.Reverse(byModified(l)))
+		case "kind":
+			sort.Sort(sort.Reverse(byKind(l)))
 		default:
 			// If not one of the above, do nothing
 			return
@@ -38,6 +41,8 @@ func (l Listing) ApplySort() {
 			sort.Sort(bySize(l))
 		case "modified":
 			sort.Sort(byModified(l))
+		case "kind":
+			sort.Sort(byKind(l))
 		default:
 			sort.Sort(byName(l))
 			return
@@ -105,4 +110,48 @@ func (l byModified) Swap(i, j int) {
 func (l byModified) Less(i, j int) bool {
 	iModified, jModified := l.Items[i].ModTime, l.Items[j].ModTime
 	return iModified.Sub(jModified) < 0
+}
+
+// By Kind: folders first, then files grouped by extension (aliases such as
+// .jpg/.jpeg share a group), then by name within a group. The UI derives the
+// Kind label from the same extension, so equal kinds sit together.
+type byKind Listing
+
+func (l byKind) Len() int {
+	return len(l.Items)
+}
+
+func (l byKind) Swap(i, j int) {
+	l.Items[i], l.Items[j] = l.Items[j], l.Items[i]
+}
+
+var kindAliases = map[string]string{
+	"jpeg": "jpg", "htm": "html", "yml": "yaml", "tif": "tiff",
+	"markdown": "md", "m4v": "mp4", "tgz": "gz", "docx": "doc",
+	"xlsx": "xls", "xlsm": "xls", "pptx": "ppt", "mjs": "js", "cjs": "js",
+}
+
+// kindKey groups an item: "" for folders (they sort first), otherwise its
+// lower-case extension, normalised through kindAliases.
+func kindKey(f *FileInfo) string {
+	if f.IsDir {
+		return ""
+	}
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(f.Name), "."))
+	if strings.HasPrefix(f.Name, ".") && strings.Count(f.Name, ".") == 1 {
+		ext = "" // dotfile such as .env: no extension
+	}
+	if a, ok := kindAliases[ext]; ok {
+		ext = a
+	}
+	// "\x01" keeps extensionless files after folders but before "a…".
+	return "\x01" + ext
+}
+
+func (l byKind) Less(i, j int) bool {
+	ki, kj := kindKey(l.Items[i]), kindKey(l.Items[j])
+	if ki != kj {
+		return ki < kj
+	}
+	return natural.Less(strings.ToLower(l.Items[i].Name), strings.ToLower(l.Items[j].Name))
 }

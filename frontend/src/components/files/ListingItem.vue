@@ -34,6 +34,8 @@
     <div>
       <p class="name">{{ name }}</p>
 
+      <p class="kind">{{ kindLabel }}</p>
+
       <p v-if="isDir" class="size" data-order="-1">&mdash;</p>
       <p v-else class="size" :data-order="humanSize()">{{ humanSize() }}</p>
 
@@ -55,7 +57,9 @@ import dayjs from "dayjs";
 import { files as api } from "@/api";
 import * as upload from "@/utils/upload";
 import { computed, inject, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
+import { fileKind } from "@/utils/fileKind";
 
 const touches = ref<number>(0);
 
@@ -78,11 +82,18 @@ const props = defineProps<{
   index: number;
   readOnly?: boolean;
   path?: string;
+  isSymlink?: boolean;
 }>();
 
 const authStore = useAuthStore();
 const fileStore = useFileStore();
 const layoutStore = useLayoutStore();
+
+const { t } = useI18n();
+const kindLabel = computed(() => {
+  const k = fileKind(props);
+  return k.params ? t(k.key, k.params) : t(k.key);
+});
 
 const singleClick = computed(
   () => !props.readOnly && authStore.user?.singleClick

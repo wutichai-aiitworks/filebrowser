@@ -197,6 +197,19 @@
               </p>
 
               <p
+                :class="{ active: kindSorted }"
+                class="kind"
+                role="button"
+                tabindex="0"
+                @click="sort('kind')"
+                :title="t('files.sortByKind')"
+                :aria-label="t('files.sortByKind')"
+              >
+                <span>{{ t("files.kind") }}</span>
+                <i class="material-icons">{{ kindIcon }}</i>
+              </p>
+
+              <p
                 :class="{ active: sizeSorted }"
                 class="size"
                 role="button"
@@ -243,6 +256,7 @@
             v-bind:type="item.type"
             v-bind:size="item.size"
             v-bind:path="item.path"
+            v-bind:isSymlink="item.isSymlink"
           >
           </item>
         </div>
@@ -266,6 +280,7 @@
             v-bind:type="item.type"
             v-bind:size="item.size"
             v-bind:path="item.path"
+            v-bind:isSymlink="item.isSymlink"
           >
           </item>
         </div>
@@ -415,6 +430,10 @@ const nameSorted = computed(() =>
   fileStore.req ? fileStore.req.sorting.by === "name" : false
 );
 
+const kindSorted = computed(() =>
+  fileStore.req ? fileStore.req.sorting.by === "kind" : false
+);
+
 const sizeSorted = computed(() =>
   fileStore.req ? fileStore.req.sorting.by === "size" : false
 );
@@ -458,6 +477,14 @@ const nameIcon = computed(() => {
   }
 
   return "arrow_downward";
+});
+
+const kindIcon = computed(() => {
+  if (kindSorted.value && ascOrdered.value) {
+    return "arrow_downward";
+  }
+
+  return "arrow_upward";
 });
 
 const sizeIcon = computed(() => {
@@ -958,6 +985,10 @@ const sort = async (by: string) => {
 
   if (by === "name") {
     if (nameIcon.value === "arrow_upward") {
+      asc = true;
+    }
+  } else if (by === "kind") {
+    if (kindIcon.value === "arrow_upward") {
       asc = true;
     }
   } else if (by === "size") {

@@ -12,7 +12,7 @@
             <tr>
               <th>{{ t("settings.path") }}</th>
               <th>{{ t("settings.shareDuration") }}</th>
-              <th v-if="authStore.user?.perm.admin">
+              <th v-if="authStore.user?.perm.admin" class="hide-phone">
                 {{ t("settings.username") }}
               </th>
               <th></th>
@@ -20,7 +20,7 @@
             </tr>
 
             <tr v-for="link in links" :key="link.hash">
-              <td>
+              <td class="wrap-anywhere">
                 <a :href="buildLink(link)" target="_blank">{{ link.path }}</a>
               </td>
               <td>
@@ -29,7 +29,9 @@
                 }}</template>
                 <template v-else>{{ t("permanent") }}</template>
               </td>
-              <td v-if="authStore.user?.perm.admin">{{ link.username }}</td>
+              <td v-if="authStore.user?.perm.admin" class="hide-phone">
+                {{ link.username }}
+              </td>
               <td class="small">
                 <button
                   class="action"
