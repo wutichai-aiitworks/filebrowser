@@ -34,7 +34,7 @@
     "ace-builds": "^1.43.2",
     "csv-parse": "^7.0.3",
     "dayjs": "^1.11.13",
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.1",
     "epubjs": "^0.3.93",
     "exceljs": "4.4.0",
     "fflate": "0.8.3",
