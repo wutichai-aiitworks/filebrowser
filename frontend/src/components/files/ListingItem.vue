@@ -59,7 +59,7 @@ import * as upload from "@/utils/upload";
 import { computed, inject, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { fileKind } from "@/utils/fileKind";
+import { fileKindLabel } from "@/utils/fileKind";
 
 const touches = ref<number>(0);
 
@@ -90,10 +90,7 @@ const fileStore = useFileStore();
 const layoutStore = useLayoutStore();
 
 const { t } = useI18n();
-const kindLabel = computed(() => {
-  const k = fileKind(props);
-  return k.params ? t(k.key, k.params) : t(k.key);
-});
+const kindLabel = computed(() => fileKindLabel(props, t));
 
 const singleClick = computed(
   () => !props.readOnly && authStore.user?.singleClick

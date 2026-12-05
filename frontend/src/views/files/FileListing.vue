@@ -183,63 +183,55 @@
         <div>
           <div class="item header">
             <div>
-              <p
-                :class="{ active: nameSorted }"
-                class="name"
-                role="button"
-                tabindex="0"
-                @click="sort('name')"
-                @keydown.enter.prevent="sort('name')"
-                @keydown.space.prevent="sort('name')"
-                :title="t('files.sortByName')"
-                :aria-label="t('files.sortByName')"
-              >
-                <span>{{ t("files.name") }}</span>
-                <i class="material-icons">{{ nameIcon }}</i>
+              <p :class="{ active: nameSorted }" class="name">
+                <button
+                  type="button"
+                  class="sort"
+                  @click="sort('name')"
+                  :title="t('files.sortByName')"
+                  :aria-label="t('files.sortByName')"
+                >
+                  <span>{{ t("files.name") }}</span>
+                  <i class="material-icons">{{ nameIcon }}</i>
+                </button>
               </p>
 
-              <p
-                :class="{ active: kindSorted }"
-                class="kind"
-                role="button"
-                tabindex="0"
-                @click="sort('kind')"
-                @keydown.enter.prevent="sort('kind')"
-                @keydown.space.prevent="sort('kind')"
-                :title="t('files.sortByKind')"
-                :aria-label="t('files.sortByKind')"
-              >
-                <span>{{ t("files.kind") }}</span>
-                <i class="material-icons">{{ kindIcon }}</i>
+              <p :class="{ active: kindSorted }" class="kind">
+                <button
+                  type="button"
+                  class="sort"
+                  @click="sort('kind')"
+                  :title="t('files.sortByKind')"
+                  :aria-label="t('files.sortByKind')"
+                >
+                  <span>{{ t("files.kind") }}</span>
+                  <i class="material-icons">{{ kindIcon }}</i>
+                </button>
               </p>
 
-              <p
-                :class="{ active: sizeSorted }"
-                class="size"
-                role="button"
-                tabindex="0"
-                @click="sort('size')"
-                @keydown.enter.prevent="sort('size')"
-                @keydown.space.prevent="sort('size')"
-                :title="t('files.sortBySize')"
-                :aria-label="t('files.sortBySize')"
-              >
-                <span>{{ t("files.size") }}</span>
-                <i class="material-icons">{{ sizeIcon }}</i>
+              <p :class="{ active: sizeSorted }" class="size">
+                <button
+                  type="button"
+                  class="sort"
+                  @click="sort('size')"
+                  :title="t('files.sortBySize')"
+                  :aria-label="t('files.sortBySize')"
+                >
+                  <span>{{ t("files.size") }}</span>
+                  <i class="material-icons">{{ sizeIcon }}</i>
+                </button>
               </p>
-              <p
-                :class="{ active: modifiedSorted }"
-                class="modified"
-                role="button"
-                tabindex="0"
-                @click="sort('modified')"
-                @keydown.enter.prevent="sort('modified')"
-                @keydown.space.prevent="sort('modified')"
-                :title="t('files.sortByLastModified')"
-                :aria-label="t('files.sortByLastModified')"
-              >
-                <span>{{ t("files.lastModified") }}</span>
-                <i class="material-icons">{{ modifiedIcon }}</i>
+              <p :class="{ active: modifiedSorted }" class="modified">
+                <button
+                  type="button"
+                  class="sort"
+                  @click="sort('modified')"
+                  :title="t('files.sortByLastModified')"
+                  :aria-label="t('files.sortByLastModified')"
+                >
+                  <span>{{ t("files.lastModified") }}</span>
+                  <i class="material-icons">{{ modifiedIcon }}</i>
+                </button>
               </p>
             </div>
           </div>

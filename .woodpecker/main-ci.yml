@@ -26,7 +26,8 @@ steps:
         pnpm audit --prod --audit-level=high
         pnpm run lint
         pnpm run typecheck
-        pnpm run test
+        # lcov feeds the sonar step (frontend/coverage/lcov.info).
+        pnpm run test:coverage
 
   test:
     image: golang:1.26-bookworm

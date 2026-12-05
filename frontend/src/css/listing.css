@@ -251,6 +251,31 @@ html[dir="rtl"] #listing {
   transition: 0.1s ease all;
 }
 
+/* Sort control: a native button that looks like the header text it sits in. */
+#listing.list .header .sort {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#listing.list .header .sort:focus-visible {
+  outline: 2px solid var(--ds-accent, currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+#listing.list .header .sort:focus-visible i,
 #listing.list .header p:hover i,
 #listing.list .header .active i {
   opacity: 1;

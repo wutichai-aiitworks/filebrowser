@@ -166,6 +166,18 @@ export function fileKind(item: KindInput): FileKind {
   return { key: "kind.document" };
 }
 
+/** A translator such as vue-i18n's `t`, narrowed to what fileKindLabel needs. */
+export type KindTranslator = (
+  key: string,
+  params?: Record<string, string>
+) => string;
+
+/** The translated Kind label for a listing entry. */
+export function fileKindLabel(item: KindInput, t: KindTranslator): string {
+  const kind = fileKind(item);
+  return kind.params ? t(kind.key, kind.params) : t(kind.key);
+}
+
 /** Every key fileKind can return (for the i18n completeness test). */
 export const ALL_KIND_KEYS = [
   ...new Set([

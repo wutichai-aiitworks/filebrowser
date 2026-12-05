@@ -37,3 +37,7 @@ build/
 
 default.nix
 Dockerfile.dev
+
+# frontend test coverage (vitest lcov) and Go coverage for the sonar step
+/frontend/coverage/
+/coverage.out

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ALL_KIND_KEYS, extensionOf, fileKind } from "../fileKind";
+import {
+  ALL_KIND_KEYS,
+  extensionOf,
+  fileKind,
+  fileKindLabel,
+} from "../fileKind";
 
 const file = (name: string, type = "blob") => ({ name, isDir: false, type });
 
@@ -54,5 +59,22 @@ describe("fileKind", () => {
     );
     expect(missing).toEqual([]);
     expect(en.kind.generic).toContain("{ext}");
+  });
+});
+
+describe("fileKindLabel", () => {
+  const t = (key: string, params?: Record<string, string>) =>
+    params ? `${key}(${JSON.stringify(params)})` : key;
+
+  it("translates a plain kind key without params", () => {
+    expect(fileKindLabel({ name: "Photos", isDir: true }, t)).toBe(
+      "kind.folder"
+    );
+  });
+
+  it("passes the extension through for a generic kind", () => {
+    expect(fileKindLabel(file("data.qqq"), t)).toBe(
+      'kind.generic({"ext":"QQQ"})'
+    );
   });
 });
