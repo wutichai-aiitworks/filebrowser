@@ -189,6 +189,8 @@
                 role="button"
                 tabindex="0"
                 @click="sort('name')"
+                @keydown.enter.prevent="sort('name')"
+                @keydown.space.prevent="sort('name')"
                 :title="t('files.sortByName')"
                 :aria-label="t('files.sortByName')"
               >
@@ -202,6 +204,8 @@
                 role="button"
                 tabindex="0"
                 @click="sort('kind')"
+                @keydown.enter.prevent="sort('kind')"
+                @keydown.space.prevent="sort('kind')"
                 :title="t('files.sortByKind')"
                 :aria-label="t('files.sortByKind')"
               >
@@ -215,6 +219,8 @@
                 role="button"
                 tabindex="0"
                 @click="sort('size')"
+                @keydown.enter.prevent="sort('size')"
+                @keydown.space.prevent="sort('size')"
                 :title="t('files.sortBySize')"
                 :aria-label="t('files.sortBySize')"
               >
@@ -227,6 +233,8 @@
                 role="button"
                 tabindex="0"
                 @click="sort('modified')"
+                @keydown.enter.prevent="sort('modified')"
+                @keydown.space.prevent="sort('modified')"
                 :title="t('files.sortByLastModified')"
                 :aria-label="t('files.sortByLastModified')"
               >

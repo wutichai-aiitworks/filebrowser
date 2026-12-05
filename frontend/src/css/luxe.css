@@ -442,9 +442,6 @@ input[type="radio"] {
 #listing.list .item {
   padding: 0.82rem 1.25rem;
 }
-#listing.list .item .name {
-  font-size: 0.95rem;
-}
 /* Columns: Name · Kind · Size · Last modified. Kind is desktop-only;
    narrower screens fall back to the original three columns. */
 #listing .item .kind {
@@ -455,6 +452,7 @@ input[type="radio"] {
   text-overflow: ellipsis;
 }
 #listing.list .item .name {
+  font-size: 0.95rem;
   width: 42%;
 }
 #listing.list .item .kind {
