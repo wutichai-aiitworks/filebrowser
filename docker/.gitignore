@@ -1,3 +1,2 @@
-.env
-data/
-backups/
+# docker/dev: Compose secret files (docker/dev/secrets.sh) — never committed
+dev/secrets/

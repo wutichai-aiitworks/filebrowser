@@ -1,37 +1,54 @@
-# filebrowser — Docker
+# docker/ — local development
 
 Maintained fork of `filebrowser/filebrowser` (upstream archived 2026-09-01, last release v2.63.23).
 
-| Path | Purpose |
-|------|---------|
-| `docker/alpine/`, `docker/common/`, `docker/s6/` | **Upstream image assets** (init, healthcheck, default settings) — baked in by the Dockerfiles. Do not move. |
-| `docker/docker-compose.yaml` + `deploy.sh` | Local stack, built from `../Dockerfile.multistage` |
-| `../docker-compose.yml` | Production compose, copied to `/opt/docker/filebrowser/` by `.woodpecker/deploy.yml` |
-| `../Dockerfile.multistage` | Self-contained multi-arch build (frontend → Go → busybox runtime) used by CI |
+Everything here is for running filebrowser on a developer machine. Production is deployed from
+the **deployments** repository (`filebrowser/`), not from this folder.
 
-## Local
+| Folder | What | Start |
+|---|---|---|
+| `dev/` | The stack, in the production shape: one `filebrowser` container, built from `../Dockerfile.multistage` | `docker/dev/deploy.sh` |
+| `alpine/`, `common/`, `s6/` | **Upstream image assets** (init, healthcheck, default settings) — baked in by the Dockerfiles. Do not move. | — |
 
-```bash
-cd docker
-cp .env.example .env     # set FB_SRV_PATH to the directory you want to serve
-./deploy.sh
-docker logs filebrowser 2>&1 | grep -i password   # first-boot random admin password
+`dev/` reads its settings and secrets in the same layout as the deployments repository's
+`filebrowser/` folder:
+
+```
+dev/env/dev.env          non-secret settings — committed     (compose --env-file)
+dev/secrets/dev/<name>   Compose secret files — untracked     (dev/secrets.sh)
+dev/secrets.sh           creates the missing key (never overwrites)
 ```
 
-Open `http://127.0.0.1:8090`.
+First run on a machine: `docker/dev/secrets.sh`, then `docker/dev/deploy.sh`. Open
+`http://127.0.0.1:8090`. On a fresh database the first boot prints a random admin password:
+`docker logs filebrowser 2>&1 | grep -i password`. Only the dev environment lives here; other
+environments are prepared in the deployments repository.
 
-## Production (Woodpecker)
+Data lives under `${DOCKER_VOLUME_PATH}/filebrowser/` (`~/docker/volumes/filebrowser/`):
+`config/`, `database/` (Bolt DB + the last 5 pre-deploy backups) and `srv/` (the served files).
 
-1. Push / tag `v*` → `main-ci` runs tests → sonar → pushes `$REGISTRY_NAMESPACE/filebrowser:{latest,<version>}` (amd64 + arm64).
-   - tag `v2.63.23-fork.1` → `:v2.63.23-fork.1`; `main` → `:sha-<7>`; other branches → `:<branch>-<7>`
-2. Host (once): create `/opt/docker/filebrowser/.env` from `.env.example` with
-   `DOCKER_VOLUMES_ROOT=/opt/docker/volumes` and a real `FB_SRV_PATH`.
-   `docker network create server_zone` if it doesn't exist.
-3. Woodpecker UI → **Run pipeline** → `SERVER_VERSION=<tag>`. The pipeline backs up
-   `filebrowser.db` (keeps 5), recreates the container, and waits for `healthy`.
+| Secret | Consumed by |
+|---|---|
+| `fb_remotes_key` (64 hex) | `FB_REMOTES_SECRET_KEY_FILE` and `FB_GIT_SECRET_KEY_FILE` — read natively from `/run/secrets` |
 
-Repo must be **Trusted** in Woodpecker (deploy mounts the docker socket and `/opt/docker`).
-Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `REGISTRY_NAMESPACE`, `SONAR_TOKEN`, `DISCORD_WEBHOOK`.
+Replacing `fb_remotes_key` makes stored remote-server credentials and Git tokens undecryptable.
+`secrets.sh` therefore copies an existing `config/remotes.key` instead of generating a new key.
+Back it up together with `filebrowser.db`.
+
+```bash
+docker/dev/deploy.sh            # back up the DB (keep 5), build, recreate, wait healthy
+docker/dev/secrets.sh           # create the key if missing (idempotent)
+docker/dev/deploy.sh check      # secrets, compose — no changes
+SKIP_BUILD=1 docker/dev/deploy.sh
+docker/dev/deploy.sh down       # remove the container; data is kept
+docker/dev/deploy.sh ps         # any other argument is passed to docker compose
+```
+
+## Images (Woodpecker)
+
+Push / tag `v*` → `main-ci` runs tests → sonar → pushes `$REGISTRY_NAMESPACE/filebrowser:{latest,<version>}`
+(amd64 + arm64): tag `v3.1.0` → `:v3.1.0`; `main` → `:sha-<7>`; other branches → `:<branch>-<7>`.
+The deployments repository pins one of these tags in `filebrowser/env/production.env`.
 
 ## Single instance only
 
@@ -40,13 +57,13 @@ replicas against it. For the same reason, `filebrowser config …` / `users …`
 server is **stopped**:
 
 ```bash
-docker compose stop filebrowser
-docker compose run --rm --entrypoint filebrowser filebrowser \
+docker/dev/deploy.sh stop filebrowser
+docker/dev/deploy.sh run --rm --entrypoint filebrowser filebrowser \
   -d /database/filebrowser.db config set --minimumPasswordLength 12
-docker compose start filebrowser
+docker/dev/deploy.sh start filebrowser
 ```
 
-## Hardening defaults (both compose files)
+## Hardening defaults (dev and production)
 
 - Command runner off (`FB_DISABLE_EXEC=true`). Upstream will never fix that class of bugs.
 - Loopback-only bind; front it with the authenticating edge proxy.

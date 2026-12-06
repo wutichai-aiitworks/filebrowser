@@ -1,0 +1,93 @@
+# ═════════════════════════════════════════════════════════════════════════════
+# filebrowser — LOCAL DEVELOPMENT stack, in the production shape
+# (deployments repo: filebrowser/): same container name, hardening and secrets path.
+#
+#   filebrowser   :FB_PORT on FB_BIND (loopback) → 80
+#
+# Dev-only difference (on purpose): the image is built from source
+# (../../Dockerfile.multistage), not pulled.
+#
+#   settings : env/dev.env          (compose --env-file → ${VAR})
+#   secrets  : secrets/dev/<name>   (compose `secrets:` → /run/secrets/<name>)
+#   Run via  : docker/dev/secrets.sh once, then docker/dev/deploy.sh
+#
+# Single instance: BoltDB takes an exclusive lock on filebrowser.db — do not scale.
+# The fork reads its sealing key from a file natively (FB_REMOTES_SECRET_KEY_FILE /
+# FB_GIT_SECRET_KEY_FILE) — no wrapper needed.
+#
+# NOTE: docker/alpine, docker/common and docker/s6 are image assets baked in by the
+# Dockerfiles — they stay where they are.
+# ═════════════════════════════════════════════════════════════════════════════
+name: ${PROJECT_NAME:?PROJECT_NAME is required}
+
+networks:
+  server_zone:
+    name: server_zone
+    external: true
+
+secrets:
+  fb_remotes_key:      # AES-256-GCM key sealing remote-server credentials and Git tokens
+    file: ./secrets/dev/fb_remotes_key
+
+services:
+  filebrowser:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.multistage
+      args:
+        VERSION: ${FB_VERSION:-local}
+        COMMIT_SHA: ${FB_COMMIT_SHA:-local}
+    container_name: ${PROJECT_NAME}
+    user: "1000:1000"
+    secrets:
+      - fb_remotes_key
+    environment:
+      # Upstream won't fix the command runner (GHSA-3q2w/hc8f/8c9q/jvpw/xqp3 family). Keep it off.
+      FB_DISABLE_EXEC: "true"
+      FB_LOG: stdout
+      FB_BASE_URL: ${FB_BASE_URL:-}
+      # JWTs are not revocable — keep the window short.
+      FB_TOKEN_EXPIRATION_TIME: ${FB_TOKEN_EXPIRATION_TIME:-1h}
+      # Remote SFTP push/pull (docs/features/remote-transfer.md)
+      FB_REMOTES_ENABLE: ${FB_REMOTES_ENABLE:-false}
+      FB_REMOTES_ALLOW: ${FB_REMOTES_ALLOW:-}
+      FB_REMOTES_SECRET_KEY_FILE: /run/secrets/fb_remotes_key
+      FB_REMOTES_GDRIVE: ${FB_REMOTES_GDRIVE:-false}
+      # Source control / Git (docs/features/source-control.md)
+      FB_GIT_ENABLE: ${FB_GIT_ENABLE:-false}
+      FB_GIT_ALLOW: ${FB_GIT_ALLOW:-github.com}
+      FB_GIT_SECRET_KEY_FILE: /run/secrets/fb_remotes_key
+      # Spreadsheet editor (docs/features/spreadsheets.md)
+      FB_SHEETS_ENABLE: ${FB_SHEETS_ENABLE:-false}
+      FB_SHEETS_MAX_BYTES: ${FB_SHEETS_MAX_BYTES:-20971520}
+    volumes:
+      - ${FB_SRV_PATH:?set FB_SRV_PATH (directory to serve)}:/srv
+      - ${DOCKER_VOLUME_PATH:?}/filebrowser/config:/config
+      - ${DOCKER_VOLUME_PATH}/filebrowser/database:/database
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${FB_BIND:-127.0.0.1}:${FB_PORT:-8090}:80"
+    networks:
+      - server_zone
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: ${FB_MEM_LIMIT:-512m}
+          pids: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    restart: unless-stopped
