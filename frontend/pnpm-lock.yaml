@@ -57,8 +57,8 @@ importers:
         specifier: ^14.0.0
         version: 14.3.0(focus-trap@8.0.0)(jwt-decode@4.0.0)(vue@3.5.45(typescript@5.9.3))
       ace-builds:
-        specifier: ^1.43.2
-        version: 1.44.0
+        specifier: ^1.45.2
+        version: 1.45.2
       csv-parse:
         specifier: ^7.0.3
         version: 7.0.3
@@ -2542,8 +2542,8 @@ packages:
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
     engines: {node: '>=10.0.0'}
 
-  ace-builds@1.44.0:
-    resolution: {integrity: sha512-PFNMSYqFdEUkul2Ntud0HvA09AgY+F1ag0UYdpMH60wNI/qOA8cB8tlTgoALMEwIdUPJK2CjrIQ7OnbiSS/ugQ==}
+  ace-builds@1.45.2:
+    resolution: {integrity: sha512-a0IADaETGBnBW5CIkniUJn7F+NyTuHWKqlv1A8FXaMmFflJsMGnU3TzkiyslInqIZ3odfcVKOdXBGIKBefzFDA==}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -4272,8 +4272,8 @@ packages:
   systemjs@6.15.1:
     resolution: {integrity: sha512-Nk8c4lXvMB98MtbmjX7JwJRgJOL8fluecYCfCeYBznwmpOs8Bf15hLM6z4z71EDAhQVrQrI+wt1aLWSXZq+hXA==}
 
-  tabbable@6.5.2:
-    resolution: {integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==}
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   tar-mini@0.2.0:
     resolution: {integrity: sha512-+qfUHz700DWnRutdUsxRRVZ38G1Qr27OetwaMYTdg8hcPxf46U0S1Zf76dQMWRBmusOt2ZCK5kbIaiLkoGO7WQ==}
@@ -7273,7 +7273,7 @@ snapshots:
 
   '@xmldom/xmldom@0.8.15': {}
 
-  ace-builds@1.44.0: {}
+  ace-builds@1.45.2: {}
 
   acorn-jsx@5.3.2(acorn@8.16.0):
     dependencies:
@@ -8059,7 +8059,7 @@ snapshots:
 
   focus-trap@8.0.0:
     dependencies:
-      tabbable: 6.5.2
+      tabbable: 6.5.3
     optional: true
 
   for-each@0.3.5:
@@ -9189,7 +9189,7 @@ snapshots:
 
   systemjs@6.15.1: {}
 
-  tabbable@6.5.2:
+  tabbable@6.5.3:
     optional: true
 
   tar-mini@0.2.0: {}
