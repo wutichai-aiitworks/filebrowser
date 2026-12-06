@@ -88,7 +88,7 @@ steps:
         fi
 
         # Version shown in the UI: <tag> on a tag, otherwise <branch>_<short commit>.
-        # (The image tag above keeps its registry-safe format for deploy.yml.)
+        # (The image tag above keeps its registry-safe format; the deployments repo pins it.)
         APP_VERSION="$$(sh scripts/version.sh)"
 
         echo "Commit: $${CI_COMMIT_SHA}"
