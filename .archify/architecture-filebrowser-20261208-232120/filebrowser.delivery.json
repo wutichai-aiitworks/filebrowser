@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "5007e8b6-cf0a-4438-b088-d27439d556f0",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+  "output": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+  "specification": {
+    "sha256": "397831e508b1a4a7005c173692544400d45ac0f23b8f9021c3986e3b4ae6f942",
+    "bytes": 13135
+  },
+  "artifact": {
+    "sha256": "04da7f4dba3df24121ecf50c40f71ab70e85beb1dd035bb4aed2fd66fb500d4d",
+    "bytes": 977514
+  }
+}

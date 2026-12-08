@@ -1,0 +1,625 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "filebrowser fork — system architecture",
+    "output": ".archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "git@github-aiitworks:wutichai-aiitworks/filebrowser.git",
+      "link_mode": "local-only",
+      "revision": "d1c9d20d7c4659ec302c8f0556458ea9bef9ac59"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "User",
+      "sublabel": "browser",
+      "pos": [
+        40,
+        220
+      ],
+      "size": [
+        192,
+        60
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "Vue 3 SPA",
+      "sublabel": "Ace editor · Univer/ExcelJS sheets",
+      "explanation": "Vite-built single-page app. Every API call goes through fetchURL, which sends the JWT in the X-Auth header and picks up a rotated token from X-Auth-Token. The text editor is Ace; spreadsheets use Univer presets with ExcelJS for xlsx load/save.",
+      "sources": [
+        {
+          "path": "frontend/src/api/utils.ts",
+          "line": 17,
+          "end_line": 47,
+          "label": "fetchURL + X-Auth"
+        },
+        {
+          "path": "frontend/src/views/files/Editor.vue",
+          "line": 214,
+          "end_line": 225,
+          "label": "Ace editor"
+        },
+        {
+          "path": "frontend/src/sheets/univer.ts",
+          "line": 20,
+          "end_line": 24,
+          "label": "Univer presets"
+        }
+      ],
+      "pos": [
+        405,
+        220
+      ],
+      "size": [
+        223,
+        60
+      ]
+    },
+    {
+      "id": "router",
+      "type": "backend",
+      "label": "HTTP router",
+      "sublabel": "gorilla/mux · go:embed dist",
+      "explanation": "Single Go binary. NewHandler mounts /health, /static and the SPA index (served from the go:embed frontend/dist FS), then the /api subrouter. The command runner route only exists when EnableExec is set.",
+      "sources": [
+        {
+          "path": "http/http.go",
+          "line": 21,
+          "end_line": 100,
+          "label": "NewHandler routes"
+        },
+        {
+          "path": "frontend/assets.go",
+          "line": 1,
+          "end_line": 12,
+          "label": "go:embed dist"
+        },
+        {
+          "path": "cmd/root.go",
+          "line": 235,
+          "end_line": 251,
+          "label": "serve listener"
+        }
+      ],
+      "pos": [
+        801,
+        220
+      ],
+      "size": [
+        179,
+        60
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Auth gate",
+      "sublabel": "JWT HS256 · login throttle",
+      "explanation": "withUser parses the X-Auth JWT (HS256, expiry required) before a handler runs; withAdmin adds the admin check. Password logins (json/hook auth) are throttled per username.",
+      "sources": [
+        {
+          "path": "http/auth.go",
+          "line": 131,
+          "end_line": 200,
+          "label": "withUser + login"
+        },
+        {
+          "path": "http/data.go",
+          "line": 105,
+          "label": "handle()"
+        }
+      ],
+      "pos": [
+        1122,
+        220
+      ],
+      "size": [
+        184,
+        60
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "Core file API",
+      "sublabel": "resources · tus · share · users · search",
+      "sources": [
+        {
+          "path": "http/http.go",
+          "line": 52,
+          "end_line": 90,
+          "label": "core routes"
+        },
+        {
+          "path": "http/resource.go",
+          "line": 25,
+          "label": "file info"
+        }
+      ],
+      "pos": [
+        1418,
+        220
+      ],
+      "size": [
+        256,
+        60
+      ]
+    },
+    {
+      "id": "srv",
+      "type": "database",
+      "label": "Served root",
+      "sublabel": "local disk, per-user scope",
+      "sources": [
+        {
+          "path": "users/users.go",
+          "line": 101,
+          "label": "user Fs = OS fs + scope"
+        }
+      ],
+      "pos": [
+        1834,
+        220
+      ],
+      "size": [
+        184,
+        60
+      ]
+    },
+    {
+      "id": "bolt",
+      "type": "database",
+      "label": "filebrowser.db",
+      "sublabel": "BoltDB (storm)",
+      "explanation": "One storm/Bolt file holds users, auth settings, shares, settings, remote targets, key profiles, git repos and tokens.",
+      "sources": [
+        {
+          "path": "storage/bolt/bolt.go",
+          "line": 16,
+          "end_line": 38,
+          "label": "stores"
+        },
+        {
+          "path": "cmd/utils.go",
+          "line": 157,
+          "end_line": 182,
+          "label": "storm.Open"
+        }
+      ],
+      "pos": [
+        1138,
+        40
+      ],
+      "size": [
+        152,
+        60
+      ]
+    },
+    {
+      "id": "upcache",
+      "type": "database",
+      "label": "Upload cache",
+      "sublabel": "memory, or Redis if redisCacheUrl",
+      "sources": [
+        {
+          "path": "http/upload_cache_memory.go",
+          "line": 96,
+          "end_line": 101,
+          "label": "select cache"
+        },
+        {
+          "path": "http/upload_cache_redis.go",
+          "line": 18,
+          "end_line": 35,
+          "label": "Redis client"
+        }
+      ],
+      "pos": [
+        1430,
+        40
+      ],
+      "size": [
+        232,
+        60
+      ]
+    },
+    {
+      "id": "remotes",
+      "type": "backend",
+      "label": "Remote transfer",
+      "sublabel": "FB_REMOTES_ENABLE",
+      "sources": [
+        {
+          "path": "remote/config.go",
+          "line": 19,
+          "end_line": 36,
+          "label": "env config"
+        },
+        {
+          "path": "http/remotes.go",
+          "line": 92,
+          "end_line": 99,
+          "label": "routes if enabled"
+        }
+      ],
+      "pos": [
+        812,
+        400
+      ],
+      "size": [
+        156,
+        60
+      ]
+    },
+    {
+      "id": "sftp",
+      "type": "external",
+      "label": "SFTP servers",
+      "sublabel": "pinned host key",
+      "sources": [
+        {
+          "path": "remote/client.go",
+          "line": 150,
+          "end_line": 174,
+          "label": "ssh + sftp client"
+        }
+      ],
+      "pos": [
+        448,
+        400
+      ],
+      "size": [
+        136,
+        60
+      ]
+    },
+    {
+      "id": "gdrive",
+      "type": "cloud",
+      "label": "Google Drive API",
+      "sublabel": "FB_REMOTES_GDRIVE",
+      "sources": [
+        {
+          "path": "remote/gdrive.go",
+          "line": 54,
+          "end_line": 95,
+          "label": "Drive endpoints"
+        }
+      ],
+      "pos": [
+        806,
+        580
+      ],
+      "size": [
+        168,
+        60
+      ]
+    },
+    {
+      "id": "scm",
+      "type": "backend",
+      "label": "Git source control",
+      "sublabel": "FB_GIT_ENABLE · git CLI",
+      "sources": [
+        {
+          "path": "scm/config.go",
+          "line": 25,
+          "end_line": 29,
+          "label": "env config"
+        },
+        {
+          "path": "scm/runner.go",
+          "line": 191,
+          "label": "exec git"
+        },
+        {
+          "path": "http/scm.go",
+          "line": 82,
+          "end_line": 85,
+          "label": "routes if enabled"
+        }
+      ],
+      "pos": [
+        1457,
+        400
+      ],
+      "size": [
+        178,
+        60
+      ]
+    },
+    {
+      "id": "gitremote",
+      "type": "external",
+      "label": "Git remotes",
+      "sublabel": "FB_GIT_ALLOW hosts",
+      "sources": [
+        {
+          "path": "scm/network.go",
+          "line": 62,
+          "end_line": 140,
+          "label": "fetch / pull / push"
+        }
+      ],
+      "pos": [
+        1478,
+        580
+      ],
+      "size": [
+        136,
+        60
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "backend",
+      "label": "Agents API",
+      "sublabel": "FB_AGENTS_ENABLE",
+      "sources": [
+        {
+          "path": "http/agents.go",
+          "line": 32,
+          "end_line": 62,
+          "label": "enable + register"
+        },
+        {
+          "path": "agents/config.go",
+          "line": 18,
+          "end_line": 19,
+          "label": "env config"
+        }
+      ],
+      "pos": [
+        1138,
+        400
+      ],
+      "size": [
+        152,
+        60
+      ]
+    },
+    {
+      "id": "fbhub",
+      "type": "external",
+      "label": "fbhub",
+      "sublabel": "filebrowser-agent repo (Rust)",
+      "sources": [
+        {
+          "path": "agents/client.go",
+          "line": 254,
+          "end_line": 257,
+          "label": "gRPC dial"
+        }
+      ],
+      "pos": [
+        1110,
+        580
+      ],
+      "size": [
+        208,
+        60
+      ]
+    },
+    {
+      "id": "ci",
+      "type": "cloud",
+      "label": "Woodpecker main-ci",
+      "sublabel": "test → sonar → buildx",
+      "sources": [
+        {
+          "path": ".woodpecker/main-ci.yml",
+          "line": 13,
+          "end_line": 32,
+          "label": "test-frontend"
+        },
+        {
+          "path": ".woodpecker/main-ci.yml",
+          "line": 95,
+          "end_line": 115,
+          "label": "buildx push"
+        }
+      ],
+      "pos": [
+        47,
+        40
+      ],
+      "size": [
+        178,
+        60
+      ]
+    },
+    {
+      "id": "image",
+      "type": "cloud",
+      "label": "Container image",
+      "sublabel": "Dockerfile.multistage · amd64/arm64",
+      "sources": [
+        {
+          "path": "Dockerfile.multistage",
+          "line": 14,
+          "end_line": 45,
+          "label": "frontend + Go stages"
+        }
+      ],
+      "pos": [
+        402,
+        40
+      ],
+      "size": [
+        229,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "filebrowser process (single Go binary)",
+      "wraps": [
+        "router",
+        "auth",
+        "core",
+        "remotes",
+        "scm",
+        "agents"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "user-spa",
+      "from": "user",
+      "to": "spa",
+      "label": "uses"
+    },
+    {
+      "id": "spa-router",
+      "from": "spa",
+      "to": "router",
+      "label": "REST /api + X-Auth JWT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "router-auth",
+      "from": "router",
+      "to": "auth",
+      "label": "every /api call",
+      "variant": "security"
+    },
+    {
+      "id": "auth-core",
+      "from": "auth",
+      "to": "core",
+      "label": "authorized"
+    },
+    {
+      "id": "auth-remotes",
+      "from": "auth",
+      "to": "remotes",
+      "label": "/api/remotes"
+    },
+    {
+      "id": "auth-scm",
+      "from": "auth",
+      "to": "scm",
+      "label": "/api/scm"
+    },
+    {
+      "id": "auth-agents",
+      "from": "auth",
+      "to": "agents",
+      "label": "/api/agents"
+    },
+    {
+      "id": "auth-bolt",
+      "from": "auth",
+      "to": "bolt",
+      "label": "users"
+    },
+    {
+      "id": "core-srv",
+      "from": "core",
+      "to": "srv",
+      "label": "read/write files"
+    },
+    {
+      "id": "core-bolt",
+      "from": "core",
+      "to": "bolt",
+      "label": "shares, settings"
+    },
+    {
+      "id": "core-upcache",
+      "from": "core",
+      "to": "upcache",
+      "label": "tus offsets"
+    },
+    {
+      "id": "remotes-sftp",
+      "from": "remotes",
+      "to": "sftp",
+      "label": "SSH/SFTP"
+    },
+    {
+      "id": "remotes-gdrive",
+      "from": "remotes",
+      "to": "gdrive",
+      "label": "HTTPS",
+      "variant": "dashed"
+    },
+    {
+      "id": "remotes-bolt",
+      "from": "remotes",
+      "to": "bolt",
+      "label": "targets, sealed keys"
+    },
+    {
+      "id": "scm-srv",
+      "from": "scm",
+      "to": "srv",
+      "label": "git in workspace"
+    },
+    {
+      "id": "scm-gitremote",
+      "from": "scm",
+      "to": "gitremote",
+      "label": "fetch/pull/push"
+    },
+    {
+      "id": "agents-fbhub",
+      "from": "agents",
+      "to": "fbhub",
+      "label": "gRPC unix socket"
+    },
+    {
+      "id": "ci-image",
+      "from": "ci",
+      "to": "image",
+      "label": "buildx multi-arch push",
+      "variant": "dashed"
+    },
+    {
+      "id": "image-router",
+      "from": "image",
+      "to": "router",
+      "label": "runs binary",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Opt-in features",
+      "items": [
+        "Remotes, Git and Agents register their routes only when their FB_* flag is on",
+        "Command runner route exists only when exec is enabled (off in compose)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Security",
+      "items": [
+        "JWT HS256 with required expiry; per-username login throttle",
+        "SFTP pins the host key; Git and remotes use allow-lists"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Build",
+      "items": [
+        "Frontend dist is embedded into the Go binary (go:embed)",
+        "pnpm 10 with strict-dep-builds; CI gates on Sonar before buildx push"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1618 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-08T16:21:54.067Z",
+  "specification": {
+    "path": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+    "sha256": "50a9e447c42e68944abeed2693d587a6de2d4e095b4ca090dcc514e9bca2c3c5",
+    "bytes": 9352
+  },
+  "artifact": {
+    "path": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+    "sha256": "87f7f5cc9db9f066a2d7b859f33ca1caca66478f5fb039b45d9cd289043150bc",
+    "bytes": 980667
+  },
+  "stages": {
+    "validate": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": null,
+      "execution": "embedded-in-deliver",
+      "command": [
+        "/Users/wutichai/.hermes/node/bin/node",
+        "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/wutichai/workspace/hyper/filebrowser",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "validate",
+        "specification": {
+          "sha256": "50a9e447c42e68944abeed2693d587a6de2d4e095b4ca090dcc514e9bca2c3c5",
+          "bytes": 9352
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    },
+    "deliver": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 6627,
+      "command": [
+        "/Users/wutichai/.hermes/node/bin/node",
+        "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/wutichai/workspace/hyper/filebrowser",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "receiptId": "5f34dc8a-6dfd-4350-8542-22414e3aa7cc",
+        "ok": true,
+        "command": "deliver",
+        "type": "architecture",
+        "input": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+        "output": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "specification": {
+          "sha256": "50a9e447c42e68944abeed2693d587a6de2d4e095b4ca090dcc514e9bca2c3c5",
+          "bytes": 9352
+        },
+        "artifact": {
+          "sha256": "87f7f5cc9db9f066a2d7b859f33ca1caca66478f5fb039b45d9cd289043150bc",
+          "bytes": 980667
+        },
+        "validation": {
+          "checksPassed": 9,
+          "checkCount": 9,
+          "compositionProfile": "showcase",
+          "compositionStatus": "pass",
+          "errors": 0,
+          "warnings": 0
+        },
+        "evidence": {
+          "verified": true,
+          "repository": "git@github-aiitworks:wutichai-aiitworks/filebrowser.git",
+          "revision": "d1c9d20d7c4659ec302c8f0556458ea9bef9ac59",
+          "references": 29,
+          "linkMode": "local-only"
+        },
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      }
+    },
+    "check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 137,
+      "command": [
+        "/Users/wutichai/.hermes/node/bin/node",
+        "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
+        "check",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "--require-provenance"
+      ],
+      "receipt": {
+        "ok": true,
+        "file": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "artifact": {
+          "sha256": "87f7f5cc9db9f066a2d7b859f33ca1caca66478f5fb039b45d9cd289043150bc",
+          "bytes": 980667
+        },
+        "checks": [
+          {
+            "name": "single_svg",
+            "ok": true,
+            "details": [
+              "found 1 <svg> block(s)"
+            ]
+          },
+          {
+            "name": "finite_svg",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "orthogonal_arrows",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "label_route_clearance",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_crossings",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "relationship_corridors",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "container_border_runs",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "route_rhythm",
+            "ok": true,
+            "details": []
+          },
+          {
+            "name": "legend_clearance",
+            "ok": true,
+            "details": []
+          }
+        ],
+        "composition": {
+          "schemaVersion": 1,
+          "profile": "showcase",
+          "status": "pass",
+          "summary": {
+            "errors": 0,
+            "warnings": 0
+          },
+          "metrics": {
+            "properCrossings": 0,
+            "resolvedCrossovers": 23,
+            "ambiguousCorridors": 0,
+            "arrowheadCollisions": 0,
+            "containerBorderRuns": 0,
+            "labelRouteClearanceIssues": 0,
+            "labelCanvasOverflowIssues": 0,
+            "minLabelRouteClearance": 9.1,
+            "desktopReadabilityIssues": 0,
+            "viewportHeightIssues": 0,
+            "minProjectedNodeTextPx": 6.8394308943089435,
+            "maxBends": 4,
+            "routesOverSuggestedBends": 1,
+            "maxStretch": 1.037,
+            "routesOverSuggestedStretch": 0,
+            "minSegmentPx": 16,
+            "minInteriorSegmentPx": 33,
+            "shortSegmentCount": 0,
+            "shortEndpointSegmentCount": 0,
+            "shortInteriorSegmentCount": 0,
+            "microSegmentCount": 0
+          },
+          "suggestedLimits": {
+            "bendsPerRelationship": 2,
+            "stretch": 1.35,
+            "segmentPx": 16,
+            "microSegmentPx": 8
+          },
+          "routeReview": {
+            "crossings": [
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "core-srv",
+                  "from": "core",
+                  "to": "srv",
+                  "label": "read/write files",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "point": [
+                  1166.65,
+                  292
+                ]
+              },
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "core-bolt",
+                  "from": "core",
+                  "to": "bolt",
+                  "label": "shares, settings",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "point": [
+                  1166.65,
+                  350
+                ]
+              },
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "core-upcache",
+                  "from": "core",
+                  "to": "upcache",
+                  "label": "tus offsets",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "point": [
+                  1166.65,
+                  378
+                ]
+              },
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "remotes-sftp",
+                  "from": "remotes",
+                  "to": "sftp",
+                  "label": "SSH/SFTP",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "point": [
+                  1166.65,
+                  466
+                ]
+              },
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "remotes-bolt",
+                  "from": "remotes",
+                  "to": "bolt",
+                  "label": "targets, sealed keys",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "point": [
+                  1166.65,
+                  505.99999999999994
+                ]
+              },
+              {
+                "left": {
+                  "id": "spa-router",
+                  "from": "spa",
+                  "to": "router",
+                  "label": "REST /api + X-Auth JWT",
+                  "collectionIndex": 1,
+                  "artifactIndex": 2
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  1166.65,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "router-auth",
+                  "from": "router",
+                  "to": "auth",
+                  "label": "every /api call",
+                  "collectionIndex": 2,
+                  "artifactIndex": 3
+                },
+                "right": {
+                  "id": "remotes-gdrive",
+                  "from": "remotes",
+                  "to": "gdrive",
+                  "label": "HTTPS",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "point": [
+                  1266.275,
+                  825
+                ]
+              },
+              {
+                "left": {
+                  "id": "router-auth",
+                  "from": "router",
+                  "to": "auth",
+                  "label": "every /api call",
+                  "collectionIndex": 2,
+                  "artifactIndex": 3
+                },
+                "right": {
+                  "id": "scm-gitremote",
+                  "from": "scm",
+                  "to": "gitremote",
+                  "label": "fetch/pull/push",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  1268,
+                  825
+                ]
+              },
+              {
+                "left": {
+                  "id": "auth-remotes",
+                  "from": "auth",
+                  "to": "remotes",
+                  "label": "/api/remotes",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  1467.2,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "auth-remotes",
+                  "from": "auth",
+                  "to": "remotes",
+                  "label": "/api/remotes",
+                  "collectionIndex": 4,
+                  "artifactIndex": 5
+                },
+                "right": {
+                  "id": "scm-gitremote",
+                  "from": "scm",
+                  "to": "gitremote",
+                  "label": "fetch/pull/push",
+                  "collectionIndex": 15,
+                  "artifactIndex": 16
+                },
+                "point": [
+                  1467.2,
+                  690
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-srv",
+                  "from": "core",
+                  "to": "srv",
+                  "label": "read/write files",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1769.8000000000002,
+                  327
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-bolt",
+                  "from": "core",
+                  "to": "bolt",
+                  "label": "shares, settings",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  344.5,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-bolt",
+                  "from": "core",
+                  "to": "bolt",
+                  "label": "shares, settings",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1184.65,
+                  350
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-upcache",
+                  "from": "core",
+                  "to": "upcache",
+                  "label": "tus offsets",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "right": {
+                  "id": "remotes-bolt",
+                  "from": "remotes",
+                  "to": "bolt",
+                  "label": "targets, sealed keys",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "point": [
+                  705,
+                  506
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-upcache",
+                  "from": "core",
+                  "to": "upcache",
+                  "label": "tus offsets",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  705,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "core-upcache",
+                  "from": "core",
+                  "to": "upcache",
+                  "label": "tus offsets",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1184.65,
+                  378
+                ]
+              },
+              {
+                "left": {
+                  "id": "remotes-sftp",
+                  "from": "remotes",
+                  "to": "sftp",
+                  "label": "SSH/SFTP",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "remotes-bolt",
+                  "from": "remotes",
+                  "to": "bolt",
+                  "label": "targets, sealed keys",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "point": [
+                  844.5,
+                  506
+                ],
+                "sharedNode": "remotes"
+              },
+              {
+                "left": {
+                  "id": "remotes-sftp",
+                  "from": "remotes",
+                  "to": "sftp",
+                  "label": "SSH/SFTP",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  844.5,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "remotes-sftp",
+                  "from": "remotes",
+                  "to": "sftp",
+                  "label": "SSH/SFTP",
+                  "collectionIndex": 11,
+                  "artifactIndex": 12
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1184.65,
+                  466
+                ]
+              },
+              {
+                "left": {
+                  "id": "remotes-gdrive",
+                  "from": "remotes",
+                  "to": "gdrive",
+                  "label": "HTTPS",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  1266.275,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "remotes-bolt",
+                  "from": "remotes",
+                  "to": "bolt",
+                  "label": "targets, sealed keys",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "right": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "point": [
+                  372.5,
+                  672
+                ]
+              },
+              {
+                "left": {
+                  "id": "remotes-bolt",
+                  "from": "remotes",
+                  "to": "bolt",
+                  "label": "targets, sealed keys",
+                  "collectionIndex": 13,
+                  "artifactIndex": 14
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1184.65,
+                  506
+                ]
+              },
+              {
+                "left": {
+                  "id": "scm-srv",
+                  "from": "scm",
+                  "to": "srv",
+                  "label": "git in workspace",
+                  "collectionIndex": 14,
+                  "artifactIndex": 15
+                },
+                "right": {
+                  "id": "image-router",
+                  "from": "image",
+                  "to": "router",
+                  "label": "runs binary",
+                  "collectionIndex": 18,
+                  "artifactIndex": 19
+                },
+                "point": [
+                  1184.65,
+                  672
+                ]
+              }
+            ],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "remotes-gdrive",
+                  "from": "remotes",
+                  "to": "gdrive",
+                  "label": "HTTPS",
+                  "collectionIndex": 12,
+                  "artifactIndex": 13
+                },
+                "bends": 4,
+                "stretch": 1
+              }
+            ]
+          },
+          "leadingSpace": {
+            "measured": true,
+            "emptyTopPx": 48,
+            "emptyTopRatio": 0.043,
+            "occupiedTop": 48,
+            "viewBoxTop": 0,
+            "canvasHeight": 1124,
+            "typicalNodeHeight": 60,
+            "reviewSuggested": false
+          },
+          "desktopReadability": {
+            "budgetBasis": "recognized-declared-wide",
+            "readerContract": "declared-wide-v1",
+            "availableDiagramWidth": 1346,
+            "actualBudgetPx": 1346,
+            "actualReaderWidth": 1376,
+            "desiredReaderWidth": 1506,
+            "viewportCap": 1376,
+            "limit": "viewport-cap",
+            "requestedTargetPx": 7.5,
+            "requestedTargetMet": false,
+            "hardFloorPx": 6,
+            "hardFloorMet": true,
+            "minimumOwner": {
+              "kind": "edge",
+              "id": "user-spa",
+              "from": "user",
+              "to": "spa"
+            },
+            "minimumSourceTextPx": 10,
+            "minimumProjectedTextPx": 6.8394308943089435,
+            "semanticTextCount": 54
+          },
+          "issues": []
+        },
+        "provenance": "current",
+        "deliveryReceiptId": "5f34dc8a-6dfd-4350-8542-22414e3aa7cc"
+      }
+    },
+    "browser-check": {
+      "status": "pass",
+      "exitCode": 0,
+      "durationMs": 1390,
+      "command": [
+        "/Users/wutichai/.hermes/node/bin/node",
+        "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
+        "browser-check",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+        "--json",
+        "--require-provenance"
+      ],
+      "execution": "in-process",
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": true,
+        "command": "browser-check",
+        "evidenceKind": "automated-browser",
+        "status": "pass",
+        "visualReview": "not-requested",
+        "provenance": "current",
+        "deliveryReceiptId": "5f34dc8a-6dfd-4350-8542-22414e3aa7cc",
+        "artifact": {
+          "path": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+          "sha256": "87f7f5cc9db9f066a2d7b859f33ca1caca66478f5fb039b45d9cd289043150bc",
+          "bytes": 980667
+        },
+        "state": {
+          "detail": "read",
+          "motion": "still"
+        },
+        "chrome": {
+          "status": "available",
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        },
+        "diagnostics": [],
+        "containment": {
+          "status": "pass",
+          "policy": "fit-or-reader-declared-readable-vertical-scroll",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 911,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 769,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 6.8394308943089435,
+              "minimumProjectedNonEdgeTextPx": 7.044613821138212,
+              "minimumProjectedEdgeTextPx": 6.8394308943089435,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1052,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1506,
+              "diagramWidth": 1476,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 843,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.5,
+              "minimumProjectedNonEdgeTextPx": 7.7250000000000005,
+              "minimumProjectedEdgeTextPx": 7.5,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1536,
+              "diagramWidth": 1506,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.652439024390244,
+              "minimumProjectedNonEdgeTextPx": 7.882012195121952,
+              "minimumProjectedEdgeTextPx": 7.652439024390244,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1920,
+              "diagramWidth": 1870,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1068,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 9.502032520325203,
+              "minimumProjectedNonEdgeTextPx": 9.78709349593496,
+              "minimumProjectedEdgeTextPx": 9.502032520325203,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "themeStates": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "light",
+              "resolvedTheme": "light",
+              "ok": true
+            },
+            {
+              "width": 1440,
+              "height": 900,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "requestedTheme": "dark",
+              "resolvedTheme": "dark",
+              "ok": true
+            }
+          ]
+        },
+        "readability": {
+          "status": "pass",
+          "minimumProjectedNodeTextPx": 6,
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 911,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 769,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 6.8394308943089435,
+              "minimumProjectedNonEdgeTextPx": 7.044613821138212,
+              "minimumProjectedEdgeTextPx": 6.8394308943089435,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1052,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1506,
+              "diagramWidth": 1476,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 843,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.5,
+              "minimumProjectedNonEdgeTextPx": 7.7250000000000005,
+              "minimumProjectedEdgeTextPx": 7.5,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1536,
+              "diagramWidth": 1506,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.652439024390244,
+              "minimumProjectedNonEdgeTextPx": 7.882012195121952,
+              "minimumProjectedEdgeTextPx": 7.652439024390244,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1920,
+              "diagramWidth": 1870,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1068,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 9.502032520325203,
+              "minimumProjectedNonEdgeTextPx": 9.78709349593496,
+              "minimumProjectedEdgeTextPx": 9.502032520325203,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "viewerChrome": {
+          "status": "pass",
+          "viewports": [
+            {
+              "width": 1440,
+              "height": 900,
+              "theme": "light",
+              "innerWidth": 1440,
+              "innerHeight": 900,
+              "scrollWidth": 1440,
+              "scrollHeight": 911,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1376,
+              "diagramWidth": 1346,
+              "pageComposition": {
+                "bodyPaddingPx": 12,
+                "headerPx": 52,
+                "diagramChromePx": 78,
+                "svgPx": 769,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 6.8394308943089435,
+              "minimumProjectedNonEdgeTextPx": 7.044613821138212,
+              "minimumProjectedEdgeTextPx": 6.8394308943089435,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1600,
+              "height": 1000,
+              "theme": "light",
+              "innerWidth": 1600,
+              "innerHeight": 1000,
+              "scrollWidth": 1600,
+              "scrollHeight": 1052,
+              "overflowX": false,
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
+              "readerLayout": "adaptive",
+              "readerOverflow": "authored",
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1506,
+              "diagramWidth": 1476,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 843,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.5,
+              "minimumProjectedNonEdgeTextPx": 7.7250000000000005,
+              "minimumProjectedEdgeTextPx": 7.5,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 1920,
+              "height": 1080,
+              "theme": "light",
+              "innerWidth": 1920,
+              "innerHeight": 1080,
+              "scrollWidth": 1920,
+              "scrollHeight": 1080,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1536,
+              "diagramWidth": 1506,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 60,
+                "diagramChromePx": 84,
+                "svgPx": 860,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 7.652439024390244,
+              "minimumProjectedNonEdgeTextPx": 7.882012195121952,
+              "minimumProjectedEdgeTextPx": 7.652439024390244,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 54,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            },
+            {
+              "width": 2048,
+              "height": 1320,
+              "theme": "light",
+              "innerWidth": 2048,
+              "innerHeight": 1320,
+              "scrollWidth": 2048,
+              "scrollHeight": 1320,
+              "overflowX": false,
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
+              "readerLayout": "adaptive",
+              "readerOverflow": null,
+              "readerFit": "intrinsic-height",
+              "diagramType": "architecture",
+              "qualityProfile": "showcase",
+              "primaryLabelCollisions": [],
+              "primaryLabelCheckStatus": "checked",
+              "ok": true,
+              "readerWidth": 1920,
+              "diagramWidth": 1870,
+              "pageComposition": {
+                "bodyPaddingPx": 64,
+                "headerPx": 68,
+                "diagramChromePx": 94,
+                "svgPx": 1068,
+                "cardsPx": 0,
+                "viewBoxHeight": 1124
+              },
+              "viewBoxWidth": 1968,
+              "minimumProjectedNodeTextPx": 9.502032520325203,
+              "minimumProjectedNonEdgeTextPx": 9.78709349593496,
+              "minimumProjectedEdgeTextPx": 9.502032520325203,
+              "minimumProjectedNodeText": "uses",
+              "minimumProjectedNodeTextDetail": "edge",
+              "minimumProjectedNodeTextOwner": {
+                "kind": "edge",
+                "id": "user-spa",
+                "from": "user",
+                "to": "spa"
+              },
+              "minimumRequiredNodeTextPx": 6,
+              "readabilityOk": true,
+              "hasLegend": true,
+              "hasNavigationDock": true,
+              "legendDockIntersectionArea": 0,
+              "dockStageIntersectionArea": 0,
+              "dockStageGap": 10,
+              "requiredDockStageGap": 10,
+              "viewerChromeStageOk": true,
+              "viewerChromeReserve": 44,
+              "viewerChromeActive": true,
+              "viewerChromeOk": true,
+              "resolvedTheme": "light"
+            }
+          ]
+        },
+        "captures": {
+          "status": "not-requested",
+          "screenshots": [],
+          "contactSheet": null
+        },
+        "sidecars": {
+          "receipt": "filebrowser.browser-check.json",
+          "files": []
+        }
+      }
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "diagnostics": [],
+  "evidence": {
+    "receipt": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.finalize.json",
+    "summaryReceipt": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.finalize-summary.json",
+    "browserCheckReceipt": "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/filebrowser.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "d1c9d20d7c4659ec302c8f0556458ea9bef9ac59",
+    "count": 29
+  },
+  "codeAnalysisOffer": {
+    "action": "offer-code-analysis",
+    "reason": "Archify’s built-in Architecture Diagnosis adds component findings, a radial star map, and a rotatable 3D view of repository dependencies.",
+    "instruction": "Use the referenced pitch once per repository and wait for consent before starting.",
+    "dependencies": "installed",
+    "diagramButton": true,
+    "quality": "showcase",
+    "start": {
+      "argv": [
+        "/Users/wutichai/.hermes/node/bin/node",
+        "/Users/wutichai/.agents/skills/archify/bin/archify.mjs",
+        "start",
+        "/Users/wutichai/workspace/hyper/filebrowser",
+        "--ir",
+        "/Users/wutichai/workspace/hyper/filebrowser/.archify/architecture-filebrowser-20261208-232120/candidate.json",
+        "--quality",
+        "showcase"
+      ]
+    },
+    "reference": "references/delivery-contract.md#architecture-diagnosis-offer"
+  },
+  "finishedAt": "2026-12-08T16:22:02.382Z",
+  "durationMs": 8315,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-08T15:46:54.609Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}
