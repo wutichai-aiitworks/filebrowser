@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "filebrowser fork — system architecture",
-    "output": ".archify/architecture-filebrowser-20261208-232120/filebrowser.html",
+    "output": "docs/diagrams/architecture.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
